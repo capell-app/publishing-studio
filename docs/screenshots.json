@@ -20,18 +20,24 @@
         },
         {
             "id": "editor-responsibility",
-            "title": "Illustrative editor responsibility preview.",
+            "title": "Editor draft responsibility in Publishing Studio",
             "package": "publishing-studio",
-            "surface": "frontend",
-            "targetType": "frontend-url",
-            "target": "/screenshot-fixtures/catalogue/publishing-studio/editor-responsibility",
+            "surface": "admin",
+            "targetType": "admin-route",
+            "target": "/admin/publishing-studio/workspaces",
             "required": true,
-            "notes": "Illustrative deterministic catalogue fixture, not a live package UI capture. Show editors managing draft changes while content remains isolated from the live page until a release action runs.",
+            "notes": "Capture the prepared editorial workspace in the real Publishing Studio table, including owner and draft state. The fixture saves a real record draft through SaveRecordDraftAction and preserves the live page. Reject empty or unstyled tables.",
             "useCase": "An editor manages draft changes while live content remains isolated until release.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/editor-responsibility.png",
-            "url": "/screenshot-fixtures/catalogue/publishing-studio/editor-responsibility",
+            "url": "/publishing-studio/workspaces",
             "colorSchemes": ["light", "dark"],
-            "fixtureKind": "illustrative-catalogue"
+            "user": "admin",
+            "waitFor": ".fi-ta-row:has-text(\"Studio programme\")",
+            "viewport": "desktop",
+            "requiredViewport": {
+                "width": 1440,
+                "height": 900
+            }
         },
         {
             "id": "reviewer-responsibility",
@@ -81,11 +87,15 @@
             "package": "publishing-studio",
             "surface": "admin",
             "targetType": "admin-surface",
-            "target": "CompareVersionPage",
+            "target": "/screenshot-fixtures/publishing-studio/compare",
             "required": true,
-            "notes": "Live populated Compare Version capture for a page-backed workspace, showing the workspace change against live content alongside the real publish-check results.",
+            "notes": "Disposable fixture prepares real package records and opens the claimed installed component. Browser capture remains required.",
             "useCase": "A reviewer compares field-level changes and publish checks before approving or releasing content.",
-            "screenshotPath": "packages/publishing-studio/docs/screenshots/compare-readiness.png"
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/compare-readiness.png",
+            "url": "/screenshot-fixtures/publishing-studio/compare",
+            "scenario": "frontend-page",
+            "user": "admin",
+            "waitFor": ".capell-pages-compare:has-text(\"Live studio programme\"):has-text(\"Publish Checks\")"
         },
         {
             "id": "approval-history",

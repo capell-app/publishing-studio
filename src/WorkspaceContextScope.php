@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio;
 
+use Capell\Core\Exceptions\UnsupportedDatabaseDriver;
+use Capell\Core\Facades\CapellDatabase;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -119,7 +121,7 @@ final class WorkspaceContextScope implements Scope
         }
 
         $cacheKey = serialize([
-            $connection->getDriverName(),
+            $this->databaseFamily($connection),
             $connection->getDatabaseName(),
             $connection->getTablePrefix(),
             $schemaTable,
@@ -149,12 +151,27 @@ final class WorkspaceContextScope implements Scope
         return serialize([
             'connection' => spl_object_id($connection),
             'pdo' => spl_object_id($connection->getPdo()),
-            'driver' => $connection->getDriverName(),
+            'driver' => $this->databaseFamily($connection),
             'host' => $connection->getConfig('host'),
             'port' => $connection->getConfig('port'),
             'unix_socket' => $connection->getConfig('unix_socket'),
             'path' => $connection->getConfig('path'),
         ]);
+    }
+
+    private function databaseFamily(Connection $connection): string
+    {
+        try {
+            return CapellDatabase::for($connection)->family()->value;
+        } catch (UnsupportedDatabaseDriver) {
+            // This scope only uses the family in a schema-cache identity. A
+            // standalone package test may not boot Core's platform registry;
+            // retain a stable identity without turning that harness omission
+            // into a database-driver decision.
+            $driver = $connection->getConfig('driver');
+
+            return is_string($driver) ? strtolower(trim($driver)) : '';
+        }
     }
 
     private function schemaTableFor(Model $model, string $table): string

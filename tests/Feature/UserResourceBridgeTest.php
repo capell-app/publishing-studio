@@ -48,26 +48,32 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Spatie\LaravelSettings\Factories\SettingsRepositoryFactory;
 use Spatie\LaravelSettings\Migrations\SettingsMigration;
 use Spatie\LaravelSettings\Migrations\SettingsMigrator;
 
-function seedPublishingStudioBridgeSetting(string $settingKey, mixed $value): void
+function seedRetiredPublishingStudioBridgeSetting(string $name): void
 {
-    /** @var SettingsMigrator $settingsMigrator */
-    $settingsMigrator = resolve(SettingsMigrator::class);
+    // Retired flags no longer have a settings class; retain a real persisted
+    // value to prove that the bridge ignores old installations' settings.
+    $repository = SettingsRepositoryFactory::create();
 
-    if ($settingsMigrator->exists($settingKey)) {
-        $settingsMigrator->update($settingKey, fn (): mixed => $value);
+    if ($repository->checkIfPropertyExists('admin', $name)) {
+        $repository->updatePropertiesPayload('admin', [$name => false]);
 
         return;
     }
 
-    $settingsMigrator->add($settingKey, $value);
+    $repository->createProperty('admin', $name, false);
 }
 
 function seedPublishingStudioBridgeSettings(bool $packageEnabled = true): void
 {
-    seedPublishingStudioBridgeSetting('publishing_studio.enable_user_resource_bridge', $packageEnabled);
+    // The migration already created this setting. Updating through the settings
+    // object avoids the migrator inspecting unrelated discovered repositories.
+    $settings = resolve(PublishingStudioSettings::class);
+    $settings->enable_user_resource_bridge = $packageEnabled;
+    $settings->save();
 
     app()->forgetInstance(PublishingStudioSettings::class);
 }
@@ -301,7 +307,7 @@ it('builds publishing studio user relation manager tables for the bridge surface
 
 it('uses the package setting independently of the retired publishing studio admin flag', function (): void {
     seedPublishingStudioBridgeSettings();
-    seedPublishingStudioBridgeSetting('admin.enable_publishing_studio_user_bridge', false);
+    seedRetiredPublishingStudioBridgeSetting('enable_publishing_studio_user_bridge');
 
     $user = User::factory()->create();
     $context = UserSchemaContextData::forEdit($user, [], 'default');
@@ -311,7 +317,7 @@ it('uses the package setting independently of the retired publishing studio admi
 
 it('uses the package setting independently of the retired content ownership flag', function (): void {
     seedPublishingStudioBridgeSettings();
-    seedPublishingStudioBridgeSetting('admin.enable_content_ownership_user_bridge', false);
+    seedRetiredPublishingStudioBridgeSetting('enable_content_ownership_user_bridge');
 
     $user = User::factory()->create();
     $context = UserSchemaContextData::forEdit($user, [], 'default');

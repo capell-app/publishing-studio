@@ -18,7 +18,7 @@ it('discovers the console provider for install-time commands', function (): void
         ->toContain(ConsoleServiceProvider::class)
         ->and($provider)
         ->toContain('$this->commands([')
-        ->not->toContain('if ($this->app->runningInConsole()) {' . PHP_EOL . '            $this->commands([');
+        ->not->toMatch('/if\s*\(\s*\$this->app->runningInConsole\(\)\s*\)\s*\{\s*\$this->commands\s*\(\s*\[/');
 });
 
 it('does not advertise a redundant manifest install command', function (): void {
