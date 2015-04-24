@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions;
 
+use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -20,24 +22,37 @@ final class SetWorkspaceSchedulerMetadataAction
      */
     public function handle(Workspace $workspace, array $metadata, ?Authenticatable $actor = null): Workspace
     {
-        $validated = ValidateWorkspaceSchedulerMetadataAction::run($workspace, $metadata);
+        $updatedWorkspace = DB::transaction(function () use ($workspace, $metadata, $actor): Workspace {
+            $lockedWorkspace = Workspace::query()->whereKey($workspace->getKey())->lockForUpdate()->firstOrFail();
+            $validated = ValidateWorkspaceSchedulerMetadataAction::run($lockedWorkspace, $metadata);
+            $explicitEventTypes = [];
 
-        foreach ([
-            'unpublish_at' => $validated->unpublishAt,
-            'embargo_until' => $validated->embargoUntil,
-            'review_reminder_at' => $validated->reviewReminderAt,
-        ] as $field => $value) {
-            if (! array_key_exists($field, $metadata)) {
-                continue;
+            foreach ([
+                'unpublish_at' => $validated->unpublishAt,
+                'embargo_until' => $validated->embargoUntil,
+                'review_reminder_at' => $validated->reviewReminderAt,
+            ] as $field => $value) {
+                if (! array_key_exists($field, $metadata)) {
+                    continue;
+                }
+
+                $lockedWorkspace->setAttribute($field, $value);
+                $explicitEventTypes[] = match ($field) {
+                    'unpublish_at' => SchedulerEventTypeEnum::Unpublish,
+                    'embargo_until' => SchedulerEventTypeEnum::Embargo,
+                    'review_reminder_at' => SchedulerEventTypeEnum::ReviewReminder,
+                };
             }
 
-            $workspace->setAttribute($field, $value);
-        }
+            $lockedWorkspace->save();
 
-        $workspace->save();
+            SyncWorkspaceSchedulerEventsAction::run($lockedWorkspace, $validated, $actor, $explicitEventTypes);
 
-        SyncWorkspaceSchedulerEventsAction::run($workspace, $validated, $actor);
+            return $lockedWorkspace->refresh();
+        });
 
-        return $workspace->refresh();
+        $workspace->setRawAttributes($updatedWorkspace->getAttributes(), true);
+
+        return $workspace;
     }
 }

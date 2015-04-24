@@ -194,10 +194,11 @@ it('is transactional — a failing listener leaves the database untouched', func
     // The service uses DB::transaction; force a failure INSIDE the
     // transaction by registering a database-event listener that throws
     // when the new rollback Version row is being created.
-    $listener = static function (object $event): void {
+    $wrappedVersions = DB::connection()->getQueryGrammar()->wrapTable('versions');
+    $listener = static function (object $event) use ($wrappedVersions): void {
         $sql = property_exists($event, 'sql') ? (string) $event->sql : '';
 
-        throw_if(str_contains($sql, 'insert into "versions"'), RuntimeException::class, 'boom from listener');
+        throw_if(str_contains($sql, "insert into {$wrappedVersions}"), RuntimeException::class, 'boom from listener');
     };
 
     DB::listen($listener);

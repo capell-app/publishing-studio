@@ -66,8 +66,8 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
                 ClearCachedUrlsForModelAction::dispatch($record);
 
                 Notification::make()
-                    ->title(__('capell-admin::notification.page_cache_cleared'))
-                    ->success()
+                    ->title(__('capell-publishing-studio::workspace.cache_clear_queued'))
+                    ->info()
                     ->send();
             });
     }

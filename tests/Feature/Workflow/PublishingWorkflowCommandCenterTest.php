@@ -174,7 +174,7 @@ it('shows review reminders from the active site scope in the scheduling panel', 
 
     expect($reviewReminders->count)->toBe(1)
         ->and($reviewReminders->nextActionLabel)->toBe('Review')
-        ->and(urldecode($reviewReminders->url))->toContain('tableFilters[quick][value]=review_reminders_due');
+        ->and(urldecode($reviewReminders->url))->toContain('filters[quick][value]=review_reminders_due');
 });
 
 it('renders an empty workflow state when nothing needs attention', function (): void {

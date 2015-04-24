@@ -10,6 +10,7 @@ use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\SchedulePublishAction;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -20,21 +21,35 @@ final class CancelSchedulerEventAction
 
     public function handle(SchedulerEvent $event, ?Authenticatable $actor = null): void
     {
-        $workspace = $event->workspace;
+        DB::transaction(function () use ($event, $actor): void {
+            $workspace = Workspace::query()->whereKey($event->workspace_id)->lockForUpdate()->first();
+            $currentEvent = SchedulerEvent::query()->whereKey($event->id)->lockForUpdate()->first();
 
-        if ($workspace instanceof Workspace) {
-            match ($event->event_type) {
-                SchedulerEventTypeEnum::Publish => (new SchedulePublishAction)->unschedule($workspace, $actor),
-                SchedulerEventTypeEnum::Unpublish => $this->clearWorkspaceDate($workspace, 'unpublish_at', $actor),
-                SchedulerEventTypeEnum::Embargo => $this->clearWorkspaceDate($workspace, 'embargo_until', $actor),
-                SchedulerEventTypeEnum::ReviewReminder => $this->clearWorkspaceDate($workspace, 'review_reminder_at', $actor),
-            };
-        }
+            if (! $currentEvent instanceof SchedulerEvent || ! in_array($currentEvent->state, [
+                SchedulerEventStateEnum::Scheduled,
+                SchedulerEventStateEnum::Failed,
+                SchedulerEventStateEnum::SkippedEmbargo,
+                SchedulerEventStateEnum::SkippedReleaseWindow,
+            ], true)) {
+                return;
+            }
 
-        $event->state = SchedulerEventStateEnum::Cancelled;
-        $event->claimed_at = null;
-        $event->skipped_reason = 'cancelled_by_editor';
-        $event->save();
+            if ($workspace instanceof Workspace) {
+                match ($currentEvent->event_type) {
+                    SchedulerEventTypeEnum::Publish => (new SchedulePublishAction)->unschedule($workspace, $actor),
+                    SchedulerEventTypeEnum::Unpublish => $this->clearWorkspaceDate($workspace, 'unpublish_at', $actor),
+                    SchedulerEventTypeEnum::Embargo => $this->clearWorkspaceDate($workspace, 'embargo_until', $actor),
+                    SchedulerEventTypeEnum::ReviewReminder => $this->clearWorkspaceDate($workspace, 'review_reminder_at', $actor),
+                };
+            }
+
+            $currentEvent->state = SchedulerEventStateEnum::Cancelled;
+            $currentEvent->claimed_at = null;
+            $currentEvent->skipped_reason = 'cancelled_by_editor';
+            $currentEvent->save();
+
+            $event->setRawAttributes($currentEvent->getAttributes(), true);
+        });
     }
 
     private function clearWorkspaceDate(Workspace $workspace, string $field, ?Authenticatable $actor): void

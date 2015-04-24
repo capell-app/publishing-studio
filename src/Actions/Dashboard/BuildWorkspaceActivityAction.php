@@ -10,7 +10,9 @@ use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -30,8 +32,8 @@ final class BuildWorkspaceActivityAction
         int $mergesLimit = 5,
     ): WorkspaceActivityData {
         $pendingApprovalsCount = $this->countPendingApprovals($user);
-        $stuckCount = $this->countStuck($stuckDays);
-        $recentMerges = $this->buildRecentMerges($mergesLimit);
+        $stuckCount = $this->countStuck($user, $stuckDays);
+        $recentMerges = $this->buildRecentMerges($user, $mergesLimit);
 
         return new WorkspaceActivityData(
             pendingApprovalsCount: $pendingApprovalsCount,
@@ -45,15 +47,16 @@ final class BuildWorkspaceActivityAction
         $morphClass = $user->getMorphClass();
 
         return WorkspaceReviewAssignment::query()
+            ->whereIn('workspace_id', $this->visibleWorkspaces($user)->select('id'))
             ->where('reviewer_type', $morphClass)
             ->where('reviewer_id', $user->getAuthIdentifier())
             ->whereNull('decision')
             ->count();
     }
 
-    private function countStuck(int $stuckDays): int
+    private function countStuck(Authenticatable $user, int $stuckDays): int
     {
-        return Workspace::query()->withoutGlobalScopes()
+        return $this->visibleWorkspaces($user)
             ->whereIn('status', [
                 WorkspaceStatusEnum::Open->value,
                 WorkspaceStatusEnum::InReview->value,
@@ -65,9 +68,9 @@ final class BuildWorkspaceActivityAction
     /**
      * @return array<int, WorkspaceMergeData>
      */
-    private function buildRecentMerges(int $mergesLimit): array
+    private function buildRecentMerges(Authenticatable $user, int $mergesLimit): array
     {
-        $publishingStudio = Workspace::query()->withoutGlobalScopes()
+        $publishingStudio = $this->visibleWorkspaces($user)
             ->where('status', WorkspaceStatusEnum::Published->value)
             ->whereNotNull('published_at')
             ->latest('published_at')
@@ -102,6 +105,7 @@ final class BuildWorkspaceActivityAction
 
             $pageCount = Page::query()->withoutGlobalScopes()
                 ->where('workspace_id', $workspace->id)
+                ->whereIn('workspace_id', $this->visibleWorkspaces($user)->select('id'))
                 ->count();
 
             $result[] = new WorkspaceMergeData(
@@ -115,5 +119,11 @@ final class BuildWorkspaceActivityAction
         }
 
         return $result;
+    }
+
+    /** @return Builder<Workspace> */
+    private function visibleWorkspaces(Authenticatable $user): Builder
+    {
+        return WorkspaceAccess::scopeVisibleTo(Workspace::query()->withoutGlobalScopes(), $user);
     }
 }

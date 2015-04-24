@@ -33,12 +33,15 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class PublishingStudioTable implements TableConfigurator
 {
@@ -49,6 +52,15 @@ class PublishingStudioTable implements TableConfigurator
             ->columns(static::getTableColumns())
             ->recordActions(static::getRecordActions())
             ->filters([
+                Filter::make('id')
+                    ->schema([
+                        TextInput::make('value')->label(__('capell-admin::table.id'))->integer()->minValue(1),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when(filled($data['value'] ?? null), fn (Builder $query): Builder => $query->whereKey($data['value'])))
+                    ->indicateUsing(fn (array $data): ?string => filled($data['value'] ?? null)
+                        ? __('capell-admin::table.id') . ': ' . $data['value']
+                        : null),
                 SelectFilter::make('status')
                     ->label(__('capell-admin::table.status'))
                     ->options(WorkspaceStatusEnum::class),

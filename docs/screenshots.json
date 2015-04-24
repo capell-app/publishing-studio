@@ -16,7 +16,10 @@
             "required": true,
             "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing drafting, review, scheduling, and publishing-risk queues with counts and actions.",
             "useCase": "An editor reviews active drafts, review status, publish readiness, and recent workflow activity.",
-            "screenshotPath": "packages/publishing-studio/docs/screenshots/editorial-timeline-dashboard.png"
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/editorial-timeline-dashboard.png",
+            "url": "/screenshot-fixtures/publishing-studio/workflow/dashboard",
+            "scenario": "admin-index",
+            "waitFor": ".fi-page"
         },
         {
             "id": "editor-responsibility",
@@ -49,7 +52,16 @@
             "required": false,
             "notes": "Optional replacement target. The current dark capture leaves the underlying workflow unreadable and does not visibly prove reviewer approval, rejection, or request-changes controls, so it is excluded from release and Marketplace evidence.",
             "useCase": "A reviewer approves, rejects, or requests changes before publish controls become available.",
-            "screenshotPath": "packages/publishing-studio/docs/screenshots/reviewer-responsibility.png"
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/reviewer-responsibility.png",
+            "url": "/screenshot-fixtures/publishing-studio/workflow/in_review",
+            "scenario": "admin-index",
+            "beforeWait": [
+                {
+                    "type": "click",
+                    "selector": ".fi-ta-row button[wire\\:click*=\"'approve'\"]"
+                }
+            ],
+            "waitFor": ".fi-modal-window textarea[id$=\".notes\"]"
         },
         {
             "id": "live-preview",
@@ -106,9 +118,12 @@
             "targetType": "admin-surface",
             "target": "WorkspaceResource",
             "required": true,
-            "notes": "Live populated workspace edit capture showing the ordered Submitted and Approved decisions, reviewer, relative timestamps, and review notes for an approved workspace.",
+            "notes": "Render the real authorised approval-history component for the prepared approved workspace. Require the stored Submitted and Approved decisions, actor, timestamps and notes; approved workspaces cannot open the edit action.",
             "useCase": "An editor reviews reviewer assignments and approval decisions in timeline order.",
-            "screenshotPath": "packages/publishing-studio/docs/screenshots/approval-history.png"
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/approval-history.png",
+            "url": "/screenshot-fixtures/publishing-studio/approval-history",
+            "scenario": "admin-index",
+            "waitFor": ".capell-approval-history:has-text(\"Copy and links checked\")"
         },
         {
             "id": "scheduled-publishing",
@@ -131,9 +146,23 @@
             "targetType": "admin-surface",
             "target": "WorkspaceResource",
             "required": false,
-            "notes": "Optional replacement target until a distinct populated scheduler-metadata capture is available.",
+            "notes": "Prepare real scheduled publish, unpublish, embargo and review-reminder events, then filter the actual scheduler table to the owned programme. Scheduled workspaces cannot open the update action.",
             "useCase": "An editor reviews unpublish dates, embargo windows, and review reminders on a workspace.",
-            "screenshotPath": "packages/publishing-studio/docs/screenshots/scheduler-metadata.png"
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/scheduler-metadata.png",
+            "url": "/screenshot-fixtures/publishing-studio/workflow/scheduled",
+            "scenario": "admin-index",
+            "beforeWait": [
+                {
+                    "type": "fill",
+                    "selector": ".fi-ta-search-field input",
+                    "value": "Scheduled autumn programme"
+                },
+                {
+                    "type": "waitFor",
+                    "selector": ".fi-ta-filter-indicators:has-text(\"Search: Scheduled autumn programme\")"
+                }
+            ],
+            "waitFor": ".fi-ta:has-text(\"Scheduled autumn programme\"):has-text(\"Unpublish\"):has-text(\"Embargo\"):has-text(\"Review Reminder\")"
         },
         {
             "id": "stale-drafts",

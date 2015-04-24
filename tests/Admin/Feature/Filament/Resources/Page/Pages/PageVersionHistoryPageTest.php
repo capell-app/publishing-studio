@@ -6,13 +6,15 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
-use Capell\PublishingStudio\Actions\RestorePublishingRevisionAction;
+use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Filament\Resources\Pages\Pages\PageVersionHistoryPage;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Action;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 
@@ -245,8 +247,8 @@ test('shows restore on the history surface only for a non-live published target'
 
     livewire(PageVersionHistoryPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('selectedRevisionId', $revision->id)
-        ->assertActionVisible('restore')
-        ->assertSee(__('capell-publishing-studio::workspace.revisions.restore_action'));
+        ->assertActionVisible('rollbackRelease')
+        ->assertSee(__('capell-publishing-studio::workspace.revisions.rollback_release_action'));
 });
 
 test('restore action enforces the publishing rollback permission at its domain boundary', function (): void {
@@ -262,8 +264,78 @@ test('restore action enforces the publishing rollback permission at its domain b
     $this->actingAsUser();
     $user = $this->authenticatedUser();
 
-    expect(fn (): Version => RestorePublishingRevisionAction::run($revision, $user))
+    expect(fn (): Version => RollbackPublishingReleaseAction::run($revision, $user))
         ->toThrow(AuthorizationException::class);
 
     expect($user->can(PublishingStudioPermission::RollbackWorkspace->value))->toBeFalse();
+});
+
+test('page history discloses and performs a rollback of the entire release including unrelated content', function (): void {
+    $registeredDraftables = WorkspaceRegistry::all();
+    WorkspaceRegistry::reset();
+    WorkspaceRegistry::register(Page::class);
+
+    try {
+        $page = Page::factory()->create(['name' => 'Selected page']);
+        $unrelated = Page::factory()->create(['name' => 'Earlier unrelated page']);
+        $target = Version::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'number' => 20,
+            'name' => 'Earlier whole release',
+            'is_live' => false,
+            'manifest' => [Page::class => [$page->getKey(), $unrelated->getKey()]],
+            'published_at' => now()->subDay(),
+        ]);
+        $unrelated->delete();
+        $replacement = Page::factory()->create(['name' => 'Later unrelated page']);
+        $added = Page::factory()->create(['name' => 'Added after the target release']);
+        $liveVersion = Version::currentLive();
+        expect($liveVersion)->toBeInstanceOf(Version::class);
+        $liveVersion?->update([
+            'manifest' => [Page::class => [$page->getKey(), $replacement->getKey(), $added->getKey()]],
+        ]);
+
+        RecordPublishingRevisionAction::run(
+            revisionableType: Page::class,
+            revisionableId: (int) $page->getKey(),
+            revisionableUuid: $page->uuid,
+            eventType: PublishingRevisionEventEnum::Published,
+            beforePayload: ['name' => 'Before'],
+            afterPayload: ['name' => 'Selected page'],
+            version: $target,
+        );
+
+        $history = livewire(PageVersionHistoryPage::class, ['record' => $page->getRouteKey()])
+            ->assertActionHasLabel('rollbackRelease', 'Roll back entire release')
+            ->assertActionExists('rollbackRelease', function (Action $action): bool {
+                expect($action->getModalHeading())->toBe('Roll back release 20?')
+                    ->and($action->getModalDescription())
+                    ->toContain('This affects all published content in the release, including other pages.')
+                    ->toContain('Content added after this release will be permanently deleted from the live site.')
+                    ->not->toContain('Nothing is deleted.')
+                    ->and($action->getModalSubmitActionLabel())->toBe('Roll back entire release');
+
+                return true;
+            })
+            ->mountAction('rollbackRelease')
+            ->assertActionMounted('rollbackRelease');
+
+        $history->callMountedAction()->assertHasNoActionErrors();
+
+        expect(Version::liveId())->toBe($target->getKey())
+            ->and(Page::query()->whereKey($unrelated->getKey())->exists())->toBeTrue()
+            ->and(Page::query()->withoutGlobalScopes()->whereKey($replacement->getKey())->exists())->toBeFalse()
+            ->and(Page::query()->withoutGlobalScopes()->whereKey($added->getKey())->exists())->toBeFalse()
+            ->and(Version::query()->where('rollback_of_version_id', $target->getKey())->exists())->toBeTrue();
+    } finally {
+        WorkspaceRegistry::reset();
+
+        foreach ($registeredDraftables as $registeredDraftable) {
+            WorkspaceRegistry::register(
+                $registeredDraftable->modelClass,
+                $registeredDraftable->cloneInto(...),
+                $registeredDraftable->finalizeOnPublish(...),
+            );
+        }
+    }
 });

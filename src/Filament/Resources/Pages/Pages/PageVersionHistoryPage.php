@@ -12,7 +12,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\BuildPublishingRevisionChangeSetAction;
 use Capell\PublishingStudio\Actions\ListPublishingRevisionsAction;
-use Capell\PublishingStudio\Actions\RestorePublishingRevisionAction;
+use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Filament\Actions\Action;
@@ -101,7 +101,7 @@ class PageVersionHistoryPage extends FilamentPage
             ->first(fn (PublishingRevision $revision): bool => (int) $revision->getKey() === $this->selectedRevisionId);
     }
 
-    public function canRestoreSelectedRevision(): bool
+    public function canRollbackSelectedRelease(): bool
     {
         $user = auth()->user();
         $target = $this->getSelectedRevision()?->publishedVersion;
@@ -118,18 +118,18 @@ class PageVersionHistoryPage extends FilamentPage
     protected function getActions(): array
     {
         return [
-            Action::make('restore')
-                ->label(fn (): string => __('capell-publishing-studio::workspace.revisions.restore_action'))
+            Action::make('rollbackRelease')
+                ->label(fn (): string => __('capell-publishing-studio::workspace.revisions.rollback_release_action'))
                 ->icon(Heroicon::OutlinedArrowUturnLeft)
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalHeading(fn (): string => __('capell-publishing-studio::workspace.revisions.restore_heading', [
-                    'version' => $this->getSelectedRevision()->version ?? '',
+                ->modalHeading(fn (): string => __('capell-publishing-studio::workspace.revisions.rollback_release_heading', [
+                    'version' => $this->getSelectedRevision()->publishedVersion->number ?? '',
                 ]))
-                ->modalDescription(__('capell-publishing-studio::workspace.revisions.restore_description'))
-                ->modalSubmitActionLabel(__('capell-publishing-studio::workspace.revisions.restore_confirm'))
-                ->authorize(fn (): bool => $this->canRestoreSelectedRevision())
-                ->visible(fn (): bool => $this->canRestoreSelectedRevision())
+                ->modalDescription(__('capell-publishing-studio::workspace.revisions.rollback_release_description'))
+                ->modalSubmitActionLabel(__('capell-publishing-studio::workspace.revisions.rollback_release_confirm'))
+                ->authorize(fn (): bool => $this->canRollbackSelectedRelease())
+                ->visible(fn (): bool => $this->canRollbackSelectedRelease())
                 ->action(function (): void {
                     $revision = $this->getSelectedRevision();
 
@@ -138,10 +138,10 @@ class PageVersionHistoryPage extends FilamentPage
                     }
 
                     try {
-                        RestorePublishingRevisionAction::run($revision, auth()->user());
+                        RollbackPublishingReleaseAction::run($revision, auth()->user());
                     } catch (Throwable $throwable) {
                         Notification::make()
-                            ->title(__('capell-publishing-studio::workspace.revisions.restore_failed'))
+                            ->title(__('capell-publishing-studio::workspace.revisions.rollback_release_failed'))
                             ->body($throwable->getMessage())
                             ->danger()
                             ->send();
@@ -150,7 +150,7 @@ class PageVersionHistoryPage extends FilamentPage
                     }
 
                     Notification::make()
-                        ->title(__('capell-publishing-studio::workspace.revisions.restore_success'))
+                        ->title(__('capell-publishing-studio::workspace.revisions.rollback_release_success'))
                         ->success()
                         ->send();
                 }),

@@ -51,12 +51,11 @@ it('surfaces stuck and exhausted scheduler events for recovery', function (): vo
         'state' => SchedulerEventStateEnum::Executing,
         'claimed_at' => now()->subMinutes(61),
     ]);
-    SchedulerEvent::query()->create([
-        ...$baseAttributes,
+    SchedulerEvent::query()->create(array_replace($baseAttributes, [
         'idempotency_key' => 'recovery-status-exhausted',
         'state' => SchedulerEventStateEnum::Failed,
         'failure_count' => 3,
-    ]);
+    ]));
 
     $status = BuildSchedulerRecoveryStatusAction::run();
 

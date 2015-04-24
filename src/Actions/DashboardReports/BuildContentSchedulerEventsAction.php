@@ -181,6 +181,17 @@ final class BuildContentSchedulerEventsAction
             ->when($ownerId !== null, fn (Builder $query): Builder => $query->where('owner_id', $ownerId))
             ->when($ownerType !== null, fn (Builder $query): Builder => $query->where('owner_type', $ownerType))
             ->orderBy('scheduled_for')
+            ->when(! $state instanceof SchedulerEventStateEnum, fn (Builder $query): Builder => $query->orderByRaw(
+                'CASE WHEN state IN (?, ?, ?, ?, ?) THEN 0 ELSE 1 END',
+                [
+                    SchedulerEventStateEnum::Scheduled->value,
+                    SchedulerEventStateEnum::Executing->value,
+                    SchedulerEventStateEnum::Failed->value,
+                    SchedulerEventStateEnum::SkippedEmbargo->value,
+                    SchedulerEventStateEnum::SkippedReleaseWindow->value,
+                ],
+            ))
+            ->orderByDesc('id')
             ->limit($limit)
             ->get()
             ->map(fn (SchedulerEvent $event): SchedulerEventData => $this->workspaceEvent($event));
@@ -239,8 +250,8 @@ final class BuildContentSchedulerEventsAction
 
     private function legacyWorkspaceEvent(Workspace $workspace, SchedulerEventTypeEnum $eventType, string $column): SchedulerEventData
     {
-        $recordUrl = Route::has('filament.admin.resources.publishing-studio.index')
-            ? WorkspaceResource::getUrl('index', ['tableSearch' => $workspace->name])
+        $recordUrl = Route::has(WorkspaceResource::getRouteBaseName() . '.index')
+            ? WorkspaceResource::getUrl('index', ['filters' => ['id' => ['value' => $workspace->getKey()]]])
             : null;
 
         return new SchedulerEventData(
@@ -261,8 +272,8 @@ final class BuildContentSchedulerEventsAction
     private function workspaceEvent(SchedulerEvent $event): SchedulerEventData
     {
         $workspace = $event->workspace;
-        $recordUrl = Route::has('filament.admin.resources.publishing-studio.index') && $workspace instanceof Workspace
-            ? WorkspaceResource::getUrl('index', ['tableSearch' => $workspace->name])
+        $recordUrl = Route::has(WorkspaceResource::getRouteBaseName() . '.index') && $workspace instanceof Workspace
+            ? WorkspaceResource::getUrl('index', ['filters' => ['id' => ['value' => $workspace->getKey()]]])
             : null;
 
         return new SchedulerEventData(

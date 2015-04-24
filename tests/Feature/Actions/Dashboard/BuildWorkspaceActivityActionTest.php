@@ -8,11 +8,16 @@ use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
 
+beforeEach(function (): void {
+    Role::findOrCreate('super_admin', 'web');
+});
+
 it("counts publishing-studio pending the user's approval", function (): void {
-    $user = $this->createUser();
+    $user = $this->createUserWithRole('super_admin');
     $other = $this->createUser();
 
     $workspaceA = Workspace::factory()->inReview()->create();
@@ -91,7 +96,7 @@ it('counts stuck publishing-studio created more than threshold days ago', functi
         'created_at' => now()->subDay(),
     ])->save();
 
-    $user = $this->createUser();
+    $user = $this->createUserWithRole('super_admin');
     $result = BuildWorkspaceActivityAction::run($user, 7);
 
     expect($result->stuckCount)->toBe(2);
@@ -107,14 +112,14 @@ it('excludes published and abandoned publishing-studio from stuck count', functi
         'created_at' => now()->subDays(30),
     ])->save();
 
-    $user = $this->createUser();
+    $user = $this->createUserWithRole('super_admin');
     $result = BuildWorkspaceActivityAction::run($user, 7);
 
     expect($result->stuckCount)->toBe(0);
 });
 
 it('returns recent merges in descending published_at order', function (): void {
-    $user = $this->createUser();
+    $user = $this->createUserWithRole('super_admin');
 
     // Seed 5 published publishing-studio at distinct times
     $workspace1 = Workspace::factory()->published()->create(['published_at' => now()->subHours(5)]);
@@ -136,7 +141,7 @@ it('returns recent merges in descending published_at order', function (): void {
 });
 
 it('limits recent merges to mergesLimit', function (): void {
-    $user = $this->createUser();
+    $user = $this->createUserWithRole('super_admin');
 
     Workspace::factory()->published()->count(10)->create(['published_at' => now()]);
 
@@ -160,7 +165,7 @@ it('each merge data row includes actor name, page count, duration', function ():
     // 3 pages in this workspace
     Page::factory()->count(3)->create(['workspace_id' => $workspace->id]);
 
-    $user = $this->createUser();
+    $user = $this->createUserWithRole('super_admin');
     $result = BuildWorkspaceActivityAction::run($user, 7, 5);
 
     $merge = $result->recentMerges->toCollection()->first();

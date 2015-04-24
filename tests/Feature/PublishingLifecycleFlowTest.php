@@ -126,11 +126,7 @@ it('declares operational package metadata for commands settings and health', fun
     throw_unless(is_array($healthCheck), RuntimeException::class, 'Expected Publishing Studio health contribution.');
     throw_unless(is_array($pruneSchedule), RuntimeException::class, 'Expected Publishing Studio prune schedule contribution.');
 
-    expect($consoleCommand['commands'])->toBe([
-        'capell:install-publishing-studio',
-        'capell:publishing-studio:load-test',
-        'capell:publishing-studio:prune',
-    ])
+    expect($consoleCommand['commands'])->toEqualCanonicalizing(array_values(array_filter($commands, is_string(...))))
         ->and($consoleCommand['commandClasses'])->toBe([
             InstallCommand::class,
             LoadTestPublishingStudioCommand::class,

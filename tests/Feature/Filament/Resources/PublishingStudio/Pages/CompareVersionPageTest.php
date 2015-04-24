@@ -35,8 +35,7 @@ it('mounts the compare page for an existing workspace and exposes the diff colle
 });
 
 it('aborts with 404 when the workspace does not exist', function (): void {
-    expect(fn () => livewire(CompareVersionPage::class, ['record' => '999999']))
-        ->toThrow(ModelNotFoundException::class);
+    expect(fn () => (new CompareVersionPage)->mount('999999'))->toThrow(ModelNotFoundException::class);
 });
 
 it('classifies long / multi-line strings as long text', function (): void {

@@ -8,7 +8,7 @@
 
 <div class="capell-approval-history space-y-3">
     <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-        {{ __('capell-admin::workspace.approval_history.title') }}
+        {{ __('capell-publishing-studio::workflow.actions.approval_history') }}
     </h3>
 
     @if ($approvals->isEmpty())

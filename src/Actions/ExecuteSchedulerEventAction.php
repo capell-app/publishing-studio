@@ -112,7 +112,7 @@ final class ExecuteSchedulerEventAction
 
         if ($event->state === SchedulerEventStateEnum::Failed) {
             return $event->failure_count < $event->maximumAttempts()
-                && ($event->next_attempt_at === null || $event->next_attempt_at->isPast());
+                && ($event->next_attempt_at === null || $event->next_attempt_at->lessThanOrEqualTo(now()));
         }
 
         $staleAfterMinutes = config('capell.publishing-studio.scheduler.stale_after_minutes', 60);

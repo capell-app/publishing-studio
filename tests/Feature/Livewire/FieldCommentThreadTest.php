@@ -9,7 +9,6 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 use function Pest\Livewire\livewire;
 
@@ -220,12 +219,14 @@ it('does not resolve comments outside the mounted thread', function (): void {
         'body' => 'Different workspace comment.',
     ]);
 
-    expect(fn (): mixed => livewire(FieldCommentThread::class, [
+    livewire(FieldCommentThread::class, [
         'workspaceId' => $workspace->id,
         'entityType' => 'page',
         'entityUuid' => 'test-uuid-7',
         'fieldPath' => 'title',
-    ])->call('resolveComment', $comment->id))->toThrow(ModelNotFoundException::class);
+    ])->call('resolveComment', $comment->id);
+
+    expect($comment->refresh()->resolved_at)->toBeNull();
 
     $freshComment = publishingStudioTestInstance($comment->fresh(), WorkspaceFieldComment::class);
 

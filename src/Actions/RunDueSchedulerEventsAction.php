@@ -59,6 +59,7 @@ final class RunDueSchedulerEventsAction
                     ->orWhere(function (Builder $staleExecutingQuery): void {
                         $maximumAttempts = config('capell.publishing-studio.scheduler.max_attempts', 5);
                         $maximumAttempts = is_numeric($maximumAttempts) ? max(1, (int) $maximumAttempts) : 5;
+
                         $staleAfterMinutes = config('capell.publishing-studio.scheduler.stale_after_minutes', 60);
                         $staleAfterMinutes = is_numeric($staleAfterMinutes) ? max(16, (int) $staleAfterMinutes) : 60;
 
@@ -104,30 +105,25 @@ final class RunDueSchedulerEventsAction
                 return;
             }
 
+            $type = SchedulerEventTypeEnum::from($eventType);
             $workspaces = Workspace::query()
                 ->where($column, '<=', now())
-                ->whereNotExists(function (QueryBuilder $query) use ($column, $eventType, $workspaceMorphClass): void {
+                ->whereNotExists(function (QueryBuilder $query) use ($column, $type, $workspaceMorphClass): void {
                     $query
                         ->selectRaw('1')
                         ->from('publishing_scheduler_events')
                         ->where('publishing_scheduler_events.source_type', $workspaceMorphClass)
                         ->whereColumn('publishing_scheduler_events.source_id', 'workspaces.id')
-                        ->where('publishing_scheduler_events.event_type', $eventType)
+                        ->where('publishing_scheduler_events.event_type', $type->value)
                         ->whereColumn('publishing_scheduler_events.scheduled_for', 'workspaces.' . $column)
-                        ->whereNotIn('publishing_scheduler_events.state', [
-                            SchedulerEventStateEnum::Scheduled->value,
-                            SchedulerEventStateEnum::Failed->value,
-                            SchedulerEventStateEnum::SkippedEmbargo->value,
-                            SchedulerEventStateEnum::SkippedReleaseWindow->value,
-                            SchedulerEventStateEnum::Executing->value,
-                        ]);
+                        ->where('publishing_scheduler_events.state', '!=', SchedulerEventStateEnum::Cancelled->value);
                 })
                 ->orderBy($column)
                 ->limit($remaining)
                 ->get();
 
-            $workspaces->each(function (Workspace $workspace): void {
-                SyncWorkspaceSchedulerEventsAction::run($workspace);
+            $workspaces->each(function (Workspace $workspace) use ($type): void {
+                SyncWorkspaceSchedulerEventsAction::run($workspace, explicitEventTypes: [$type]);
             });
 
             $remaining -= $workspaces->count();

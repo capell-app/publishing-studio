@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio;
 
 use Capell\PublishingStudio\Actions\SyncWorkspaceSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\ValidateWorkspaceSchedulerMetadataAction;
+use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
@@ -13,6 +14,7 @@ use Capell\PublishingStudio\Exceptions\InvalidScheduleException;
 use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Transition an Approved workspace into the Scheduled state, recording when
@@ -27,24 +29,32 @@ class SchedulePublishAction
         ?Authenticatable $actor = null,
         ?string $notes = null,
     ): Workspace {
-        if ($workspace->status !== WorkspaceStatusEnum::Approved
-            && $workspace->status !== WorkspaceStatusEnum::Scheduled) {
-            throw InvalidScheduleException::wrongStatus($workspace, $scheduledFor);
-        }
-
-        if ($scheduledFor->lessThanOrEqualTo(CarbonImmutable::now())) {
-            throw InvalidScheduleException::mustBeInFuture($workspace, $scheduledFor);
-        }
-
-        $metadata = ValidateWorkspaceSchedulerMetadataAction::run($workspace, ['publish_at' => $scheduledFor]);
-
         $previousStatus = $workspace->status;
+        $scheduledWorkspace = DB::transaction(function () use ($workspace, $scheduledFor, $actor, &$previousStatus): Workspace {
+            $lockedWorkspace = Workspace::query()->whereKey($workspace->getKey())->lockForUpdate()->firstOrFail();
 
-        $workspace->status = WorkspaceStatusEnum::Scheduled;
-        $workspace->publish_at = $metadata->publishAt;
-        $workspace->save();
+            if ($lockedWorkspace->status !== WorkspaceStatusEnum::Approved
+                && $lockedWorkspace->status !== WorkspaceStatusEnum::Scheduled) {
+                throw InvalidScheduleException::wrongStatus($lockedWorkspace, $scheduledFor);
+            }
 
-        SyncWorkspaceSchedulerEventsAction::run($workspace, $metadata, $actor);
+            if ($scheduledFor->lessThanOrEqualTo(CarbonImmutable::now())) {
+                throw InvalidScheduleException::mustBeInFuture($lockedWorkspace, $scheduledFor);
+            }
+
+            $metadata = ValidateWorkspaceSchedulerMetadataAction::run($lockedWorkspace, ['publish_at' => $scheduledFor]);
+            $previousStatus = $lockedWorkspace->status;
+
+            $lockedWorkspace->status = WorkspaceStatusEnum::Scheduled;
+            $lockedWorkspace->publish_at = $metadata->publishAt;
+            $lockedWorkspace->save();
+
+            SyncWorkspaceSchedulerEventsAction::run($lockedWorkspace, $metadata, $actor, [SchedulerEventTypeEnum::Publish]);
+
+            return $lockedWorkspace->refresh();
+        });
+
+        $workspace->setRawAttributes($scheduledWorkspace->getAttributes(), true);
 
         event(new WorkspaceStateChanged(
             $workspace,
@@ -55,7 +65,7 @@ class SchedulePublishAction
             $notes,
         ));
 
-        return $workspace->refresh();
+        return $workspace;
     }
 
     /**
@@ -66,17 +76,31 @@ class SchedulePublishAction
         ?Authenticatable $actor = null,
         ?string $notes = null,
     ): Workspace {
-        if ($workspace->status !== WorkspaceStatusEnum::Scheduled) {
+        $previousStatus = $workspace->status;
+        $didUnschedule = false;
+        $unscheduledWorkspace = DB::transaction(function () use ($workspace, $actor, &$previousStatus, &$didUnschedule): Workspace {
+            $lockedWorkspace = Workspace::query()->whereKey($workspace->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($lockedWorkspace->status !== WorkspaceStatusEnum::Scheduled) {
+                return $lockedWorkspace;
+            }
+
+            $previousStatus = $lockedWorkspace->status;
+            $lockedWorkspace->status = WorkspaceStatusEnum::Approved;
+            $lockedWorkspace->publish_at = null;
+            $lockedWorkspace->save();
+
+            SyncWorkspaceSchedulerEventsAction::run($lockedWorkspace, actor: $actor);
+            $didUnschedule = true;
+
+            return $lockedWorkspace->refresh();
+        });
+
+        $workspace->setRawAttributes($unscheduledWorkspace->getAttributes(), true);
+
+        if (! $didUnschedule) {
             return $workspace;
         }
-
-        $previousStatus = $workspace->status;
-
-        $workspace->status = WorkspaceStatusEnum::Approved;
-        $workspace->publish_at = null;
-        $workspace->save();
-
-        SyncWorkspaceSchedulerEventsAction::run($workspace, null, $actor);
 
         event(new WorkspaceStateChanged(
             $workspace,
@@ -87,6 +111,6 @@ class SchedulePublishAction
             $notes,
         ));
 
-        return $workspace->refresh();
+        return $workspace;
     }
 }

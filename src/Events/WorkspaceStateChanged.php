@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Events;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
@@ -15,8 +16,9 @@ use Illuminate\Queue\SerializesModels;
  * approve, reject, publish, abandon). Consumed by the notification listener
  * to route state-change emails to the relevant roles; also used by the
  * activitylog resolver to stamp properties onto the resulting log entry.
+ * Dispatch waits for commit so listeners never observe rolled-back state.
  */
-class WorkspaceStateChanged
+class WorkspaceStateChanged implements ShouldDispatchAfterCommit
 {
     use Dispatchable;
     use SerializesModels;

@@ -16,7 +16,7 @@ use LogicException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
-final class RestorePublishingRevisionAction
+final class RollbackPublishingReleaseAction
 {
     use AsFake;
     use AsObject;
@@ -31,17 +31,17 @@ final class RestorePublishingRevisionAction
         if (! $actor instanceof Authenticatable
             || ! $actor instanceof Authorizable
             || ! $actor->can(PublishingStudioPermission::RollbackWorkspace->value)) {
-            throw new AuthorizationException(__('capell-publishing-studio::workspace.revisions.restore_forbidden'));
+            throw new AuthorizationException(__('capell-publishing-studio::workspace.revisions.rollback_release_forbidden'));
         }
 
         $target = $revision->publishedVersion;
 
         if (! $target instanceof Version) {
-            throw new LogicException(__('capell-publishing-studio::workspace.revisions.restore_unavailable'));
+            throw new LogicException(__('capell-publishing-studio::workspace.revisions.rollback_release_unavailable'));
         }
 
         if ($target->published_at === null || $target->is_live) {
-            throw new LogicException(__('capell-publishing-studio::workspace.revisions.restore_unavailable'));
+            throw new LogicException(__('capell-publishing-studio::workspace.revisions.rollback_release_unavailable'));
         }
 
         return (new Rollback)->rollbackTo($target, $actor, $reason);

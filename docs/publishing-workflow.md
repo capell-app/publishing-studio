@@ -93,6 +93,12 @@ live. Expiry and revocation stay visible in the admin.
 Release managers can schedule, reschedule, or unschedule an approved workspace.
 The scheduler publishes only when the release time has elapsed.
 
+Cancelling a schedule retains its history. Choosing the same time again creates
+a new event for that explicit scheduling decision; repeating a save does not
+duplicate completed work. Routine reconciliation preserves retry deadlines,
+failure diagnostics and exhausted attempts. Exhausted events require the
+authorised **Retry** action in Scheduled Publishing.
+
 ![Scheduled publishing](images/screenshots/14-scheduled-publishing.png)
 
 ### 6. Stale Draft Cleanup

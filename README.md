@@ -37,10 +37,10 @@ Screenshot contract: `docs/screenshots.json`.
 
 ![Editorial timeline dashboard](docs/screenshots/editorial-timeline-dashboard.png)
 
-![Illustrative editor responsibility preview](docs/screenshots/editor-responsibility.png)
+![Editor draft responsibility in Publishing Studio](docs/screenshots/editor-responsibility.png)
 
 - Editorial timeline dashboard (admin, required evidence).
-- Illustrative editor responsibility preview (frontend, required evidence).
+- Editor draft responsibility in Publishing Studio (admin, required evidence).
 - Reviewer responsibility (admin, supplementary evidence).
 - Live preview (frontend, required evidence).
 - Preview link management (admin, required evidence).
@@ -242,8 +242,8 @@ Screenshot contract: `docs/screenshots.json`.
 - `RecordPublishingRevisionAction`
 - `RequestReviewBulkAction`
 - `ResolveLatestPublishingRevisionAction`
-- `RestorePublishingRevisionAction`
 - `RevokePreviewLinkAction`
+- `RollbackPublishingReleaseAction`
 - `RunDueSchedulerEventsAction`
 - `SaveRecordDraftAction`
 - `SendWorkspaceReviewReminderAction`
@@ -276,6 +276,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 ### Command signatures
 
+- `capell:publishing-studio-install`
 - `capell:publishing-studio:load-test`
 - `capell:publishing-studio:prune`
 
@@ -370,7 +371,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Settings: `Capell\PublishingStudio\Settings\PublishingStudioSettings`.
 - Queues or schedules: scheduled commands `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (manifest declared)`.
 - Cache tags: none declared.
-- Commands: `capell:publishing-studio:load-test`, `capell:publishing-studio:prune`.
+- Commands: `capell:publishing-studio-install`, `capell:publishing-studio:load-test`, `capell:publishing-studio:prune`.
 
 ## Common Pitfalls
 
@@ -392,7 +393,8 @@ Screenshot contract: `docs/screenshots.json`.
 ## Quick Start
 
 1. Install the package: `composer require capell-app/publishing-studio`.
-2. Open a verified package admin surface and confirm Publishing Studio is available.
+2. Run the package setup: `php artisan capell:publishing-studio-install`.
+3. Open a verified package admin surface and confirm Publishing Studio is available.
 
 ## Next Steps
 

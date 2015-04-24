@@ -258,13 +258,13 @@
                             <p class="text-sm text-gray-500 dark:text-gray-400">{{ $selectedRevision->notes }}</p>
                         @endif
 
-                        @if ($this->canRestoreSelectedRevision())
+                        @if ($this->canRollbackSelectedRelease())
                             <x-filament::button
                                 color="warning"
                                 icon="heroicon-o-arrow-uturn-left"
-                                wire:click="mountAction('restore')"
+                                wire:click="mountAction('rollbackRelease')"
                             >
-                                {{ __('capell-publishing-studio::workspace.revisions.restore_action') }}
+                                {{ __('capell-publishing-studio::workspace.revisions.rollback_release_action') }}
                             </x-filament::button>
                         @endif
                     </div>

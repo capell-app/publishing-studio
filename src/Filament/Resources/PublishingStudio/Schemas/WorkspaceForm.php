@@ -28,7 +28,7 @@ class WorkspaceForm implements FormConfigurator
                 ->schema([
                     Livewire::make('capell-publishing-studio::release-workspace-summary-panel'),
                 ]),
-            Section::make(__('capell-admin::workspace.approval_history.title'))
+            Section::make(__('capell-publishing-studio::workflow.actions.approval_history'))
                 ->icon('heroicon-o-chat-bubble-left-right')
                 ->collapsible()
                 ->visible(fn (?Workspace $record): bool => $record instanceof Workspace && $record->approvals()->exists())

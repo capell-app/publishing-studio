@@ -201,7 +201,7 @@ final class BuildPublishingWorkflowCommandCenterAction
                     severity: 'warning',
                     nextActionLabel: (string) __('capell-publishing-studio::workflow.next_actions.review_reminders'),
                     url: ScheduledPublishingPage::getUrl([
-                        'tableFilters' => [
+                        'filters' => [
                             'quick' => ['value' => 'review_reminders_due'],
                         ],
                     ]),

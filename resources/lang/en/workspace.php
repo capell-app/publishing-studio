@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'cache_clear_queued' => 'Cache clear queued. Cached pages may still be served until it finishes.',
     'actions' => [
         'preview_modal' => 'Preview in modal',
         'preview_modal_title' => 'Workspace preview',
@@ -29,14 +30,14 @@ return [
         'change_summary' => 'Published revision :version',
         'no_changes' => 'No content changes were recorded for this revision.',
         'system_actor' => 'System',
-        'restore_action' => 'Restore this version',
-        'restore_heading' => 'Restore version :version?',
-        'restore_description' => 'This creates a new recovery record and keeps the current release in history. Nothing is deleted.',
-        'restore_confirm' => 'Restore version',
-        'restore_success' => 'The version was restored.',
-        'restore_failed' => 'The version could not be restored.',
-        'restore_forbidden' => 'You do not have permission to restore published versions.',
-        'restore_unavailable' => 'This revision is not available as a restore target.',
+        'rollback_release_action' => 'Roll back entire release',
+        'rollback_release_heading' => 'Roll back release :version?',
+        'rollback_release_description' => 'This affects all published content in the release, including other pages. Content added after this release will be permanently deleted from the live site. A recovery record is created and the previous release remains in history.',
+        'rollback_release_confirm' => 'Roll back entire release',
+        'rollback_release_success' => 'The entire release was rolled back.',
+        'rollback_release_failed' => 'The release could not be rolled back.',
+        'rollback_release_forbidden' => 'You do not have permission to roll back published releases.',
+        'rollback_release_unavailable' => 'This revision has no available release to roll back to.',
         'raw_details' => 'Show raw values',
         'current_value' => 'Current published value',
         'restored_value' => 'Value in this revision',

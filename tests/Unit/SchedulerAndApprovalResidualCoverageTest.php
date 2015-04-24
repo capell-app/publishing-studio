@@ -8,6 +8,8 @@ use Capell\Core\Enums\PublishStatusEnum;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
+use Capell\HtmlCache\Actions\ClearCachedUrlsForModelAction;
 use Capell\HtmlCache\Models\CachedModelUrl;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -23,8 +25,11 @@ use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -384,10 +389,28 @@ it('guards page alerts records and covers missing url deleted and expired branch
         ->and($deletedAlert->type)->toBe(AlertTypeEnum::Warning);
 });
 
+it('reports page alert cache invalidation as queued until it executes', function (): void {
+    Queue::fake();
+    $page = Page::factory()->withTranslations()->create();
+    $widget = pageAlertsWidgetForCoverage($page);
+    $widget->mount();
+
+    publishingStudioRunWidgetAction($widget->clearCacheAction());
+
+    ClearCachedUrlsForModelAction::assertPushed();
+    Notification::assertNotified(Notification::make()->title(__('capell-publishing-studio::workspace.cache_clear_queued'))->info());
+});
+
 it('hydrates page alerts from route and record keys while running widget actions', function (): void {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-20 09:00:00', 'UTC'));
+    Storage::fake('page_cache');
 
     $site = Site::factory()->withTranslations()->create();
+    $siteDomain = SiteDomain::factory()->for($site)->create([
+        'scheme' => 'https',
+        'domain' => 'example.test',
+        'path' => null,
+    ]);
     $page = Page::factory()->site($site)->withTranslations()->create();
 
     PageUrl::withoutEvents(
@@ -404,11 +427,13 @@ it('hydrates page alerts from route and record keys while running widget actions
         ->canonicalPage($page)
         ->create();
 
+    Storage::disk('page_cache')->put('https.example.test/routed-page.html', 'cached page');
     CachedModelUrl::query()->create([
         'url' => 'https://example.test/routed-page',
         'url_hash' => CachedModelUrl::hashUrl('https://example.test/routed-page'),
         'path' => '/routed-page',
         'site_id' => $site->id,
+        'site_domain_id' => $siteDomain->getKey(),
         'language_id' => $site->language_id,
         'cacheable_type' => $page->getMorphClass(),
         'cacheable_id' => $page->getKey(),
@@ -440,7 +465,9 @@ it('hydrates page alerts from route and record keys while running widget actions
         ->and($keyAlerts->keys()->all())->toContain('cached', 'referenced')
         ->and($keyWidget->viewSiteAction()->getUrl())->toContain((string) $site->getKey())
         ->and($keyWidget->viewCanonicalsAction()->isVisible())->toBeTrue()
-        ->and($keyWidget->viewCanonicalsAction()->getUrl())->toContain((string) $page->getKey());
+        ->and($keyWidget->viewCanonicalsAction()->getUrl())->toContain((string) $page->getKey())
+        ->and(Storage::disk('page_cache')->exists('https.example.test/routed-page.html'))->toBeFalse()
+        ->and(CachedModelUrl::query()->where('url', 'https://example.test/routed-page')->exists())->toBeFalse();
 });
 
 function schedulerEventForCoverage(

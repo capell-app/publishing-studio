@@ -141,7 +141,7 @@
             "type": "console-command",
             "class": "Capell\\PublishingStudio\\Manifest\\PublishingStudioConsoleCommandsContribution",
             "commands": [
-                "capell:install-publishing-studio",
+                "capell:publishing-studio-install",
                 "capell:publishing-studio:load-test",
                 "capell:publishing-studio:prune"
             ],
@@ -189,7 +189,7 @@
         ]
     },
     "commands": {
-        "install": null,
+        "install": "capell:publishing-studio-install",
         "setup": null,
         "demo": null,
         "doctor": null,

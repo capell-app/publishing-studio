@@ -19,6 +19,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Livewire\Attributes\Url;
 use Override;
 
 class ScheduledPublishingPage extends Page implements HasActions, HasTable
@@ -27,6 +28,10 @@ class ScheduledPublishingPage extends Page implements HasActions, HasTable
     use HasPageShield;
     use InteractsWithActions;
     use InteractsWithTable;
+
+    /** @var array<string, mixed>|null */
+    #[Url(as: 'filters')]
+    public ?array $tableFilters = null;
 
     protected static ?string $slug = 'publishing-studio/scheduled-publishing';
 
