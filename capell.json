@@ -170,6 +170,29 @@
             "descriptionKey": "capell-publishing-studio::workflow.dashboard.description",
             "actionLabelKey": "capell-publishing-studio::workflow.dashboard.action",
             "permission": "View:PublishingWorkflowPage"
+        },
+        {
+            "type": "migration",
+            "class": "Capell\\PublishingStudio\\Manifest\\PublishingStudioMigrationsContribution",
+            "migrationFiles": [
+                "2026_05_10_190866_01_create_preview_links_table",
+                "2026_05_10_190866_02_create_publishing-studio_table",
+                "2026_05_10_190866_03_create_versions_table",
+                "2026_05_10_190866_04_create_workspace_approvals_table",
+                "2026_05_10_190866_05_create_workspace_field_comments_table",
+                "2026_05_10_190866_06_create_workspace_review_assignments_table",
+                "2026_05_10_190866_07_seed_bootstrap_workspace_version",
+                "2026_05_10_190866_08_z_add_workspace_columns_to_core_tables",
+                "2026_05_10_190866_09_z_add_workspace_id_to_external_tables",
+                "2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table",
+                "2026_05_10_190866_11_create_publishing_revisions_table",
+                "2026_05_10_190866_12_create_publishing_scheduler_tables",
+                "2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events",
+                "2026_07_12_000000_widen_preview_link_token_before_encryption",
+                "2026_07_12_000001_protect_preview_link_tokens",
+                "2026_07_12_000002_widen_preview_link_token_storage",
+                "2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio"
+            ]
         }
     ],
     "database": {
@@ -262,7 +285,7 @@
             "signedRoutes": [],
             "tokenizedRoutes": ["capell-publishing-studio.scheduler.ical"],
             "webhookRoutes": [],
-            "throttledRoutes": []
+            "throttledRoutes": ["capell-publishing-studio.scheduler.ical"]
         },
         "sensitiveData": {
             "encryptedFields": [

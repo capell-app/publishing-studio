@@ -6,6 +6,7 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\MigrationAssistant\Contracts\PageCollisionDetector;
 use Capell\MigrationAssistant\Contracts\PageImportTargetResolver;
 use Capell\MigrationAssistant\Data\ExportOptions;
@@ -216,3 +217,26 @@ it('binds workspace-aware page URL collision detection', function (): void {
             PageReviewRow::ACTION_SKIP,
         ]);
 });
+
+it('keeps imported WordPress drafts private in the live Publishing Studio context', function (string $status): void {
+    $site = Site::factory()->create();
+    $layout = Layout::factory()->create();
+    $blueprint = Blueprint::factory()->create();
+    $package = new PackageReadResult(archivePath: '', manifest: [], integrity: [], payload: [
+        'pages/wordpress.json' => json_encode([
+            'id' => 9001,
+            'attributes' => ['id' => 9001, 'name' => 'Unpublished WordPress page', 'visible_from' => '2020-01-01 00:00:00', 'meta' => ['status' => $status]],
+            'shared_relations' => ['site' => ['ref' => 'site:target'], 'layout' => ['ref' => 'layout:target'], 'type' => ['ref' => 'type:target']],
+        ], JSON_THROW_ON_ERROR),
+    ]);
+    $map = new ResolutionMap(resolved: [
+        'site:target' => new MatchResolution(localId: $site->id, strategy: 'manual'),
+        'layout:target' => new MatchResolution(localId: $layout->id, strategy: 'manual'),
+        'type:target' => new MatchResolution(localId: $blueprint->id, strategy: 'manual'),
+    ], unresolved: []);
+    $report = (new PageImportService(new PublishingStudioMigrationAssistantContextResolver))->import($package, $map);
+    expect($report->errors)->toBe([]);
+    $page = Page::query()->withoutGlobalScopes()->findOrFail($report->createdPageIds[0]);
+    expect(PublishSentinel::isDraftValue($page->visible_from))->toBeTrue()
+        ->and($page->meta['status'] ?? null)->toBe($status);
+})->with(['draft', 'private', 'pending']);

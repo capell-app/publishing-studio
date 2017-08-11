@@ -26,6 +26,8 @@ use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Notifications\WorkspaceReviewReminderNotification;
 use Capell\Tests\Fixtures\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
@@ -426,9 +428,17 @@ it('protects the public iCal route with tokens, revocation, and conditional resp
 
     throw_unless(is_string($etag), RuntimeException::class, 'Expected iCal ETag header.');
 
+    $feedQueries = [];
+    DB::listen(static function (QueryExecuted $query) use (&$feedQueries): void {
+        if (str_contains($query->sql, 'publishing_scheduler_events')) {
+            $feedQueries[] = $query->sql;
+        }
+    });
+
     $this->withHeader('If-None-Match', $etag)
         ->get('/capell/publishing-studio/scheduler/ical/validfeedtoken')
         ->assertStatus(304);
+    expect($feedQueries)->toBe([]);
 
     $token->revoked_at = CarbonImmutable::now();
     $token->save();
@@ -461,4 +471,13 @@ it('sends review reminders once per recipient', function (): void {
     SendWorkspaceReviewReminderAction::run($event);
 
     Notification::assertSentToTimes($reviewer, WorkspaceReviewReminderNotification::class, 1);
+});
+
+it('throttles anonymous calendar feed requests including invalid tokens', function (): void {
+    for ($attempt = 0; $attempt < 60; $attempt++) {
+        $this->get('/capell/publishing-studio/scheduler/ical/ratelimitprobe')->assertNotFound();
+    }
+    $this->get('/capell/publishing-studio/scheduler/ical/ratelimitprobe')
+        ->assertStatus(429)
+        ->assertHeader('Retry-After');
 });

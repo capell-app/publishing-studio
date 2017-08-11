@@ -6,7 +6,7 @@ namespace Capell\PublishingStudio\Http\Controllers;
 
 use Capell\Admin\Support\SiteScope;
 use Capell\Core\Models\Site;
-use Capell\PublishingStudio\Actions\BuildSchedulerIcalFeedAction;
+use Capell\PublishingStudio\Actions\ResolveSchedulerIcalFeedAction;
 use Capell\PublishingStudio\Enums\SchedulerIcalFeedScopeEnum;
 use Capell\PublishingStudio\Models\SchedulerIcalToken;
 use Capell\PublishingStudio\Models\Workspace;
@@ -30,24 +30,18 @@ final class SchedulerIcalFeedController
             $feedToken->save();
         }
 
-        $feed = BuildSchedulerIcalFeedAction::run($feedToken);
-        $etag = '"' . hash('sha256', (string) $feed) . '"';
-        $lastModified = $feedToken->updated_at?->toRfc7231String() ?? now()->toRfc7231String();
+        $feed = ResolveSchedulerIcalFeedAction::run($feedToken);
+        $response = response('', 200, [
+            'Content-Type' => 'text/calendar; charset=UTF-8',
+            'Last-Modified' => $feed->lastModified,
+            'Cache-Control' => 'private, max-age=300',
+        ])->setEtag($feed->etag);
 
-        if ($request->headers->get('If-None-Match') === $etag) {
-            return response('', 304, [
-                'ETag' => $etag,
-                'Last-Modified' => $lastModified,
-                'Cache-Control' => 'private, max-age=300',
-            ]);
+        if ($response->isNotModified($request)) {
+            return $response;
         }
 
-        return response($feed, 200, [
-            'Content-Type' => 'text/calendar; charset=UTF-8',
-            'ETag' => $etag,
-            'Last-Modified' => $lastModified,
-            'Cache-Control' => 'private, max-age=300',
-        ]);
+        return $response->setContent($feed->body);
     }
 
     private function tokenOwnerStillAllowed(SchedulerIcalToken $token): bool

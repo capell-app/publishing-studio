@@ -10,5 +10,6 @@ Route::get('capell/preview/exit', ExitWorkspacePreviewController::class)
     ->name('capell-frontend.preview.exit');
 
 Route::get('capell/publishing-studio/scheduler/ical/{token}', SchedulerIcalFeedController::class)
+    ->middleware('throttle:60,1,publishing-ical:')
     ->where('token', '[A-Za-z0-9]+')
     ->name('capell-publishing-studio.scheduler.ical');
