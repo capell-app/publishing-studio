@@ -46,7 +46,8 @@ it('lists only draft rows when drafts exist', function (): void {
 
     expect($drafts)->toHaveCount(1);
     expect($drafts->first()?->getAttribute('workspace_id'))->not->toBe(0);
-    expect($drafts->first()?->workspace->name)->toBe('Sprint 2');
+    $workspace = $drafts->first()?->getAttribute('workspace');
+    expect($workspace instanceof Workspace ? $workspace->name : null)->toBe('Sprint 2');
 
     Livewire::test(EditPage::class, ['record' => $live->fresh()->getRouteKey()])
         ->assertActionExists('revisions');

@@ -47,6 +47,17 @@ function draftInWorkspace(WorkspaceStatusEnum $status): Page
     return $draft;
 }
 
+function draftWorkspace(Page $draft): Workspace
+{
+    $workspace = $draft->getAttribute('workspace');
+
+    if (! $workspace instanceof Workspace) {
+        throw new RuntimeException('Expected the draft workspace to be loaded.');
+    }
+
+    return $workspace;
+}
+
 it('is hidden on a live page', function (): void {
     $page = Page::factory()->withTranslations()->create();
 
@@ -57,7 +68,7 @@ it('is hidden on a live page', function (): void {
 it('is visible on a draft with Open status', function (): void {
     $draft = draftInWorkspace(WorkspaceStatusEnum::Open);
 
-    WorkspaceContext::set($draft->workspace);
+    WorkspaceContext::set(draftWorkspace($draft));
 
     Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
         ->assertActionVisible('publish');
@@ -66,7 +77,7 @@ it('is visible on a draft with Open status', function (): void {
 it('is visible on a draft with Approved status', function (): void {
     $draft = draftInWorkspace(WorkspaceStatusEnum::Approved);
 
-    WorkspaceContext::set($draft->workspace);
+    WorkspaceContext::set(draftWorkspace($draft));
 
     Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
         ->assertActionVisible('publish');
@@ -93,7 +104,7 @@ it('is hidden for users who can update the page but cannot publish the workspace
 it('is disabled on a draft with InReview status', function (): void {
     $draft = draftInWorkspace(WorkspaceStatusEnum::InReview);
 
-    WorkspaceContext::set($draft->workspace);
+    WorkspaceContext::set(draftWorkspace($draft));
 
     Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
         ->assertActionDisabled('publish');
@@ -103,7 +114,7 @@ it('publishes the workspace and returns user to live record', function (): void 
     $draft = draftInWorkspace(WorkspaceStatusEnum::Approved);
     $workspaceId = $draft->workspace_id;
 
-    WorkspaceContext::set($draft->workspace);
+    WorkspaceContext::set(draftWorkspace($draft));
 
     Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
         ->callAction('publish')
@@ -132,7 +143,7 @@ it('shows the Resubmit for review action when latest approval is ChangesRequeste
         'action' => WorkspaceApprovalActionEnum::ChangesRequested->value,
     ]);
 
-    WorkspaceContext::set($draft->workspace);
+    WorkspaceContext::set(draftWorkspace($draft));
 
     Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
         ->assertActionVisible('resubmitForReview');

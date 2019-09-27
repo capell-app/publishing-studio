@@ -56,35 +56,305 @@ Screenshot contract: `docs/screenshots.json`.
 
 ## Technical Shape
 
-- Service providers: `Capell\PublishingStudio\Providers\ConsoleServiceProvider`, `Capell\PublishingStudio\Providers\PublishingStudioServiceProvider`, `Capell\PublishingStudio\Providers\AdminServiceProvider`.
-- Config files: `packages/publishing-studio/config/publishing-studio.php`.
-- Migrations: `packages/publishing-studio/database/migrations/2026_05_10_190866_01_create_preview_links_table.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_02_create_publishing-studio_table.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_03_create_versions_table.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_04_create_workspace_approvals_table.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_05_create_workspace_field_comments_table.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_11_create_publishing_revisions_table.php`, `packages/publishing-studio/database/migrations/2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `packages/publishing-studio/database/migrations/2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`, `packages/publishing-studio/database/migrations/2026_07_12_000000_widen_preview_link_token_before_encryption.php`, `packages/publishing-studio/database/migrations/2026_07_12_000001_protect_preview_link_tokens.php`, `packages/publishing-studio/database/migrations/2026_07_12_000002_widen_preview_link_token_storage.php`.
-- Settings migrations: `packages/publishing-studio/database/settings/2026_05_10_190867_01_add_publishing_studio_settings.php`.
-- Settings classes: `PublishingStudioSettings`.
-- Models: `PreviewLink`, `PublishingRevision`, `SchedulerDelivery`, `SchedulerEvent`, `SchedulerIcalToken`, `Version`, `Workspace`, `WorkspaceApproval`, `WorkspaceFieldComment`, `WorkspaceReviewAssignment`.
-- Filament classes: `PublishingRevisionsHeaderAction`, `ActivityTrailPage`, `PublishingWorkflowPage`, `ScheduledPublishingPage`, `StaleDraftsPage`, `ActivityTrailTable`, `ScheduledPublishingTable`, `StaleDraftsTable`, `DiscardDraftsBulkAction`, `PublishPageAction`, `RequestReviewBulkAction`, `ResubmitForReviewAction`, `and 39 more`.
-- Livewire components: `DiffPanel`, `EditorialTimeline`, `FieldCommentThread`, `PageApprovalStatus`, `PublishStatusPanel`, `ReleaseWorkspaceSummaryPanel`, `WorkspaceApprovalHistory`, `WorkspaceContextBanner`, `WorkspaceSwitcher`.
-- Route files: `packages/publishing-studio/routes/web.php`.
-- Policies: `WorkspacePolicy`.
-- Extension contracts: `CountableReleaseWorkspaceItemContributor`, `EditorialCalendarEventContributor`, `ReleaseWorkspaceItemContributor`, `WorkspaceTableActionContributor`.
-- Events: `WorkspaceEventSubscriber`, `VersionRolledBack`, `WorkspaceEventDispatcher`, `WorkspaceStateChanged`.
-- Listeners: `SendWorkspaceStateNotification`, `StampWorkspaceOnActivity`.
-- Actions: `BuildEditorialCalendarEventsAction`, `BuildEditorialTimelineAction`, `BuildPublishReadinessAction`, `BuildPublishingRevisionChangeSetAction`, `BuildReleaseWorkspaceReadinessAction`, `BuildReleaseWorkspaceSummaryAction`, `BuildSchedulerIcalFeedAction`, `BuildSchedulerRecoveryStatusAction`, `CancelSchedulerEventAction`, `ComparePublishingRevisionAction`, `CopyOnWriteAction`, `CreatePageDraftWorkspaceAction`, `and 39 more`.
-- Data objects: `MergeHistoryEntryData`, `WorkspaceActivityData`, `WorkspaceMergeData`, `WorkspaceMergeHistoryData`, `EditorialCalendarEventData`, `EditorialCalendarQueryData`, `EditorialTimelineEntryData`, `PublishReadinessData`, `ReleaseWorkspaceItemData`, `ReleaseWorkspaceReadinessData`, `ReleaseWorkspaceSummaryData`, `SavedRecordDraftData`, `and 6 more`.
-- Command signatures: `capell:publishing-studio:load-test`, `capell:publishing-studio:prune`.
-- Manifest action API: `buildContentSchedulerEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction`, `buildEditorialCalendarEvents: Capell\PublishingStudio\Actions\BuildEditorialCalendarEventsAction`, `buildSchedulerIcalFeed: Capell\PublishingStudio\Actions\BuildSchedulerIcalFeedAction`, `buildVisibleContentSchedulerEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleContentSchedulerEventsAction`, `buildVisibleEditorialCalendarEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleEditorialCalendarEventsAction`, `cancelSchedulerEvent: Capell\PublishingStudio\Actions\CancelSchedulerEventAction`, `createSchedulerIcalToken: Capell\PublishingStudio\Actions\CreateSchedulerIcalTokenAction`, `executeSchedulerEvent: Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction`, `install: Capell\PublishingStudio\Actions\InstallPublishingStudioPackageAction`, `runDueSchedulerEvents: Capell\PublishingStudio\Actions\RunDueSchedulerEventsAction`, `setWorkspaceSchedulerMetadata: Capell\PublishingStudio\Actions\SetWorkspaceSchedulerMetadataAction`, `syncWorkspaceSchedulerEvents: Capell\PublishingStudio\Actions\SyncWorkspaceSchedulerEventsAction`, `and 1 more`.
-- Scheduled commands: `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (manifest declared)`.
-- Console command classes: `InstallCommand`, `LoadTestPublishingStudioCommand`, `PruneAbandonedPublishingStudioCommand`.
-- Manifest contributions: `admin-page: Capell\PublishingStudio\Manifest\ActivityTrailPageContribution`, `admin-page: Capell\PublishingStudio\Manifest\PublishingWorkflowPageContribution`, `admin-page: Capell\PublishingStudio\Manifest\ScheduledPublishingPageContribution`, `admin-page: Capell\PublishingStudio\Manifest\StaleDraftsPageContribution`, `admin-resource: Capell\PublishingStudio\Manifest\PublishingStudioAdminResourcesContribution`, `console-command: Capell\PublishingStudio\Manifest\PublishingStudioConsoleCommandsContribution`, `dashboard-widget: Capell\PublishingStudio\Manifest\PublishingStudioDashboardFilamentWidgetsContribution`, `health-check: Capell\PublishingStudio\Manifest\PublishingStudioHealthContribution`, `model: Capell\PublishingStudio\Manifest\PublishingStudioModelsContribution`, `overview-stat: Capell\PublishingStudio\Manifest\ContentSchedulerOverviewStatsContribution`, `route: Capell\PublishingStudio\Manifest\PublishingStudioRoutesContribution`, `scheduled-job: Capell\PublishingStudio\Manifest\PublishingStudioPruneScheduleContribution`, `scheduled-job: Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution`, `setting: Capell\PublishingStudio\Manifest\PublishingStudioSettingsContribution`, `workflow-attention: Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowAttentionItemsAction`.
-- Health checks: `Capell\PublishingStudio\Health\PublishingStudioHealthCheck`.
-- Blade views: `packages/publishing-studio/resources/views/components/pages/publishing-studio/compare.blade.php`, `packages/publishing-studio/resources/views/components/publishing-studio/approval-history.blade.php`, `packages/publishing-studio/resources/views/components/publishing-studio/diff-panel.blade.php`, `packages/publishing-studio/resources/views/components/publishing-studio/field-comment-thread.blade.php`, `packages/publishing-studio/resources/views/components/workspace-preview-pill.blade.php`, `packages/publishing-studio/resources/views/filament/actions/publishing-revisions.blade.php`, `packages/publishing-studio/resources/views/filament/pages/publishing-workflow.blade.php`, `packages/publishing-studio/resources/views/filament/resources/pages/revisions-table.blade.php`, `packages/publishing-studio/resources/views/filament/resources/pages/version-history.blade.php`, `packages/publishing-studio/resources/views/livewire/editorial-timeline.blade.php`, `packages/publishing-studio/resources/views/livewire/header/workspace-context-banner.blade.php`, `packages/publishing-studio/resources/views/livewire/header/workspace-switcher.blade.php`, `and 5 more`.
+### Service providers
+
+- `Capell\PublishingStudio\Providers\ConsoleServiceProvider`
+- `Capell\PublishingStudio\Providers\PublishingStudioServiceProvider`
+- `Capell\PublishingStudio\Providers\AdminServiceProvider`
+
+### Config files
+
+- `packages/publishing-studio/config/publishing-studio.php`
+
+### Migrations
+
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_01_create_preview_links_table.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_02_create_publishing-studio_table.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_03_create_versions_table.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_04_create_workspace_approvals_table.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_05_create_workspace_field_comments_table.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_06_create_workspace_review_assignments_table.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_07_seed_bootstrap_workspace_version.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_11_create_publishing_revisions_table.php`
+- `packages/publishing-studio/database/migrations/2026_05_10_190866_12_create_publishing_scheduler_tables.php`
+- `packages/publishing-studio/database/migrations/2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`
+- `packages/publishing-studio/database/migrations/2026_07_12_000000_widen_preview_link_token_before_encryption.php`
+- `packages/publishing-studio/database/migrations/2026_07_12_000001_protect_preview_link_tokens.php`
+- `packages/publishing-studio/database/migrations/2026_07_12_000002_widen_preview_link_token_storage.php`
+
+### Settings migrations
+
+- `packages/publishing-studio/database/settings/2026_05_10_190867_01_add_publishing_studio_settings.php`
+
+### Settings classes
+
+- `PublishingStudioSettings`
+
+### Models
+
+- `PreviewLink`
+- `PublishingRevision`
+- `SchedulerDelivery`
+- `SchedulerEvent`
+- `SchedulerIcalToken`
+- `Version`
+- `Workspace`
+- `WorkspaceApproval`
+- `WorkspaceFieldComment`
+- `WorkspaceReviewAssignment`
+
+### Filament classes
+
+- `PublishingRevisionsHeaderAction`
+- `ActivityTrailPage`
+- `PublishingWorkflowPage`
+- `ScheduledPublishingPage`
+- `StaleDraftsPage`
+- `ActivityTrailTable`
+- `ScheduledPublishingTable`
+- `StaleDraftsTable`
+- `DiscardDraftsBulkAction`
+- `PublishPageAction`
+- `RequestReviewBulkAction`
+- `ResubmitForReviewAction`
+- `SaveAsDraftFormAction`
+- `PageVersionHistoryPage`
+- `ManagePreviewLinks`
+- `PreviewLinkResource`
+- `PreviewLinksTable`
+- `ApproveAction`
+- `CompareAction`
+- `PreviewAction`
+- `PublishAction`
+- `RejectAction`
+- `RequestChangesAction`
+- `RollbackAction`
+- `SaveAsDraftAction`
+- `ScheduleAction`
+- `SchedulerMetadataAction`
+- `SubmitForApprovalAction`
+- `UnscheduleAction`
+- `ValidateAction`
+- `WorkspacePeekPreviewAction`
+- `CompareVersionPage`
+- `ManagePublishingStudio`
+- `WorkspaceForm`
+- `PublishingStudioTable`
+- `WorkspaceResource`
+- `ScopesPublishingStudioRecordsToUser`
+- `PreviewLinksRelationManager`
+- `VersionsRelationManager`
+- `WorkspaceApprovalsRelationManager`
+- `WorkspaceFieldCommentsRelationManager`
+- `WorkspaceReviewAssignmentsRelationManager`
+- `WorkspacesRelationManager`
+- `DefaultDashboardSettingsContributor`
+- `SystemHealthSettingsContributor`
+- `PublishingStudioSettingsSchema`
+- `ContentSchedulerCalendarFilamentWidget`
+- `ContentSchedulerOverviewFilamentWidget`
+- `PageAlertsFilamentWidget`
+- `WorkspaceActivityFilamentWidget`
+- `WorkspaceMergeHistoryFilamentWidget`
+
+### Livewire components
+
+- `DiffPanel`
+- `EditorialTimeline`
+- `FieldCommentThread`
+- `PageApprovalStatus`
+- `PublishStatusPanel`
+- `ReleaseWorkspaceSummaryPanel`
+- `WorkspaceApprovalHistory`
+- `WorkspaceContextBanner`
+- `WorkspaceSwitcher`
+
+### Route files
+
+- `packages/publishing-studio/routes/web.php`
+
+### Policies
+
+- `WorkspacePolicy`
+
+### Extension contracts
+
+- `CountableReleaseWorkspaceItemContributor`
+- `EditorialCalendarEventContributor`
+- `ReleaseWorkspaceItemContributor`
+- `WorkspaceTableActionContributor`
+
+### Events
+
+- `WorkspaceEventSubscriber`
+- `VersionRolledBack`
+- `WorkspaceEventDispatcher`
+- `WorkspaceStateChanged`
+
+### Listeners
+
+- `SendWorkspaceStateNotification`
+- `StampWorkspaceOnActivity`
+
+### Actions
+
+- `BuildEditorialCalendarEventsAction`
+- `BuildEditorialTimelineAction`
+- `BuildPublishReadinessAction`
+- `BuildPublishingRevisionChangeSetAction`
+- `BuildReleaseWorkspaceReadinessAction`
+- `BuildReleaseWorkspaceSummaryAction`
+- `BuildSchedulerIcalFeedAction`
+- `BuildSchedulerRecoveryStatusAction`
+- `CancelSchedulerEventAction`
+- `ComparePublishingRevisionAction`
+- `CopyOnWriteAction`
+- `CreatePageDraftWorkspaceAction`
+- `CreateRecordDraftWorkspaceAction`
+- `CreateSchedulerIcalTokenAction`
+- `BuildContentHealthAction`
+- `BuildMyWorkQueueAction`
+- `BuildRecentlyPublishedAction`
+- `BuildSiteStatsAction`
+- `BuildWorkspaceActivityAction`
+- `BuildWorkspaceMergeHistoryAction`
+- `BuildActivityTrailQueryAction`
+- `BuildContentSchedulerEventsAction`
+- `BuildScheduledPublishingQueryAction`
+- `BuildStaleDraftsQueryAction`
+- `BuildVisibleContentSchedulerEventsAction`
+- `BuildVisibleEditorialCalendarEventsAction`
+- `DeletePageDraftAction`
+- `DiscardPublishingStudioAction`
+- `EnsurePublishingStudioPermissionsAction`
+- `ExecuteSchedulerEventAction`
+- `ExpireWorkspacePublicVisibilityAction`
+- `ExtendPreviewLinkAction`
+- `GenerateWorkspacePreviewUrlAction`
+- `InstallPublishingStudioPackageAction`
+- `InstallWorkspaceRolesAction`
+- `InvalidatePublishedWorkspaceFrontendCacheAction`
+- `ListPublishingRevisionsAction`
+- `ReauthorizeScheduledPublishAction`
+- `RecordPublishingRevisionAction`
+- `RequestReviewBulkAction`
+- `ResolveLatestPublishingRevisionAction`
+- `RestorePublishingRevisionAction`
+- `RevokePreviewLinkAction`
+- `RunDueSchedulerEventsAction`
+- `SaveRecordDraftAction`
+- `SendWorkspaceReviewReminderAction`
+- `SetWorkspaceSchedulerMetadataAction`
+- `SyncWorkspaceSchedulerEventsAction`
+- `ValidateWorkspaceSchedulerMetadataAction`
+- `BuildPublishingWorkflowAttentionItemsAction`
+- `BuildPublishingWorkflowCommandCenterAction`
+
+### Data objects
+
+- `MergeHistoryEntryData`
+- `WorkspaceActivityData`
+- `WorkspaceMergeData`
+- `WorkspaceMergeHistoryData`
+- `EditorialCalendarEventData`
+- `EditorialCalendarQueryData`
+- `EditorialTimelineEntryData`
+- `PublishReadinessData`
+- `ReleaseWorkspaceItemData`
+- `ReleaseWorkspaceReadinessData`
+- `ReleaseWorkspaceSummaryData`
+- `SavedRecordDraftData`
+- `SchedulerEventData`
+- `SchedulerRecoveryStatusData`
+- `PublishingWorkflowActionData`
+- `PublishingWorkflowPanelData`
+- `WorkspaceSchedulerMetadataData`
+- `WorkspaceSettingsData`
+
+### Command signatures
+
+- `capell:publishing-studio:load-test`
+- `capell:publishing-studio:prune`
+
+### Manifest action API
+
+- `buildContentSchedulerEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction`
+- `buildEditorialCalendarEvents: Capell\PublishingStudio\Actions\BuildEditorialCalendarEventsAction`
+- `buildSchedulerIcalFeed: Capell\PublishingStudio\Actions\BuildSchedulerIcalFeedAction`
+- `buildVisibleContentSchedulerEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleContentSchedulerEventsAction`
+- `buildVisibleEditorialCalendarEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleEditorialCalendarEventsAction`
+- `cancelSchedulerEvent: Capell\PublishingStudio\Actions\CancelSchedulerEventAction`
+- `createSchedulerIcalToken: Capell\PublishingStudio\Actions\CreateSchedulerIcalTokenAction`
+- `executeSchedulerEvent: Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction`
+- `install: Capell\PublishingStudio\Actions\InstallPublishingStudioPackageAction`
+- `runDueSchedulerEvents: Capell\PublishingStudio\Actions\RunDueSchedulerEventsAction`
+- `setWorkspaceSchedulerMetadata: Capell\PublishingStudio\Actions\SetWorkspaceSchedulerMetadataAction`
+- `syncWorkspaceSchedulerEvents: Capell\PublishingStudio\Actions\SyncWorkspaceSchedulerEventsAction`
+- `validateWorkspaceSchedulerMetadata: Capell\PublishingStudio\Actions\ValidateWorkspaceSchedulerMetadataAction`
+
+### Scheduled commands
+
+- `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`
+- `capell:publishing-studio:prune (manifest declared)`
+
+### Console command classes
+
+- `InstallCommand`
+- `LoadTestPublishingStudioCommand`
+- `PruneAbandonedPublishingStudioCommand`
+
+### Manifest contributions
+
+- `admin-page: Capell\PublishingStudio\Manifest\ActivityTrailPageContribution`
+- `admin-page: Capell\PublishingStudio\Manifest\PublishingWorkflowPageContribution`
+- `admin-page: Capell\PublishingStudio\Manifest\ScheduledPublishingPageContribution`
+- `admin-page: Capell\PublishingStudio\Manifest\StaleDraftsPageContribution`
+- `admin-resource: Capell\PublishingStudio\Manifest\PublishingStudioAdminResourcesContribution`
+- `console-command: Capell\PublishingStudio\Manifest\PublishingStudioConsoleCommandsContribution`
+- `dashboard-widget: Capell\PublishingStudio\Manifest\PublishingStudioDashboardFilamentWidgetsContribution`
+- `health-check: Capell\PublishingStudio\Manifest\PublishingStudioHealthContribution`
+- `model: Capell\PublishingStudio\Manifest\PublishingStudioModelsContribution`
+- `overview-stat: Capell\PublishingStudio\Manifest\ContentSchedulerOverviewStatsContribution`
+- `route: Capell\PublishingStudio\Manifest\PublishingStudioRoutesContribution`
+- `scheduled-job: Capell\PublishingStudio\Manifest\PublishingStudioPruneScheduleContribution`
+- `scheduled-job: Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution`
+- `setting: Capell\PublishingStudio\Manifest\PublishingStudioSettingsContribution`
+- `workflow-attention: Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowAttentionItemsAction`
+
+### Health checks
+
+- `Capell\PublishingStudio\Health\PublishingStudioHealthCheck`
+
+### Blade views
+
+- `packages/publishing-studio/resources/views/components/pages/publishing-studio/compare.blade.php`
+- `packages/publishing-studio/resources/views/components/publishing-studio/approval-history.blade.php`
+- `packages/publishing-studio/resources/views/components/publishing-studio/diff-panel.blade.php`
+- `packages/publishing-studio/resources/views/components/publishing-studio/field-comment-thread.blade.php`
+- `packages/publishing-studio/resources/views/components/workspace-preview-pill.blade.php`
+- `packages/publishing-studio/resources/views/filament/actions/publishing-revisions.blade.php`
+- `packages/publishing-studio/resources/views/filament/pages/publishing-workflow.blade.php`
+- `packages/publishing-studio/resources/views/filament/resources/pages/revisions-table.blade.php`
+- `packages/publishing-studio/resources/views/filament/resources/pages/version-history.blade.php`
+- `packages/publishing-studio/resources/views/livewire/editorial-timeline.blade.php`
+- `packages/publishing-studio/resources/views/livewire/header/workspace-context-banner.blade.php`
+- `packages/publishing-studio/resources/views/livewire/header/workspace-switcher.blade.php`
+- `packages/publishing-studio/resources/views/livewire/publish-status-panel.blade.php`
+- `packages/publishing-studio/resources/views/livewire/release-workspace-summary-panel.blade.php`
+- `packages/publishing-studio/resources/views/widgets/content-scheduler-calendar.blade.php`
+- `packages/publishing-studio/resources/views/widgets/workspace-activity.blade.php`
+- `packages/publishing-studio/resources/views/widgets/workspace-merge-history.blade.php`
+
 
 ## Data Model
 
 - Required tables: `preview_links`, `workspaces`, `versions`, `workspace_approvals`, `workspace_field_comments`, `workspace_review_assignments`, `publishing_revisions`, `publishing_scheduler_events`, `publishing_scheduler_deliveries`, `publishing_scheduler_ical_tokens`.
 - Models: `PreviewLink`, `PublishingRevision`, `SchedulerDelivery`, `SchedulerEvent`, `SchedulerIcalToken`, `Version`, `Workspace`, `WorkspaceApproval`, `WorkspaceFieldComment`, `WorkspaceReviewAssignment`.
 - Core record references in migrations: `sites via site_id`, `languages via language_id`.
-- Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `and 4 more`.
+- Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`, `2026_07_12_000000_widen_preview_link_token_before_encryption.php`, `2026_07_12_000001_protect_preview_link_tokens.php`, `2026_07_12_000002_widen_preview_link_token_storage.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
 - Deletion/retention behaviour: migrations declare cascade-on-delete relationships and null-on-delete relationships; retention is scheduled through `capell:publishing-studio:prune` (declared in the manifest).
 
@@ -93,7 +363,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Required packages: `capell-app/admin`, `capell-app/core`, `capell-app/html-cache`, `capell-app/migration-assistant`, `capell-app/navigation`.
 - Admin navigation: declares `admin-page: ActivityTrailPageContribution`, `admin-page: PublishingWorkflowPageContribution`, `admin-page: ScheduledPublishingPageContribution`, `admin-page: StaleDraftsPageContribution`, `admin-resource: PublishingStudioAdminResourcesContribution`; each Filament page or resource controls its own navigation visibility.
 - Admin/editor extensions: `dashboard-widget: PublishingStudioDashboardFilamentWidgetsContribution`, `overview-stat: ContentSchedulerOverviewStatsContribution`, `workflow-attention: BuildPublishingWorkflowAttentionItemsAction`.
-- Permissions: `submit_workspace_for_approval`, `approve_workspace`, `publish_workspace`, `rollback_workspace`, `publish_outside_release_window`, `View:ActivityTrailPage`, `View:PublishingWorkflowPage`, `View:ScheduledPublishingPage`, `View:StaleDraftsPage`.
+- Permissions: `submit_workspace_for_approval`, `approve_workspace`, `publish_workspace`, `rollback_workspace`, `publish_outside_release_window`, `View:ActivityTrailPage`, `View:PublishingWorkflowPage`, `View:ScheduledPublishingPage`, `View:StaleDraftsPage`; Shield-generated page permissions for `Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage`, `Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage`, `Capell\PublishingStudio\Filament\Pages\StaleDraftsPage` (names and grants depend on host Shield configuration); access also governed by package policies: `WorkspacePolicy`.
 - Public routes: loads `routes/web.php`; registers `PublishingStudioRoutesContribution`.
 - Database changes: package migrations are declared.
 - Config: `config/publishing-studio.php`.
@@ -122,8 +392,7 @@ Screenshot contract: `docs/screenshots.json`.
 ## Quick Start
 
 1. Install the package: `composer require capell-app/publishing-studio`.
-2. Run the required setup: `php artisan migrate`.
-3. Open a verified package admin surface and confirm Publishing Studio is available.
+2. Open a verified package admin surface and confirm Publishing Studio is available.
 
 ## Next Steps
 

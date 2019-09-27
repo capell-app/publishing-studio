@@ -86,7 +86,13 @@ class WorkspaceStateNotification extends Notification implements ShouldQueue
     private function translateMailLine(string $line, array $replace = []): string
     {
         $key = 'capell-admin::workspace.mail.' . $line;
-        $translated = __($key, $replace);
+        $translationReplacements = [];
+
+        foreach ($replace as $replacementKey => $value) {
+            $translationReplacements[$replacementKey] = is_scalar($value) || $value === null ? $value : '';
+        }
+
+        $translated = __($key, $translationReplacements);
 
         if (is_string($translated) && $translated !== $key && ! str_contains($translated, '.mail.')) {
             return $translated;

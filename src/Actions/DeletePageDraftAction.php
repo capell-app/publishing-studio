@@ -34,13 +34,13 @@ class DeletePageDraftAction
             ));
         }
 
-        $workspace = $draft->workspace;
+        $workspace = $draft->getAttribute('workspace');
 
         Page::query()->withoutGlobalScopes()
             ->where('id', $draft->getKey())
             ->forceDelete();
 
-        if ($workspace === null) {
+        if (! $workspace instanceof Workspace) {
             return;
         }
 

@@ -81,13 +81,15 @@ class WorkspacePageDraftHandler
 
     public function countDrafts(Pageable $record): int
     {
-        if (blank($record->uuid)) {
+        $uuid = $record->getAttribute('uuid');
+
+        if (! is_string($uuid) || $uuid === '') {
             return 0;
         }
 
         return Page::query()
             ->withoutGlobalScopes()
-            ->where('uuid', $record->uuid)
+            ->where('uuid', $uuid)
             ->where('workspace_id', '>', 0)
             ->count();
     }
