@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 namespace Capell\Workspaces\Providers;
 
+use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
+use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
+use Capell\Admin\Contracts\Dashboard\RecentlyPublishedDataProvider;
+use Capell\Admin\Contracts\Dashboard\SiteStatsDataProvider;
 use Capell\Admin\Contracts\DashboardSettingsContributor;
+use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedWidget;
 use Capell\Core\Events\PageSaved;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Workspaces\Events\WorkspaceStateChanged;
 use Capell\Workspaces\Filament\Pages\ActivityTrailPage;
@@ -28,6 +36,10 @@ use Capell\Workspaces\Livewire\WorkspaceContextBanner;
 use Capell\Workspaces\Livewire\WorkspaceSwitcher;
 use Capell\Workspaces\Models\Workspace;
 use Capell\Workspaces\Policies\WorkspacePolicy;
+use Capell\Workspaces\Support\Dashboard\WorkspaceContentHealthDataProvider;
+use Capell\Workspaces\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
+use Capell\Workspaces\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
+use Capell\Workspaces\Support\Dashboard\WorkspaceSiteStatsDataProvider;
 use Capell\Workspaces\WorkspaceContext;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
@@ -42,12 +54,7 @@ class AdminServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag(
-            [DefaultDashboardSettingsContributor::class, SystemHealthSettingsContributor::class],
-            DashboardSettingsContributor::TAG,
-        );
-
-        $this->registerFilamentExtensions();
+        //
     }
 
     public function boot(): void
@@ -55,10 +62,42 @@ class AdminServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__ . '/../../resources/views', 'capell-workspaces');
         $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', 'capell-workspaces');
 
-        $this->registerLivewireComponents()
+        if (! $this->isPackageInstalled()) {
+            return;
+        }
+
+        $this->registerDashboardSettingsContributors()
+            ->registerDashboardDataProviders()
+            ->registerFilamentExtensions()
+            ->registerLivewireComponents()
             ->registerRenderHooks()
             ->registerEventListeners()
             ->registerPolicies();
+    }
+
+    private function isPackageInstalled(): bool
+    {
+        return CapellCore::isPackageInstalled(WorkspacesServiceProvider::$packageName);
+    }
+
+    private function registerDashboardSettingsContributors(): self
+    {
+        $this->app->tag(
+            [DefaultDashboardSettingsContributor::class, SystemHealthSettingsContributor::class],
+            DashboardSettingsContributor::TAG,
+        );
+
+        return $this;
+    }
+
+    private function registerDashboardDataProviders(): self
+    {
+        $this->app->singleton(ContentHealthDataProvider::class, WorkspaceContentHealthDataProvider::class);
+        $this->app->singleton(MyWorkQueueDataProvider::class, WorkspaceMyWorkQueueDataProvider::class);
+        $this->app->singleton(RecentlyPublishedDataProvider::class, WorkspaceRecentlyPublishedDataProvider::class);
+        $this->app->singleton(SiteStatsDataProvider::class, WorkspaceSiteStatsDataProvider::class);
+
+        return $this;
     }
 
     private function registerLivewireComponents(): self
@@ -111,14 +150,16 @@ class AdminServiceProvider extends ServiceProvider
 
     private function registerFilamentExtensions(): self
     {
+        CapellAdmin::registerDashboardWidget(MyWorkQueueWidget::class, DashboardEnum::Main);
+        CapellAdmin::registerDashboardWidget(RecentlyPublishedWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardWidget(WorkspaceActivityWidgetAbstract::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardWidget(ContentSchedulerOverviewWidget::class, DashboardEnum::Main);
-        CapellAdmin::registerResource('Workspace', WorkspaceResource::class);
-        CapellAdmin::registerResource('PreviewLink', PreviewLinkResource::class);
-        CapellAdmin::registerPage(ActivityTrailPage::class);
-        CapellAdmin::registerPage(ImportPagesPage::class);
-        CapellAdmin::registerPage(ScheduledPublishingPage::class);
-        CapellAdmin::registerPage(StaleDraftsPage::class);
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(WorkspaceResource::class, group: 'Workspace'));
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(PreviewLinkResource::class, group: 'PreviewLink'));
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ActivityTrailPage::class));
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ImportPagesPage::class));
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ScheduledPublishingPage::class));
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(StaleDraftsPage::class));
 
         return $this;
     }
