@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Http\Controllers;
+namespace Capell\PublishingStudio\Http\Controllers;
 
-use Capell\Workspaces\Http\Middleware\ResolveWorkspaceContext;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;

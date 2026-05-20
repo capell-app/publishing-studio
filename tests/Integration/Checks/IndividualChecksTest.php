@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Tests\Integration\Checks;
+namespace Capell\PublishingStudio\Tests\Integration\Checks;
 
-use Capell\Workspaces\Checks\AccessibilityCheck;
-use Capell\Workspaces\Checks\BrokenLinkCheck;
-use Capell\Workspaces\Checks\MissingAltTextCheck;
-use Capell\Workspaces\Checks\PublishCheckSeverity;
-use Capell\Workspaces\Checks\SeoMetaCheck;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Checks\AccessibilityCheck;
+use Capell\PublishingStudio\Checks\BrokenLinkCheck;
+use Capell\PublishingStudio\Checks\MissingAltTextCheck;
+use Capell\PublishingStudio\Checks\PublishCheckSeverity;
+use Capell\PublishingStudio\Checks\SeoMetaCheck;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 // Schema helpers — add columns needed by checks if they are not yet present
 // ---------------------------------------------------------------------------
 
-function ensurePagesSeoColumns(): void
+function ensurePagesSEOColumns(): void
 {
     Schema::table('pages', function (Blueprint $table): void {
         if (! Schema::hasColumn('pages', 'meta_title')) {
@@ -61,7 +61,7 @@ function insertBasePage(Workspace $workspace, array $overrides = []): string
         'uuid' => $uuid,
         'name' => 'Test Page',
         'workspace_id' => $workspace->id,
-        'type_id' => 1,
+        'blueprint_id' => 1,
         'layout_id' => 1,
         'site_id' => 1,
     ], $overrides));
@@ -75,10 +75,10 @@ function insertBasePage(Workspace $workspace, array $overrides = []): string
 
 describe('SeoMetaCheck', function (): void {
     beforeEach(function (): void {
-        ensurePagesSeoColumns();
+        ensurePagesSEOColumns();
     });
 
-    it('reports pages that are missing meta title or meta description', function (): void {
+    it('dashboard-dashboard_reports pages that are missing meta title or meta description', function (): void {
         $workspace = Workspace::factory()->create();
 
         insertBasePage($workspace, [
@@ -119,7 +119,7 @@ describe('MissingAltTextCheck', function (): void {
         ensurePagesBodyColumn();
     });
 
-    it('reports pages that have images missing alt text', function (): void {
+    it('dashboard-dashboard_reports pages that have images missing alt text', function (): void {
         $workspace = Workspace::factory()->create();
 
         insertBasePage($workspace, [
@@ -159,7 +159,7 @@ describe('BrokenLinkCheck', function (): void {
         ensurePageUrlsTable();
     });
 
-    it('reports internal links that do not exist in page_urls', function (): void {
+    it('dashboard-dashboard_reports internal links that do not exist in page_urls', function (): void {
         $workspace = Workspace::factory()->create();
 
         insertBasePage($workspace, [
@@ -217,7 +217,7 @@ describe('AccessibilityCheck', function (): void {
         ensurePagesBodyColumn();
     });
 
-    it('reports empty anchor tags', function (): void {
+    it('dashboard-dashboard_reports empty anchor tags', function (): void {
         $workspace = Workspace::factory()->create();
 
         insertBasePage($workspace, [
@@ -232,7 +232,7 @@ describe('AccessibilityCheck', function (): void {
             ->and($result->messages)->toHaveCount(1);
     });
 
-    it('reports images used as links without alt text', function (): void {
+    it('dashboard-dashboard_reports images used as links without alt text', function (): void {
         $workspace = Workspace::factory()->create();
 
         insertBasePage($workspace, [

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces;
+namespace Capell\PublishingStudio;
 
-use Capell\Workspaces\Checks\PublishCheckResult;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Checks\PublishCheckResult;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 

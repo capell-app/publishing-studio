@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Filament\Widgets\ContentSchedulerOverviewWidget;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Filament\Widgets\ContentSchedulerOverviewWidget;
-use Capell\Workspaces\Models\Workspace;
 
 use function Pest\Livewire\livewire;
 

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Filament\Resources\PreviewLinks\Pages\ManagePreviewLinks;
-use Capell\Workspaces\Models\PreviewLink;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Pages\ManagePreviewLinks;
+use Capell\PublishingStudio\Models\PreviewLink;
+use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 
 use function Pest\Livewire\livewire;

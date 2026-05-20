@@ -1,18 +1,18 @@
 <?php
 
 declare(strict_types=1);
-use Capell\Workspaces\Console\Commands\PruneAbandonedWorkspacesCommand;
-use Capell\Workspaces\Http\Middleware\ResolveWorkspaceContext;
-use Capell\Workspaces\Listeners\StampWorkspaceOnActivity;
+use Capell\PublishingStudio\Console\Commands\PruneAbandonedPublishingStudioCommand;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
+use Capell\PublishingStudio\Listeners\StampWorkspaceOnActivity;
 
-it('ResolveWorkspaceContext resolves from Capell\\Workspaces namespace', function (): void {
+it('ResolveWorkspaceContext resolves from Capell\\PublishingStudio namespace', function (): void {
     expect(class_exists(ResolveWorkspaceContext::class))->toBeTrue();
 });
 
-it('PruneAbandonedWorkspacesCommand resolves from Capell\\Workspaces namespace', function (): void {
-    expect(class_exists(PruneAbandonedWorkspacesCommand::class))->toBeTrue();
+it('PruneAbandonedPublishingStudioCommand resolves from Capell\\PublishingStudio namespace', function (): void {
+    expect(class_exists(PruneAbandonedPublishingStudioCommand::class))->toBeTrue();
 });
 
-it('StampWorkspaceOnActivity resolves from Capell\\Workspaces namespace', function (): void {
+it('StampWorkspaceOnActivity resolves from Capell\\PublishingStudio namespace', function (): void {
     expect(class_exists(StampWorkspaceOnActivity::class))->toBeTrue();
 });

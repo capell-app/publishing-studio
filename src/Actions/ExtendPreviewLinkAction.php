@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions;
+namespace Capell\PublishingStudio\Actions;
 
-use Capell\Workspaces\Models\PreviewLink;
+use Capell\PublishingStudio\Models\PreviewLink;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Lorisleiva\Actions\Concerns\AsObject;
 

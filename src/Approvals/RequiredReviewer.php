@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Approvals;
+namespace Capell\PublishingStudio\Approvals;
 
 use Spatie\LaravelData\Data;
 

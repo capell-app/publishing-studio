@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Support\Dashboard;
+namespace Capell\PublishingStudio\Support\Dashboard;
 
 use Capell\Admin\Contracts\Dashboard\RecentlyPublishedDataProvider;
 use Capell\Admin\Data\Dashboard\RecentlyPublishedData;
-use Capell\Workspaces\Actions\Dashboard\BuildRecentlyPublishedAction;
+use Capell\PublishingStudio\Actions\Dashboard\BuildRecentlyPublishedAction;
 
 final class WorkspaceRecentlyPublishedDataProvider implements RecentlyPublishedDataProvider
 {

@@ -1,5 +1,5 @@
 @php
-    use Capell\Workspaces\Filament\Resources\Workspaces\WorkspaceResource;
+    use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 @endphp
 
 <table class="w-full text-sm">

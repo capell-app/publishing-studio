@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Events\Contracts\WorkspaceEventSubscriber;
-use Capell\Workspaces\Events\WorkspaceEventDispatcher;
-use Capell\Workspaces\Facades\CapellWorkspaces;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Events\Contracts\WorkspaceEventSubscriber;
+use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
+use Capell\PublishingStudio\Facades\CapellPublishingStudio;
+use Capell\PublishingStudio\Models\Workspace;
 
 test('dispatcher calls beforePublish on all subscribers', function (): void {
     $called = false;
@@ -41,7 +41,7 @@ test('dispatcher calls beforePublish on all subscribers', function (): void {
     };
 
     app()->instance($subscriber::class, $subscriber);
-    CapellWorkspaces::subscribe($subscriber::class);
+    CapellPublishingStudio::subscribe($subscriber::class);
 
     $dispatcher = resolve(WorkspaceEventDispatcher::class);
     $workspace = Workspace::factory()->create();
@@ -79,7 +79,7 @@ test('dispatcher stops on subscriber returning false', function (): void {
         public function afterDelete(Workspace $workspace): void {}
     };
 
-    CapellWorkspaces::subscribe($blockingSubscriber::class);
+    CapellPublishingStudio::subscribe($blockingSubscriber::class);
 
     $dispatcher = resolve(WorkspaceEventDispatcher::class);
     $workspace = Workspace::factory()->create();
@@ -124,7 +124,7 @@ test('dispatcher calls afterPublish on all subscribers', function (): void {
     };
 
     app()->instance($subscriber::class, $subscriber);
-    CapellWorkspaces::subscribe($subscriber::class);
+    CapellPublishingStudio::subscribe($subscriber::class);
 
     $dispatcher = resolve(WorkspaceEventDispatcher::class);
     $workspace = Workspace::factory()->create();

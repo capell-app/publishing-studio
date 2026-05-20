@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Livewire;
+namespace Capell\PublishingStudio\Livewire;
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceFieldComment;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -88,8 +88,8 @@ class FieldCommentThread extends Component
 
     public function render(): View
     {
-        return view('capell-workspaces::components.workspaces.field-comment-thread', [
-            'comments' => $this->comments,
+        return view('capell-publishing-studio::components.publishing-studio.field-comment-thread', [
+            'comments' => $this->getCommentsProperty(),
         ]);
     }
 
@@ -98,6 +98,9 @@ class FieldCommentThread extends Component
         Gate::authorize('update', Workspace::query()->findOrFail($this->workspaceId));
     }
 
+    /**
+     * @return Builder<WorkspaceFieldComment>
+     */
     private function threadCommentQuery(): Builder
     {
         return WorkspaceFieldComment::query()

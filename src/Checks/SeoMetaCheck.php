@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Checks;
+namespace Capell\PublishingStudio\Checks;
 
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class SeoMetaCheck implements PublishCheck
 {
-    private const SEO_CHECK_MODE_BLOCKER = 'blocker';
+    private const string SEO_CHECK_MODE_BLOCKER = 'blocker';
 
-    private const SEO_CHECK_MODE_IGNORED = 'ignored';
+    private const string SEO_CHECK_MODE_IGNORED = 'ignored';
 
-    private const SEO_CHECK_MODE_WARNING = 'warning';
+    private const string SEO_CHECK_MODE_WARNING = 'warning';
 
     public function identifier(): string
     {
@@ -28,7 +28,7 @@ class SeoMetaCheck implements PublishCheck
 
     public function run(Workspace $workspace): PublishCheckResult
     {
-        $seoToolsResult = $this->runSeoToolsProvider($workspace);
+        $seoToolsResult = $this->runSeoSuiteProvider($workspace);
 
         if ($seoToolsResult instanceof PublishCheckResult) {
             return $seoToolsResult;
@@ -70,7 +70,7 @@ class SeoMetaCheck implements PublishCheck
         );
     }
 
-    private function runSeoToolsProvider(Workspace $workspace): ?PublishCheckResult
+    private function runSeoSuiteProvider(Workspace $workspace): ?PublishCheckResult
     {
         if (! app()->bound($this->seoPublishReportProviderContract())) {
             return null;
@@ -182,7 +182,7 @@ class SeoMetaCheck implements PublishCheck
         $keyValue = is_scalar($key) ? trim((string) $key) : null;
         $configuredMode = $keyValue === null || $keyValue === ''
             ? null
-            : config(sprintf('capell-seo-tools.publish_gates.checks.%s', $keyValue));
+            : config(sprintf('capell-seo-suite.publish_gates.checks.%s', $keyValue));
 
         if (is_string($configuredMode)) {
             $normalizedMode = $this->normalizeConfiguredMode($configuredMode);
@@ -216,7 +216,7 @@ class SeoMetaCheck implements PublishCheck
     {
         return implode('\\', [
             'Capell',
-            'SeoTools',
+            'SeoSuite',
             'Contracts',
             'SeoPublishReportProvider',
         ]);

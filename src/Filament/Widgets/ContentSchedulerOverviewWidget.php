@@ -2,16 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Widgets;
+namespace Capell\PublishingStudio\Filament\Widgets;
 
 use Capell\Admin\Contracts\CapellWidgetContract;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
-use Capell\Workspaces\Actions\Reports\BuildContentSchedulerEventsAction;
-use Capell\Workspaces\Data\SchedulerEventData;
-use Capell\Workspaces\Enums\SchedulerEventTypeEnum;
+use Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleContentSchedulerEventsAction;
+use Capell\PublishingStudio\Data\SchedulerEventData;
+use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
+use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Collection;
+use Override;
 
 final class ContentSchedulerOverviewWidget extends StatsOverviewWidget implements CapellWidgetContract
 {
@@ -26,21 +28,34 @@ final class ContentSchedulerOverviewWidget extends StatsOverviewWidget implement
 
     protected int|array|null $columns = [
         'default' => 2,
-        'md' => 4,
+        'md' => 3,
     ];
 
     /**
      * @return array<int, Stat>
      */
+    #[Override]
     protected function getStats(): array
     {
-        $events = BuildContentSchedulerEventsAction::run();
+        $events = BuildVisibleContentSchedulerEventsAction::run();
 
         return [
             $this->stat($events, SchedulerEventTypeEnum::Publish),
             $this->stat($events, SchedulerEventTypeEnum::Unpublish),
             $this->stat($events, SchedulerEventTypeEnum::Embargo),
             $this->stat($events, SchedulerEventTypeEnum::ReviewReminder),
+            Stat::make(
+                __('capell-publishing-studio::scheduler.health.failed'),
+                $events->filter(fn (SchedulerEventData $event): bool => $event->state === SchedulerEventStateEnum::Failed)->count(),
+            )->color('danger'),
+            Stat::make(
+                __('capell-publishing-studio::scheduler.health.blocked'),
+                $events->filter(fn (SchedulerEventData $event): bool => in_array($event->state, [
+                    SchedulerEventStateEnum::SkippedEmbargo,
+                    SchedulerEventStateEnum::SkippedReleaseWindow,
+                    SchedulerEventStateEnum::SkippedStale,
+                ], true))->count(),
+            )->color('warning'),
         ];
     }
 

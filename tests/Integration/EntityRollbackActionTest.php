@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Exceptions\EntityNotInVersionException;
-use Capell\Workspaces\Models\Version;
-use Capell\Workspaces\Rollback\EntityRollbackAction;
-use Capell\Workspaces\Rollback\EntityRollbackReport;
-use Capell\Workspaces\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
+use Capell\PublishingStudio\Exceptions\EntityNotInVersionException;
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Rollback\EntityRollbackAction;
+use Capell\PublishingStudio\Rollback\EntityRollbackReport;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;

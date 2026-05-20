@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\ReleaseWindowGuard;
+use Capell\PublishingStudio\ReleaseWindowGuard;
 use Carbon\CarbonImmutable;
 
-it('reports open when the feature is disabled', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', false);
+it('dashboard-dashboard_reports open when the feature is disabled', function (): void {
+    config()->set('capell.publishing-studio.release_windows.enabled', false);
 
     expect((new ReleaseWindowGuard)->isOpen())->toBeTrue();
 });
 
-it('reports open inside a configured day-and-time window', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', true);
-    config()->set('capell.workspaces.release_windows.timezone', 'UTC');
-    config()->set('capell.workspaces.release_windows.windows', [
+it('dashboard-dashboard_reports open inside a configured day-and-time window', function (): void {
+    config()->set('capell.publishing-studio.release_windows.enabled', true);
+    config()->set('capell.publishing-studio.release_windows.timezone', 'UTC');
+    config()->set('capell.publishing-studio.release_windows.windows', [
         ['days' => ['mon', 'tue', 'wed', 'thu', 'fri'], 'start' => '09:00', 'end' => '17:00'],
     ]);
 
@@ -30,9 +30,9 @@ it('reports open inside a configured day-and-time window', function (): void {
 });
 
 it('handles ranges that cross midnight', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', true);
-    config()->set('capell.workspaces.release_windows.timezone', 'UTC');
-    config()->set('capell.workspaces.release_windows.windows', [
+    config()->set('capell.publishing-studio.release_windows.enabled', true);
+    config()->set('capell.publishing-studio.release_windows.timezone', 'UTC');
+    config()->set('capell.publishing-studio.release_windows.windows', [
         ['days' => ['fri'], 'start' => '22:00', 'end' => '02:00'],
     ]);
 
@@ -45,9 +45,9 @@ it('handles ranges that cross midnight', function (): void {
 });
 
 it('respects the configured timezone', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', true);
-    config()->set('capell.workspaces.release_windows.timezone', 'Europe/London');
-    config()->set('capell.workspaces.release_windows.windows', [
+    config()->set('capell.publishing-studio.release_windows.enabled', true);
+    config()->set('capell.publishing-studio.release_windows.timezone', 'Europe/London');
+    config()->set('capell.publishing-studio.release_windows.windows', [
         ['days' => ['mon'], 'start' => '09:00', 'end' => '17:00'],
     ]);
 
@@ -60,9 +60,9 @@ it('respects the configured timezone', function (): void {
 });
 
 it('returns the next opening moment when currently closed', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', true);
-    config()->set('capell.workspaces.release_windows.timezone', 'UTC');
-    config()->set('capell.workspaces.release_windows.windows', [
+    config()->set('capell.publishing-studio.release_windows.enabled', true);
+    config()->set('capell.publishing-studio.release_windows.timezone', 'UTC');
+    config()->set('capell.publishing-studio.release_windows.windows', [
         ['days' => ['mon', 'tue', 'wed', 'thu', 'fri'], 'start' => '09:00', 'end' => '17:00'],
     ]);
 
@@ -75,7 +75,7 @@ it('returns the next opening moment when currently closed', function (): void {
 });
 
 it('returns null from nextOpensAt when the feature is disabled', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', false);
+    config()->set('capell.publishing-studio.release_windows.enabled', false);
 
     expect((new ReleaseWindowGuard)->nextOpensAt())->toBeNull();
 });

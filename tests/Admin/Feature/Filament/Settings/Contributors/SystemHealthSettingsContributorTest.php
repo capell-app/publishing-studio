@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
-use Capell\Workspaces\Filament\Settings\Contributors\SystemHealthSettingsContributor;
+use Capell\PublishingStudio\Filament\Settings\Contributors\SystemHealthSettingsContributor;
 
 it('declares all system health settings keys', function (): void {
     $entries = (new SystemHealthSettingsContributor)->settingsKeys();

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Exceptions\EmbargoActiveException;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Publisher;
-use Capell\Workspaces\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Exceptions\EmbargoActiveException;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;

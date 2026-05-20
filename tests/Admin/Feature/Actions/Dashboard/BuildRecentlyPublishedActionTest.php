@@ -5,9 +5,9 @@ declare(strict_types=1);
 use Capell\Admin\Contracts\Dashboard\RecentlyPublishedDataProvider;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Workspaces\Actions\Dashboard\BuildRecentlyPublishedAction;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
+use Capell\PublishingStudio\Actions\Dashboard\BuildRecentlyPublishedAction;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
 
 it('returns the N most recent published pages', function (): void {
     $workspace = Workspace::factory()->published()->create();
@@ -37,7 +37,7 @@ it('orders by published_at descending', function (): void {
         ->and($ids->last())->toBe($olderPage->id);
 });
 
-it('excludes pages from draft (unpublished) workspaces', function (): void {
+it('excludes pages from draft (unpublished) publishing-studio', function (): void {
     $draft = Workspace::factory()->open()->create();
     Page::factory()->create(['workspace_id' => $draft->id]);
 
@@ -46,7 +46,7 @@ it('excludes pages from draft (unpublished) workspaces', function (): void {
     expect($result->items->count())->toBe(0);
 });
 
-it('excludes pages from future-scheduled workspaces', function (): void {
+it('excludes pages from future-scheduled publishing-studio', function (): void {
     $scheduled = Workspace::factory()->scheduled(now()->addHour())->create();
     Page::factory()->create(['workspace_id' => $scheduled->id]);
 

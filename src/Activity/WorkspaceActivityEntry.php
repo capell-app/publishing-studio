@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Activity;
+namespace Capell\PublishingStudio\Activity;
 
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;

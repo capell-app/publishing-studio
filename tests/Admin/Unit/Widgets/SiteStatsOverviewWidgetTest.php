@@ -6,9 +6,9 @@ use Capell\Admin\Contracts\Dashboard\SiteStatsDataProvider;
 use Capell\Admin\Data\Dashboard\SiteStatsData;
 use Capell\Admin\Filament\Widgets\Dashboard\SiteStatsOverviewWidget;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\PublishingStudio\Actions\Dashboard\BuildSiteStatsAction;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceSiteStatsDataProvider;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Actions\Dashboard\BuildSiteStatsAction;
-use Capell\Workspaces\Support\Dashboard\WorkspaceSiteStatsDataProvider;
 
 it('returns a SiteStatsData instance', function (): void {
     $data = BuildSiteStatsAction::run('last_30_days');

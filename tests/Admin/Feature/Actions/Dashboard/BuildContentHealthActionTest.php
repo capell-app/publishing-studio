@@ -8,9 +8,9 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
-use Capell\Workspaces\Actions\Dashboard\BuildContentHealthAction;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Support\Dashboard\WorkspaceContentHealthDataProvider;
+use Capell\PublishingStudio\Actions\Dashboard\BuildContentHealthAction;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
 
 it('binds workspace content health to the admin dashboard content health provider contract', function (): void {
     expect(resolve(ContentHealthDataProvider::class))

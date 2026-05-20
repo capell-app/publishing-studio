@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Data;
+namespace Capell\PublishingStudio\Data;
 
 use Spatie\LaravelData\Attributes\MapName;
 use Spatie\LaravelData\Data;

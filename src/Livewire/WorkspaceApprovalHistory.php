@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Livewire;
+namespace Capell\PublishingStudio\Livewire;
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceApproval;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Livewire\Component;
@@ -27,7 +27,7 @@ class WorkspaceApprovalHistory extends Component
 
     public function render(): View
     {
-        return view('capell-admin::components.workspaces.approval-history', [
+        return view('capell-admin::components.publishing-studio.approval-history', [
             'approvals' => $this->loadApprovals(),
         ]);
     }

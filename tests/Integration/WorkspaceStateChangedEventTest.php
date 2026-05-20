@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Enums\WorkspaceTransitionEnum;
-use Capell\Workspaces\Events\WorkspaceStateChanged;
-use Capell\Workspaces\Models\Workspace;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Event;
 

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Tests\Integration\Fixtures\HardDeletableDraftableFixture;
-use Capell\Workspaces\Tests\Integration\Fixtures\ShadowableDraftableFixture;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\HardDeletableDraftableFixture;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\ShadowableDraftableFixture;
+use Capell\PublishingStudio\WorkspaceContext;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;

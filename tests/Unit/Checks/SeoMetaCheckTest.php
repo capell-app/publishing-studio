@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Tests\Unit\Checks;
+namespace Capell\PublishingStudio\Tests\Unit\Checks;
 
-use Capell\SeoTools\Contracts\SeoPublishReportProvider;
-use Capell\Workspaces\Checks\PublishCheckSeverity;
-use Capell\Workspaces\Checks\SeoMetaCheck;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Checks\PublishCheckSeverity;
+use Capell\PublishingStudio\Checks\SeoMetaCheck;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\SeoSuite\Contracts\SeoPublishReportProvider;
 
 const SEO_PUBLISH_REPORT_PROVIDER = SeoPublishReportProvider::class;
 
@@ -34,7 +34,7 @@ it('uses a bound SEO publish report provider and maps critical issues to errors'
 });
 
 it('maps warning and notice SEO issues to warnings', function (): void {
-    config()->set('capell-seo-tools.publish_gates.checks', []);
+    config()->set('capell-seo-suite.publish_gates.checks', []);
 
     app()->instance(SEO_PUBLISH_REPORT_PROVIDER, new class
     {
@@ -59,7 +59,7 @@ it('maps warning and notice SEO issues to warnings', function (): void {
 });
 
 it('uses configured publish gates to block and ignore SEO issues by check key', function (): void {
-    config()->set('capell-seo-tools.publish_gates.checks', [
+    config()->set('capell-seo-suite.publish_gates.checks', [
         'meta_title' => 'blocker',
         'search_console' => 'ignored',
     ]);
@@ -102,7 +102,7 @@ it('returns an info result when the SEO provider has no issues', function (): vo
 });
 
 it('can ignore a configured SEO publish check', function (): void {
-    config()->set('capell-seo-tools.publish_gates.checks.search_console', 'ignored');
+    config()->set('capell-seo-suite.publish_gates.checks.search_console', 'ignored');
 
     app()->instance(SEO_PUBLISH_REPORT_PROVIDER, new class
     {
@@ -126,7 +126,7 @@ it('can ignore a configured SEO publish check', function (): void {
 });
 
 it('can downgrade critical SEO issues to warnings by check key', function (): void {
-    config()->set('capell-seo-tools.publish_gates.checks.meta_title', 'warning');
+    config()->set('capell-seo-suite.publish_gates.checks.meta_title', 'warning');
 
     app()->instance(SEO_PUBLISH_REPORT_PROVIDER, new class
     {

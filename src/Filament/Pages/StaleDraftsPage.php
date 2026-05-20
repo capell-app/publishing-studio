@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Pages;
+namespace Capell\PublishingStudio\Filament\Pages;
 
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
-use Capell\Workspaces\Filament\Pages\Tables\StaleDraftsTable;
+use Capell\PublishingStudio\Filament\Pages\Tables\StaleDraftsTable;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Pages\Page;
@@ -33,6 +33,8 @@ class StaleDraftsPage extends Page implements HasActions, HasTable
 
     protected static ?string $slug = 'stale-drafts';
 
+    protected static ?int $navigationSort = 2;
+
     #[Override]
     public static function getNavigationLabel(): string
     {
@@ -42,7 +44,7 @@ class StaleDraftsPage extends Page implements HasActions, HasTable
     #[Override]
     public static function getNavigationGroup(): ?string
     {
-        return (string) (__('capell-admin::navigation.group_monitoring'));
+        return (string) (__('capell-admin::navigation.group_workflow'));
     }
 
     public static function table(Table $table): Table
@@ -50,6 +52,7 @@ class StaleDraftsPage extends Page implements HasActions, HasTable
         return StaleDraftsTable::configure($table);
     }
 
+    #[Override]
     public function getSubheading(): string|Htmlable|null
     {
         return __('capell-admin::generic.stale_drafts_info');

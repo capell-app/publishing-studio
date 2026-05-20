@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Resources\PreviewLinks;
+namespace Capell\PublishingStudio\Filament\Resources\PreviewLinks;
 
 use BackedEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
-use Capell\Workspaces\Filament\Resources\PreviewLinks\Pages\ManagePreviewLinks;
-use Capell\Workspaces\Filament\Resources\PreviewLinks\Tables\PreviewLinksTable;
-use Capell\Workspaces\Models\PreviewLink;
+use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Pages\ManagePreviewLinks;
+use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Tables\PreviewLinksTable;
+use Capell\PublishingStudio\Models\PreviewLink;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
@@ -27,6 +27,8 @@ class PreviewLinkResource extends Resource
 
     protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::Link;
 
+    protected static ?int $navigationSort = 3;
+
     #[Override]
     public static function canCreate(): bool
     {
@@ -39,11 +41,13 @@ class PreviewLinkResource extends Resource
         return static::getTableConfigurator()::configure($table);
     }
 
+    #[Override]
     public static function getNavigationGroup(): ?string
     {
-        return __('capell-admin::navigation.group_administration');
+        return __('capell-admin::navigation.group_workflow');
     }
 
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) __('capell-admin::navigation.preview_links');
@@ -61,11 +65,13 @@ class PreviewLinkResource extends Resource
         return (string) __('capell-admin::workspace.preview_link.plural');
     }
 
+    #[Override]
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
         return static::$navigationIcon;
     }
 
+    #[Override]
     public static function getActiveNavigationIcon(): string|BackedEnum|Htmlable|null
     {
         return static::$activeNavigationIcon;

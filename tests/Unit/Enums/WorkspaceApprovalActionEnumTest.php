@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 
 it('exposes the canonical approval action values', function (): void {
     expect(WorkspaceApprovalActionEnum::Submitted->value)->toBe('submitted')

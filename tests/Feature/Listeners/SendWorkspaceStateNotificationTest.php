@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Listeners\SendWorkspaceStateNotification;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Notifications\WorkspaceStateNotification;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Actions\InstallWorkspaceRolesAction;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Enums\WorkspaceTransitionEnum;
-use Capell\Workspaces\Events\WorkspaceStateChanged;
-use Capell\Workspaces\Listeners\SendWorkspaceStateNotification;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Notifications\WorkspaceStateNotification;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
@@ -47,7 +47,7 @@ it('notifies reviewer and release manager on Submitted transition, excluding the
 it('does nothing when notifications are disabled via config', function (): void {
     Notification::fake();
 
-    config()->set('capell.workspaces.notifications.enabled', false);
+    config()->set('capell.publishing-studio.notifications.enabled', false);
 
     $reviewer = User::factory()->create();
     $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);

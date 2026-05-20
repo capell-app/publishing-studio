@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Listeners;
+namespace Capell\PublishingStudio\Listeners;
 
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\WorkspaceContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Spatie\Activitylog\Contracts\Activity as ActivityContract;

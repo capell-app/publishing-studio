@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions\Dashboard;
+namespace Capell\PublishingStudio\Actions\Dashboard;
 
 use Capell\Admin\Data\Dashboard\RecentlyPublishedData;
 use Capell\Admin\Data\Dashboard\RecentlyPublishedItemData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Spatie\LaravelData\DataCollection;
@@ -21,20 +21,20 @@ final class BuildRecentlyPublishedAction
 
     public function handle(int $limit = 10, ?Site $site = null): RecentlyPublishedData
     {
-        $workspaces = Workspace::query()
+        $publishingStudio = Workspace::query()
             ->where('status', WorkspaceStatusEnum::Published->value)
             ->whereNotNull('published_at')
             ->where('published_at', '<=', now())
             ->latest('published_at')
             ->get();
 
-        if ($workspaces->isEmpty()) {
+        if ($publishingStudio->isEmpty()) {
             return new RecentlyPublishedData(
                 items: RecentlyPublishedItemData::collect([], DataCollection::class),
             );
         }
 
-        $workspaceIds = $workspaces->pluck('id');
+        $workspaceIds = $publishingStudio->pluck('id');
 
         $pageQuery = Page::query()
             ->withoutGlobalScopes()
@@ -48,8 +48,8 @@ final class BuildRecentlyPublishedAction
 
         $pages = $pageQuery->get();
 
-        // Index workspaces by id for fast lookup when building items.
-        $workspaceIndex = $workspaces->keyBy('id');
+        // Index publishing-studio by id for fast lookup when building items.
+        $workspaceIndex = $publishingStudio->keyBy('id');
 
         /** @var Collection<int, RecentlyPublishedItemData> $items */
         $items = $pages

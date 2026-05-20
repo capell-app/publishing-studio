@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces;
+namespace Capell\PublishingStudio;
 
-use Capell\Workspaces\Actions\CopyOnWriteAction;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

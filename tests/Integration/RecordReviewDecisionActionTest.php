@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Approvals\RecordReviewDecisionAction;
-use Capell\Workspaces\Enums\ReviewDecisionEnum;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Events\WorkspaceStateChanged;
-use Capell\Workspaces\Exceptions\InvalidReviewDecisionException;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Approvals\RecordReviewDecisionAction;
+use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Exceptions\InvalidReviewDecisionException;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Illuminate\Support\Facades\Event;
 
 function makeAssignment(Workspace $workspace, string $requiredFor = 'any'): WorkspaceReviewAssignment

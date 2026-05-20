@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Actions\CopyOnWriteAction;
-use Capell\Workspaces\Enums\WorkspaceKindEnum;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceContext;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -34,6 +34,8 @@ it('is hidden when viewing a draft page', function (): void {
         $live->fresh()->fill(['name' => 'draft name']),
         $workspace,
     );
+
+    WorkspaceContext::set($workspace);
 
     Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
         ->assertActionHidden('saveAsDraft');

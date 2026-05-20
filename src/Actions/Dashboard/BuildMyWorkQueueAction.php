@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions\Dashboard;
+namespace Capell\PublishingStudio\Actions\Dashboard;
 
 use Capell\Admin\Data\Dashboard\MyWorkItemData;
 use Capell\Admin\Data\Dashboard\MyWorkQueueData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -41,7 +41,7 @@ final class BuildMyWorkQueueAction
     }
 
     /**
-     * Pages in open workspaces owned by this user (not yet submitted/merged).
+     * Pages in open publishing-studio owned by this user (not yet submitted/merged).
      *
      * @return Collection<int, MyWorkItemData>
      */
@@ -75,7 +75,7 @@ final class BuildMyWorkQueueAction
     }
 
     /**
-     * Pages in workspaces where this user has an undecided review assignment.
+     * Pages in publishing-studio where this user has an undecided review assignment.
      *
      * @return Collection<int, MyWorkItemData>
      */
@@ -110,7 +110,7 @@ final class BuildMyWorkQueueAction
     }
 
     /**
-     * Pages in scheduled workspaces owned by this user with publish_at within $scheduledDays.
+     * Pages in scheduled publishing-studio owned by this user with publish_at within $scheduledDays.
      *
      * @return Collection<int, MyWorkItemData>
      */
@@ -118,7 +118,7 @@ final class BuildMyWorkQueueAction
     {
         $cutoff = now()->addDays($scheduledDays);
 
-        $workspaces = Workspace::query()->withoutGlobalScopes()
+        $publishingStudio = Workspace::query()->withoutGlobalScopes()
             ->where('status', WorkspaceStatusEnum::Scheduled->value)
             ->where('created_by', $userId)
             ->whereNotNull('publish_at')
@@ -126,13 +126,13 @@ final class BuildMyWorkQueueAction
             ->where('publish_at', '<=', $cutoff)
             ->get();
 
-        if ($workspaces->isEmpty()) {
+        if ($publishingStudio->isEmpty()) {
             return collect();
         }
 
         $result = collect();
 
-        foreach ($workspaces as $workspace) {
+        foreach ($publishingStudio as $workspace) {
             $publishAt = $workspace->publish_at;
             $publishAtString = $publishAt?->toIso8601String();
 

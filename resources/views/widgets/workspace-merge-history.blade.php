@@ -1,4 +1,4 @@
-<x-filament-widgets::widget>
+<x-filament-widgets::widget class="capell-workspace-merge-history">
     <x-filament::section heading="Workspace merge history">
         @php
             $data = $this->data;
@@ -7,7 +7,7 @@
         <div class="space-y-2">
             @if ($data->entries->count() === 0)
                 <div class="text-sm text-gray-400 dark:text-gray-500">
-                    No merged workspaces found.
+                    No merged publishing-studio found.
                 </div>
             @else
                 <div class="divide-y divide-gray-100 dark:divide-gray-700">

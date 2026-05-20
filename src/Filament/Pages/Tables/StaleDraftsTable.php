@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Pages\Tables;
+namespace Capell\PublishingStudio\Filament\Pages\Tables;
 
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
-use Capell\Workspaces\Actions\Reports\BuildStaleDraftsQueryAction;
-use Capell\Workspaces\Filament\Resources\Pages\Actions\DiscardDraftsBulkAction;
-use Capell\Workspaces\Filament\Resources\Pages\Actions\RequestReviewBulkAction;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Actions\DashboardReports\BuildStaleDraftsQueryAction;
+use Capell\PublishingStudio\Filament\Resources\Pages\Actions\DiscardDraftsBulkAction;
+use Capell\PublishingStudio\Filament\Resources\Pages\Actions\RequestReviewBulkAction;
+use Capell\PublishingStudio\Models\Workspace;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -41,10 +41,7 @@ class StaleDraftsTable implements TableConfigurator
                     ->alignEnd()
                     ->size('sm')
                     ->state(fn (Workspace $record): int => (int) $record->updated_at?->diffInDays(now()))
-                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy(
-                        'updated_at',
-                        $direction === 'asc' ? 'desc' : 'asc',
-                    )),
+                    ->sortable(query: self::applyDaysStaleSort(...)),
             ])
             ->filters([
                 Filter::make('days_threshold')
@@ -67,5 +64,13 @@ class StaleDraftsTable implements TableConfigurator
                 DiscardDraftsBulkAction::make(),
             ])
             ->defaultSort('updated_at', 'asc');
+    }
+
+    protected static function applyDaysStaleSort(Builder $query, string $direction): Builder
+    {
+        return $query->orderBy(
+            'updated_at',
+            $direction === 'asc' ? 'desc' : 'asc',
+        );
     }
 }

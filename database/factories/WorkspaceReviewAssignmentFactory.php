@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Database\Factories;
+namespace Capell\PublishingStudio\Database\Factories;
 
-use Capell\Workspaces\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

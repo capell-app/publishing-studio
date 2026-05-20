@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions\Dashboard;
+namespace Capell\PublishingStudio\Actions\Dashboard;
 
 use Capell\Admin\Data\Dashboard\ContentHealthData;
 use Capell\Admin\Data\Dashboard\ContentHealthIssueData;
@@ -12,8 +12,8 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsAction;

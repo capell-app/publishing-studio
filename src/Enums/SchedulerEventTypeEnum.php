@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Enums;
+namespace Capell\PublishingStudio\Enums;
 
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
@@ -26,6 +26,6 @@ enum SchedulerEventTypeEnum: string implements HasColor, HasLabel
 
     public function getLabel(): string
     {
-        return (string) __('capell-workspaces::scheduler.event_types.' . $this->value);
+        return (string) __('capell-publishing-studio::scheduler.event_types.' . $this->value);
     }
 }

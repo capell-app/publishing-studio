@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Database\Factories;
+namespace Capell\PublishingStudio\Database\Factories;
 
-use Capell\Workspaces\Enums\WorkspaceApprovalActionEnum;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceApproval;
+use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 

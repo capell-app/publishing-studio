@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Pages;
+namespace Capell\PublishingStudio\Filament\Pages;
 
 use BackedEnum;
-use Capell\Workspaces\Filament\Pages\Tables\ActivityTrailTable;
+use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Filament\Pages\Tables\ActivityTrailTable;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Pages\Page;
@@ -13,6 +14,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Override;
 
 class ActivityTrailPage extends Page implements HasActions, HasTable
 {
@@ -21,7 +23,7 @@ class ActivityTrailPage extends Page implements HasActions, HasTable
 
     protected static BackedEnum|string|null $navigationIcon = Heroicon::OutlinedSparkles;
 
-    protected static ?string $slug = 'reports/activity-trail';
+    protected static ?string $slug = 'dashboard-dashboard_reports/activity-trail';
 
     protected static ?string $title = 'Activity Trail';
 
@@ -29,19 +31,22 @@ class ActivityTrailPage extends Page implements HasActions, HasTable
 
     protected string $view = 'capell-admin::components.pages.table';
 
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) __('capell-admin::navigation.activity_trail');
     }
 
+    #[Override]
     public static function canAccess(): bool
     {
-        return auth()->user()?->can('View:' . class_basename(static::class)) ?? false;
+        return auth()->user()?->can(PublishingStudioPermission::ViewActivityTrailPage->value) ?? false;
     }
 
+    #[Override]
     public static function getNavigationGroup(): ?string
     {
-        return (string) (__('capell-admin::navigation.group_monitoring'));
+        return (string) (__('capell-admin::navigation.group_system'));
     }
 
     public function table(Table $table): Table

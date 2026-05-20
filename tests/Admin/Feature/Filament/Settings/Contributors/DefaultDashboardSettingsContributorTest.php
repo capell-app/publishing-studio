@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
-use Capell\Workspaces\Filament\Settings\Contributors\DefaultDashboardSettingsContributor;
+use Capell\PublishingStudio\Filament\Settings\Contributors\DefaultDashboardSettingsContributor;
 
 it('declares one settings entry per default-dashboard widget', function (): void {
     $entries = (new DefaultDashboardSettingsContributor)->settingsKeys();
@@ -18,7 +18,7 @@ it('declares one settings entry per default-dashboard widget', function (): void
         'top_pages',
         'cache_health',
         'workspace_activity',
-    )->not->toContain('authentication_logs');
+    )->not->toContain('login_audits');
 });
 
 it('groups entries as Setup / Editor / Admin', function (): void {

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Services;
+namespace Capell\PublishingStudio\Services;
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;

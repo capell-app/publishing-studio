@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Actions\CreatePageDraftWorkspaceAction;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Actions\CreatePageDraftWorkspaceAction;
-use Capell\Workspaces\Enums\WorkspaceKindEnum;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
 
 it('creates a new workspace with SinglePageDraft kind and Open status', function (): void {
     $page = Page::factory()->create(['name' => 'About Us']);

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use Capell\Core\Models\Page;
 use Capell\Core\Models\SiteDomain;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
 use Capell\Tests\Support\Concerns\TestingFrontend;
-use Capell\Workspaces\Actions\CopyOnWriteAction;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Http\Middleware\ResolveWorkspaceContext;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Publisher;
 
 use function Pest\Laravel\get;
 

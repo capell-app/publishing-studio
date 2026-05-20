@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Livewire\DiffPanel;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Livewire\DiffPanel;
+use Capell\PublishingStudio\Models\Workspace;
 
 use function Pest\Livewire\livewire;
 
-uses()->group('workspaces');
+uses()->group('publishing-studio');
 
 it('starts in side-by-side mode with unchanged hidden', function (): void {
     $workspace = Workspace::factory()->create();

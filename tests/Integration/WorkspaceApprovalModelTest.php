@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Enums\WorkspaceApprovalActionEnum;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceApproval;
 
 it('belongs to a workspace', function (): void {
     $workspace = Workspace::factory()->create();

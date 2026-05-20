@@ -2,59 +2,61 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Providers;
+namespace Capell\PublishingStudio\Providers;
 
 use Capell\Core\Facades\CapellCore;
-use Capell\Workspaces\Console\Commands\InstallCommand;
-use Capell\Workspaces\Console\Commands\LoadTestWorkspacesCommand;
-use Capell\Workspaces\Console\Commands\PruneAbandonedWorkspacesCommand;
-use Capell\Workspaces\PublishScheduledWorkspacesJob;
+use Capell\PublishingStudio\Console\Commands\InstallCommand;
+use Capell\PublishingStudio\Console\Commands\LoadTestPublishingStudioCommand;
+use Capell\PublishingStudio\Console\Commands\PruneAbandonedPublishingStudioCommand;
+use Capell\PublishingStudio\PublishScheduledPublishingStudioJob;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
+use Override;
 
 class ConsoleServiceProvider extends ServiceProvider
 {
+    #[Override]
     public function register(): void {}
 
     public function boot(): void
     {
-        if ($this->app->runningInConsole()) {
-            $this->commands([
-                InstallCommand::class,
-                LoadTestWorkspacesCommand::class,
-                PruneAbandonedWorkspacesCommand::class,
-            ]);
+        $this->commands([
+            InstallCommand::class,
+            LoadTestPublishingStudioCommand::class,
+            PruneAbandonedPublishingStudioCommand::class,
+        ]);
 
+        if ($this->app->runningInConsole()) {
             $this->registerSchedule();
         }
     }
 
     private function registerSchedule(): void
     {
-        if (! CapellCore::isPackageInstalled(WorkspacesServiceProvider::$packageName)) {
+        if (! CapellCore::isPackageInstalled(PublishingStudioServiceProvider::$packageName)) {
             return;
         }
 
-        if (! config('capell.workspaces.scheduled_publish_enabled', true)) {
+        if (config('capell.publishing-studio.scheduled_publish_enabled', true) !== true) {
             return;
         }
 
-        Schedule::job(new PublishScheduledWorkspacesJob)
+        Schedule::job(new PublishScheduledPublishingStudioJob)
             ->everyMinute()
             ->withoutOverlapping()
-            ->name('capell-workspaces-scheduled-publish')
+            ->name('capell-publishing-studio-scheduled-publish')
             ->onOneServer();
 
-        if (! config('capell.workspaces.prune_schedule_enabled', false)) {
+        if (config('capell.publishing-studio.prune_schedule_enabled', false) !== true) {
             return;
         }
 
-        $cron = config('capell.workspaces.prune_schedule_cron', '15 3 * * *');
+        $cron = config('capell.publishing-studio.prune_schedule_cron', '15 3 * * *');
 
-        Schedule::command('capell:workspaces:prune')
+        Schedule::command('capell:publishing-studio:prune')
             ->cron($cron)
             ->withoutOverlapping()
-            ->name('capell-workspaces-prune')
+            ->name('capell-publishing-studio-prune')
             ->onOneServer();
     }
 }

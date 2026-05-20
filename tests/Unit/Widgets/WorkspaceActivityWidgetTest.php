@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Admin\Settings\AdminSettings;
+use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityWidgetAbstract as WorkspaceActivityWidget;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Filament\Widgets\WorkspaceActivityWidgetAbstract as WorkspaceActivityWidget;
 
 use function Pest\Livewire\livewire;
 

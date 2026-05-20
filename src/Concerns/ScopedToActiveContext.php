@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Concerns;
+namespace Capell\PublishingStudio\Concerns;
 
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceContext;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * `scopeToActive()` skips any scoping dimension for which the active value is null
  * or for which the underlying model table lacks the corresponding column — so this
- * trait is safe to use with models that do not participate in workspaces or
+ * trait is safe to use with models that do not participate in publishing-studio or
  * multi-site.
  *
  * `scopeToActive()` applies site + workspace scoping. Language-dimension

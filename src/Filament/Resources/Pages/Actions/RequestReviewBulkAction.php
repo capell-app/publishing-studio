@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Resources\Pages\Actions;
+namespace Capell\PublishingStudio\Filament\Resources\Pages\Actions;
 
-use Capell\Workspaces\Actions\RequestReviewBulkAction as RequestReviewAction;
+use Capell\PublishingStudio\Actions\RequestReviewBulkAction as RequestReviewAction;
 use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;

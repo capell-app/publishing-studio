@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Exceptions\ReleaseWindowClosedException;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Publisher;
-use Capell\Workspaces\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Exceptions\ReleaseWindowClosedException;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -33,9 +33,9 @@ afterEach(function (): void {
 });
 
 it('throws ReleaseWindowClosedException when publishing outside the window', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', true);
-    config()->set('capell.workspaces.release_windows.timezone', 'UTC');
-    config()->set('capell.workspaces.release_windows.windows', [
+    config()->set('capell.publishing-studio.release_windows.enabled', true);
+    config()->set('capell.publishing-studio.release_windows.timezone', 'UTC');
+    config()->set('capell.publishing-studio.release_windows.windows', [
         ['days' => ['mon'], 'start' => '09:00', 'end' => '17:00'],
     ]);
 
@@ -52,9 +52,9 @@ it('throws ReleaseWindowClosedException when publishing outside the window', fun
 })->throws(ReleaseWindowClosedException::class);
 
 it('publishes when the release window is open', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', true);
-    config()->set('capell.workspaces.release_windows.timezone', 'UTC');
-    config()->set('capell.workspaces.release_windows.windows', [
+    config()->set('capell.publishing-studio.release_windows.enabled', true);
+    config()->set('capell.publishing-studio.release_windows.timezone', 'UTC');
+    config()->set('capell.publishing-studio.release_windows.windows', [
         ['days' => ['mon', 'tue', 'wed', 'thu', 'fri'], 'start' => '09:00', 'end' => '17:00'],
     ]);
 
@@ -74,9 +74,9 @@ it('publishes when the release window is open', function (): void {
 });
 
 it('publishes outside a window when bypassWindow is true', function (): void {
-    config()->set('capell.workspaces.release_windows.enabled', true);
-    config()->set('capell.workspaces.release_windows.timezone', 'UTC');
-    config()->set('capell.workspaces.release_windows.windows', [
+    config()->set('capell.publishing-studio.release_windows.enabled', true);
+    config()->set('capell.publishing-studio.release_windows.timezone', 'UTC');
+    config()->set('capell.publishing-studio.release_windows.windows', [
         ['days' => ['mon'], 'start' => '09:00', 'end' => '17:00'],
     ]);
 

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\RebaseReport;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\RebaseReport;
 
 function makeWorkspaceForReport(?int $baseVersionId): Workspace
 {
@@ -16,7 +16,7 @@ function makeWorkspaceForReport(?int $baseVersionId): Workspace
     return $workspace;
 }
 
-it('reports no conflicts when the map is empty', function (): void {
+it('dashboard-dashboard_reports no conflicts when the map is empty', function (): void {
     $report = new RebaseReport(makeWorkspaceForReport(1), 1, []);
 
     expect($report->hasConflicts())->toBeFalse()

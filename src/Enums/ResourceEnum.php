@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Enums;
+namespace Capell\PublishingStudio\Enums;
 
-use Capell\Workspaces\Filament\Resources\PreviewLinks\PreviewLinkResource;
-use Capell\Workspaces\Filament\Resources\Workspaces\WorkspaceResource;
+use Capell\PublishingStudio\Filament\Resources\PreviewLinks\PreviewLinkResource;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 
 enum ResourceEnum: string
 {

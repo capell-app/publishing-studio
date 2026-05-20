@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions\Dashboard;
+namespace Capell\PublishingStudio\Actions\Dashboard;
 
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Data\Dashboard\MergeHistoryEntryData;
-use Capell\Workspaces\Data\Dashboard\WorkspaceMergeHistoryData;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Data\Dashboard\MergeHistoryEntryData;
+use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeHistoryData;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Spatie\LaravelData\DataCollection;
@@ -22,14 +22,14 @@ final class BuildWorkspaceMergeHistoryAction
 
     public function handle(int $limit = 30): WorkspaceMergeHistoryData
     {
-        $workspaces = Workspace::query()->withoutGlobalScopes()
+        $publishingStudio = Workspace::query()->withoutGlobalScopes()
             ->where('status', WorkspaceStatusEnum::Published->value)
             ->whereNotNull('published_at')
             ->latest('published_at')
             ->limit($limit)
             ->get();
 
-        $creatorIds = $workspaces
+        $creatorIds = $publishingStudio
             ->filter(fn (Workspace $workspace): bool => $workspace->created_by !== null)
             ->pluck('created_by')
             ->unique();
@@ -56,7 +56,7 @@ final class BuildWorkspaceMergeHistoryAction
 
         $entries = [];
 
-        foreach ($workspaces as $workspace) {
+        foreach ($publishingStudio as $workspace) {
             $publishedAt = $workspace->published_at;
             $createdAt = $workspace->created_at;
 

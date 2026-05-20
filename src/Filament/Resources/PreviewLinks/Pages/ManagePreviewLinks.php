@@ -2,21 +2,22 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Resources\PreviewLinks\Pages;
+namespace Capell\PublishingStudio\Filament\Resources\PreviewLinks\Pages;
 
 use Capell\Admin\Support\AdminSurfaceLookup;
-use Capell\Workspaces\Enums\ResourceEnum;
-use Capell\Workspaces\Filament\Resources\PreviewLinks\PreviewLinkResource;
+use Capell\PublishingStudio\Enums\ResourceEnum;
 use Filament\Resources\Pages\ManageRecords;
+use Override;
 
 class ManagePreviewLinks extends ManageRecords
 {
-    /** @return class-string<PreviewLinkResource> */
+    #[Override]
     public static function getResource(): string
     {
         return AdminSurfaceLookup::resource(ResourceEnum::PreviewLink);
     }
 
+    #[Override]
     protected function getActions(): array
     {
         return [];

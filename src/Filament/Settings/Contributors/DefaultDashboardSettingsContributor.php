@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Settings\Contributors;
+namespace Capell\PublishingStudio\Filament\Settings\Contributors;
 
 use Capell\Admin\Contracts\DashboardSettingsContributor;
 

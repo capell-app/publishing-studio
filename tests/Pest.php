@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Tests\WorkspacesTestCase;
+use Capell\PublishingStudio\Tests\PublishingStudioTestCase;
 
-pest()->extend(WorkspacesTestCase::class)->group('workspaces')->in(__DIR__);
+pest()->extend(PublishingStudioTestCase::class)->group('publishing-studio')->in(__DIR__);

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Checks;
+namespace Capell\PublishingStudio\Checks;
 
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 

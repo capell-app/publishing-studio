@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions;
+namespace Capell\PublishingStudio\Actions;
 
-use Capell\Workspaces\Http\Middleware\ResolveWorkspaceContext;
-use Capell\Workspaces\Models\PreviewLink;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
+use Capell\PublishingStudio\Models\PreviewLink;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -46,7 +47,7 @@ class GenerateWorkspacePreviewUrlAction
         $normalizedPath = ltrim($path, '/');
 
         if ($normalizedPath === '' || $normalizedPath === 'index.php') {
-            return URL::temporarySignedRoute('capell-frontend.index', $expiresAt, $parameters);
+            return URL::temporarySignedRoute($this->rootRouteName(), $expiresAt, $parameters);
         }
 
         return URL::temporarySignedRoute(
@@ -54,5 +55,26 @@ class GenerateWorkspacePreviewUrlAction
             $expiresAt,
             array_merge(['url' => $normalizedPath], $parameters),
         );
+    }
+
+    private function rootRouteName(): string
+    {
+        Route::getRoutes()->refreshNameLookups();
+
+        $configuredRouteName = config('capell.publishing-studio.preview.home_route', 'capell-frontend.home');
+        $routeNames = array_filter([
+            is_string($configuredRouteName) && $configuredRouteName !== '' ? $configuredRouteName : null,
+            'capell-frontend.home',
+            'capell-frontend.index',
+            'capell-frontend.index.php',
+        ], static fn (?string $routeName): bool => $routeName !== null);
+
+        foreach (array_unique($routeNames) as $routeName) {
+            if (Route::has($routeName)) {
+                return $routeName;
+            }
+        }
+
+        return 'capell-frontend.index';
     }
 }

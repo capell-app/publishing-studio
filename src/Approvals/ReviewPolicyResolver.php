@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Approvals;
+namespace Capell\PublishingStudio\Approvals;
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Config;
 
 /**
- * Reads `capell.workspaces.review_policy` and determines who must sign off
+ * Reads `capell.publishing-studio.review_policy` and determines who must sign off
  * for a given workspace's content mix. Decoupled from assignment persistence;
  * callers translate each {@see RequiredReviewer} rule into a
  * {@see WorkspaceReviewAssignment} row.
@@ -32,7 +32,7 @@ class ReviewPolicyResolver
     public function resolve(Workspace $workspace): Collection
     {
         /** @var array<string, mixed> $policy */
-        $policy = Config::array('capell.workspaces.review_policy', [
+        $policy = Config::array('capell.publishing-studio.review_policy', [
             'default' => ['minimum' => 1],
             'content_types' => [],
         ]);

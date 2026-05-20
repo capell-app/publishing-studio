@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Events\VersionRolledBack;
-use Capell\Workspaces\Models\Version;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Publisher;
-use Capell\Workspaces\Rollback;
-use Capell\Workspaces\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Events\VersionRolledBack;
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\Rollback;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;

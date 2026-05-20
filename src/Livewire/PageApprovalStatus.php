@@ -2,16 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Livewire;
+namespace Capell\PublishingStudio\Livewire;
 
 use Capell\Core\Contracts\Pageable;
-use Capell\Workspaces\Enums\WorkspaceApprovalActionEnum;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceApproval;
+use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Filament\Widgets\Widget;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Override;
 
 class PageApprovalStatus extends Widget
 {
@@ -19,9 +20,10 @@ class PageApprovalStatus extends Widget
 
     protected string $view = 'capell-admin::livewire.page-approval-status';
 
-    /** @var int|string|array<string, int|string|null> */
-    protected int|string|array $columnSpan = ['default' => 'full'];
+    /** @var int|string|array<string, int|null> */
+    protected int|string|array $columnSpan = 'full';
 
+    #[Override]
     public function render(): View
     {
         $workspace = $this->record?->workspace;

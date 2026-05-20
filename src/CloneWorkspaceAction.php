@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces;
+namespace Capell\PublishingStudio;
 
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Events\WorkspaceEventDispatcher;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
+use Capell\PublishingStudio\Models\Workspace;
 use Exception;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;

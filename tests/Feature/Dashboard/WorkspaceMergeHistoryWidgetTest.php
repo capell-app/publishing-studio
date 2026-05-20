@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Data\Dashboard\WorkspaceMergeHistoryData;
-use Capell\Workspaces\Filament\Widgets\WorkspaceMergeHistoryWidgetAbstract as WorkspaceMergeHistoryWidget;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeHistoryData;
+use Capell\PublishingStudio\Filament\Widgets\WorkspaceMergeHistoryWidgetAbstract as WorkspaceMergeHistoryWidget;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Support\Facades\Cache;
 use Spatie\LaravelData\DataCollection;
 
@@ -54,7 +54,7 @@ it('allows clearing cache for widget', function (): void {
 });
 
 it('optimizes queries using withCount for page count', function (): void {
-    // Create test workspaces with pages
+    // Create test publishing-studio with pages
     /** @var Workspace $workspace */
     $workspace = Workspace::factory()->create();
 

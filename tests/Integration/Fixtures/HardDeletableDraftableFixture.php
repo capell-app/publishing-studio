@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Tests\Integration\Fixtures;
+namespace Capell\PublishingStudio\Tests\Integration\Fixtures;
 
-use Capell\Workspaces\BelongsToWorkspace;
+use Capell\PublishingStudio\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 

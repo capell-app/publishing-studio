@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Capell\DeveloperTools\Actions\Dashboard\BuildConfigDriftAction;
-use Capell\DeveloperTools\Actions\Dashboard\BuildMigrationsHealthAction;
-use Capell\DeveloperTools\Actions\Dashboard\BuildPackagesInstalledAction;
-use Capell\DeveloperTools\Actions\Dashboard\BuildRegistryHealthAction;
-use Capell\DeveloperTools\Actions\Dashboard\BuildTailwindBuildStatusAction;
-use Capell\Workspaces\Actions\Dashboard\BuildWorkspaceMergeHistoryAction;
+use Capell\Diagnostics\Actions\Dashboard\BuildConfigDriftAction;
+use Capell\Diagnostics\Actions\Dashboard\BuildMigrationsHealthAction;
+use Capell\Diagnostics\Actions\Dashboard\BuildPackagesInstalledAction;
+use Capell\Diagnostics\Actions\Dashboard\BuildRegistryHealthAction;
+use Capell\Diagnostics\Actions\Dashboard\BuildTailwindBuildStatusAction;
+use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceMergeHistoryAction;
 use Illuminate\Support\Facades\DB;
 use Spatie\LaravelData\DataCollection;
 

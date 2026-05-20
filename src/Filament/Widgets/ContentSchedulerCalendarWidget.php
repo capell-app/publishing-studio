@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Widgets;
+namespace Capell\PublishingStudio\Filament\Widgets;
 
-use Capell\Workspaces\Actions\Reports\BuildContentSchedulerEventsAction;
-use Capell\Workspaces\Data\SchedulerEventData;
+use Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleContentSchedulerEventsAction;
+use Capell\PublishingStudio\Data\SchedulerEventData;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 
 final class ContentSchedulerCalendarWidget extends Widget
 {
-    protected string $view = 'capell-workspaces::widgets.content-scheduler-calendar';
+    protected string $view = 'capell-publishing-studio::widgets.content-scheduler-calendar';
 
     protected int|string|array $columnSpan = 'full';
 
@@ -22,7 +22,7 @@ final class ContentSchedulerCalendarWidget extends Widget
     #[Computed]
     public function eventsByDate(): Collection
     {
-        return BuildContentSchedulerEventsAction::run()
+        return BuildVisibleContentSchedulerEventsAction::run()
             ->groupBy(fn (SchedulerEventData $event): string => $event->scheduledFor->format('Y-m-d'));
     }
 }

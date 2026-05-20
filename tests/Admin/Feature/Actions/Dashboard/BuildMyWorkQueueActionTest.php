@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Actions\Dashboard\BuildMyWorkQueueAction;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Actions\Dashboard\BuildMyWorkQueueAction;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceReviewAssignment;
-use Capell\Workspaces\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
 
 uses(CreatesAdminUser::class);
 
-it('includes draft pages from workspaces the user owns', function (): void {
+it('includes draft pages from publishing-studio the user owns', function (): void {
     $owner = $this->createUser();
 
     $workspace = Workspace::factory()->open()->create(['created_by' => $owner->id]);
@@ -24,7 +24,7 @@ it('includes draft pages from workspaces the user owns', function (): void {
     expect($ids)->toContain($page->id);
 });
 
-it("excludes draft pages from other users' workspaces", function (): void {
+it("excludes draft pages from other users' publishing-studio", function (): void {
     $owner = $this->createUser();
     $other = $this->createUser();
 

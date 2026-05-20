@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Activity\WorkspaceActivityFeed;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Activity\WorkspaceActivityFeed;
+use Capell\PublishingStudio\Models\Workspace;
 use Spatie\Activitylog\Models\Activity;
 
 it('returns recent workspace activity rows ordered newest first', function (): void {

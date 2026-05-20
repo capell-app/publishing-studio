@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
+use Capell\PublishingStudio\Livewire\WorkspaceSwitcher;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Http\Middleware\ResolveWorkspaceContext;
-use Capell\Workspaces\Livewire\WorkspaceSwitcher;
-use Capell\Workspaces\Models\Workspace;
 use Illuminate\Support\Facades\Session;
 
 use function Pest\Livewire\livewire;

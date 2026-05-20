@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces;
+namespace Capell\PublishingStudio;
 
 use RuntimeException;
 

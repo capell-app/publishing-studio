@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Resources\Pages\Actions;
+namespace Capell\PublishingStudio\Filament\Resources\Pages\Actions;
 
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceContext;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -70,7 +70,9 @@ class SaveAsDraftFormAction extends Action
             $options['active'] = __('capell-admin::message.save_as_draft_option_active', ['workspace' => $active->name]);
         }
 
-        $options['other'] = __('capell-admin::message.save_as_draft_option_other');
+        if ($this->workspaceOptions($active) !== []) {
+            $options['other'] = __('capell-admin::message.save_as_draft_option_other');
+        }
 
         return $options;
     }
@@ -84,6 +86,8 @@ class SaveAsDraftFormAction extends Action
                 $active,
                 fn ($query) => $query->where('id', '!=', $active->id),
             )
+            ->get()
+            ->filter(fn (Workspace $workspace): bool => auth()->user()?->can('update', $workspace) === true)
             ->pluck('name', 'id')
             ->all();
     }

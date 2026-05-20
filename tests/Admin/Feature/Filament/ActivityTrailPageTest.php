@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Filament\Pages\ActivityTrailPage;
 
 use function Pest\Laravel\get;
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Rollback;
+namespace Capell\PublishingStudio\Rollback;
 
 use Spatie\LaravelData\Data;
 

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Actions\CopyOnWriteAction;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Tests\Integration\Fixtures\HardDeletableDraftableFixture;
-use Capell\Workspaces\Tests\Integration\Fixtures\ShadowableDraftableFixture;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\HardDeletableDraftableFixture;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\ShadowableDraftableFixture;
+use Capell\PublishingStudio\WorkspaceContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;

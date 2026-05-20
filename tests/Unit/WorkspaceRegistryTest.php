@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\RegisteredDraftable;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\RegisteredDraftable;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Model;
 
 beforeEach(function (): void {

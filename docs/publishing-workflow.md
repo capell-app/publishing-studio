@@ -1,10 +1,12 @@
-# Workspaces Publishing Workflow
+# PublishingStudio Publishing Workflow
 
-This focused guide extends [Overview](overview.md) for the Workspaces package.
+This focused guide extends [Overview](overview.md) for the PublishingStudio package.
 
 ## Purpose
 
-Workspaces controls Capell's editorial timeline for Draftable records: preview, compare, comment, assign reviewers, approve, validate, schedule, publish, restore, and rollback. It is the premium workflow layer for teams that want content history, readiness checks, and safe publishing without editing live records directly.
+PublishingStudio controls Capell's editorial timeline for Draftable records: preview, compare, comment, assign reviewers, approve, validate, schedule, publish, restore, and rollback. It is the premium workflow layer for teams that want content history, readiness checks, and safe publishing without editing live records directly.
+
+Release Workspaces are the campaign-shaped form of the same workflow: editors group coordinated changes, preview the workspace, compare it with live, collect approvals, schedule the release, and publish the workspace atomically.
 
 ## Workflow
 
@@ -19,14 +21,14 @@ Workspaces controls Capell's editorial timeline for Draftable records: preview, 
 
 ## Included Package Surfaces
 
-- WorkspaceResource for draft workspaces, status, compare, approve, schedule, validate, preview, publish, and rollback actions.
+- WorkspaceResource for draft publishing-studio, status, compare, approve, schedule, validate, preview, publish, and rollback actions.
 - CompareVersionPage for field/media/URL/layout diff, comments, dry-run validation, and readiness context.
 - PreviewLinkResource for preview link expiry, revocation, access counts, and issued-by context.
 - ScheduledPublishingPage for scheduled releases, embargoes, unpublish dates, and review reminders.
 - StaleDraftsPage for old draft cleanup and review nudges.
 - ActivityTrailPage and widgets for audit-friendly workflow history.
 - PageVersionHistoryPage for revisions, published versions, rollback lineage, and restore context.
-- ImportPagesPage for recovery-center page import validation, relation resolution, execution, and rollback reporting.
+- Migration Assistant owns the recovery-center page import workflow; Publishing Studio contributes workspace staging, context, and URL-collision adapters.
 
 ## Gates
 
@@ -40,14 +42,53 @@ Workspaces controls Capell's editorial timeline for Draftable records: preview, 
 
 - Draft/publish models must implement the Capell Draftable contract.
 - Models must be registered for workspace copy-on-write behaviour.
-- Package integrations should use Workspaces actions instead of writing live rows directly.
+- Package integrations should use PublishingStudio actions instead of writing live rows directly.
 
-## Screenshot Requirements
+## Annotated Workflow Screenshots
 
-- Editorial timeline dashboard.
-- Live preview, preview link management, and preview banner.
-- Compare, dry-run validation, and publish readiness panel.
-- Approval history, reviewer assignments, and field comments.
-- Scheduled publishing queue with embargo, unpublish, and review-reminder metadata.
-- Stale drafts, recovery imports, activity history, and audit trail.
-- Rollback, entity restore, and version history flow.
+These screenshots were captured from a local Capell admin panel with overlay
+text that names the responsibility at each stage. They are intended for package
+docs and marketplace review, not as a substitute for the automated workflow
+tests.
+
+### 1. Workflow Dashboard
+
+The publishing workflow page is the shared command centre for open drafts,
+review pressure, scheduled releases, and stale work.
+
+![Workflow dashboard](images/screenshots/10-workflow-dashboard.png)
+
+### 2. Editor Responsibility
+
+Editors own draft changes and submit the workspace for approval. Draft content
+stays isolated from the live page until a release action runs.
+
+![Editor responsibility](images/screenshots/11-workspaces-editor-submit.png)
+
+### 3. Reviewer Responsibility
+
+Reviewers approve, reject, or request changes. Approval unlocks release controls
+but does not publish content by itself.
+
+![Reviewer responsibility](images/screenshots/12-review-approval.png)
+
+### 4. Preview Links
+
+Signed preview links let stakeholders inspect draft content before it becomes
+live. Expiry and revocation stay visible in the admin.
+
+![Preview links](images/screenshots/13-preview-links.png)
+
+### 5. Scheduled Publishing
+
+Release managers can schedule, reschedule, or unschedule an approved workspace.
+The scheduler publishes only when the release time has elapsed.
+
+![Scheduled publishing](images/screenshots/14-scheduled-publishing.png)
+
+### 6. Stale Draft Cleanup
+
+The stale-drafts view highlights unfinished work that needs review, cleanup, or
+a fresh publishing decision.
+
+![Stale draft cleanup](images/screenshots/15-stale-drafts.png)

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions;
+namespace Capell\PublishingStudio\Actions;
 
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Enums\WorkspaceKindEnum;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
+use Capell\PublishingStudio\Models\Workspace;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -17,7 +17,7 @@ use Lorisleiva\Actions\Concerns\AsAction;
  * every live row still shadowed by that workspace is un-shadowed so it
  * reappears in workspace context. If the workspace is a
  * {@see WorkspaceKindEnum::SinglePageDraft} and is now empty, it is deleted
- * too — those workspaces exist solely to host a single page draft.
+ * too — those publishing-studio exist solely to host a single page draft.
  */
 class DeletePageDraftAction
 {
@@ -25,7 +25,7 @@ class DeletePageDraftAction
 
     public function handle(Page $draft): void
     {
-        if ($draft->isLive()) {
+        if ((int) $draft->getAttribute('workspace_id') === 0) {
             throw new LogicException(sprintf(
                 'DeletePageDraftAction expected a workspace draft row; got live row id=%s.',
                 (string) $draft->getKey(),

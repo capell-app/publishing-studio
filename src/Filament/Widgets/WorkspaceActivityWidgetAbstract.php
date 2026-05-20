@@ -2,15 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Widgets;
+namespace Capell\PublishingStudio\Filament\Widgets;
 
 use Capell\Admin\Contracts\CapellWidgetContract;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
-use Capell\Workspaces\Actions\Dashboard\BuildWorkspaceActivityAction;
-use Capell\Workspaces\Data\Dashboard\WorkspaceActivityData;
-use Capell\Workspaces\Data\Dashboard\WorkspaceMergeData;
+use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceActivityAction;
+use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
+use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
+use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\Computed;
+use Override;
 use Spatie\LaravelData\DataCollection;
 
 final class WorkspaceActivityWidgetAbstract extends Widget implements CapellWidgetContract
@@ -22,14 +24,28 @@ final class WorkspaceActivityWidgetAbstract extends Widget implements CapellWidg
 
     protected static string $settingsKey = 'workspace_activity';
 
-    protected string $view = 'capell-workspaces::widgets.workspace-activity';
+    protected string $view = 'capell-publishing-studio::widgets.workspace-activity';
 
-    /** @var int|string|array<string, int|string|null> */
-    protected int|string|array $columnSpan = ['default' => 'full', 'md' => 1];
+    /** @var int|string|array<string, int|null> */
+    protected int|string|array $columnSpan = ['md' => 1];
+
+    #[Override]
+    public static function canView(): bool
+    {
+        return WorkspaceSchema::isReady() && self::canViewCheck();
+    }
 
     #[Computed(persist: true, seconds: 60)]
     public function data(): WorkspaceActivityData
     {
+        if (! WorkspaceSchema::isReady()) {
+            return new WorkspaceActivityData(
+                pendingApprovalsCount: 0,
+                stuckCount: 0,
+                recentMerges: WorkspaceMergeData::collect([], DataCollection::class),
+            );
+        }
+
         $user = auth()->user();
 
         if ($user === null) {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Enums;
+namespace Capell\PublishingStudio\Enums;
 
 enum ReviewDecisionEnum: string
 {

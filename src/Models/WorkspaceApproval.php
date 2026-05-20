@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Models;
+namespace Capell\PublishingStudio\Models;
 
-use Capell\Workspaces\Database\Factories\WorkspaceApprovalFactory;
-use Capell\Workspaces\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Database\Factories\WorkspaceApprovalFactory;
+use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Override;
 
 /**
  * Audit row for a single action taken against a workspace in the approval
@@ -74,6 +75,7 @@ class WorkspaceApproval extends Model
         return $this->action === WorkspaceApprovalActionEnum::ChangesRequested;
     }
 
+    #[Override]
     protected function casts(): array
     {
         return [

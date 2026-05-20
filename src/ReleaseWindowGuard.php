@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces;
+namespace Capell\PublishingStudio;
 
 use Carbon\CarbonImmutable;
 
 /**
  * Evaluates whether the current moment falls inside one of the configured
- * release windows. Windows are read from `capell.workspaces.release_windows`
+ * release windows. Windows are read from `capell.publishing-studio.release_windows`
  * and evaluated in the configured timezone. When the feature is disabled
- * the guard always reports open.
+ * the guard always dashboard-dashboard_reports open.
  *
  * Each window is an array:
  *   [
@@ -91,7 +91,7 @@ final readonly class ReleaseWindowGuard
 
     private function enabled(): bool
     {
-        $enabled = config('capell.workspaces.release_windows.enabled', false);
+        $enabled = config('capell.publishing-studio.release_windows.enabled', false);
 
         return is_bool($enabled) && $enabled;
     }
@@ -102,14 +102,14 @@ final readonly class ReleaseWindowGuard
     private function windows(): array
     {
         /** @var array<int, array{days: array<int, string>, start: string, end: string}> $windows */
-        $windows = config('capell.workspaces.release_windows.windows', []);
+        $windows = config('capell.publishing-studio.release_windows.windows', []);
 
         return $windows;
     }
 
     private function timezone(): string
     {
-        $timezone = config('capell.workspaces.release_windows.timezone', 'UTC');
+        $timezone = config('capell.publishing-studio.release_windows.timezone', 'UTC');
 
         return is_string($timezone) ? $timezone : 'UTC';
     }

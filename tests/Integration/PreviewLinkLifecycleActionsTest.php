@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Actions\ExtendPreviewLinkAction;
+use Capell\PublishingStudio\Actions\RevokePreviewLinkAction;
+use Capell\PublishingStudio\Models\PreviewLink;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Actions\ExtendPreviewLinkAction;
-use Capell\Workspaces\Actions\RevokePreviewLinkAction;
-use Capell\Workspaces\Models\PreviewLink;
-use Capell\Workspaces\Models\Workspace;
 use Carbon\CarbonImmutable;
 
 it('revoke action sets revoked_at and makes the link unusable', function (): void {

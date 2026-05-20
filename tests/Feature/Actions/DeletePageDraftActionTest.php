@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Actions\CopyOnWriteAction;
-use Capell\Workspaces\Actions\DeletePageDraftAction;
-use Capell\Workspaces\Enums\WorkspaceKindEnum;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Actions\DeletePageDraftAction;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
+use Capell\PublishingStudio\Models\Workspace;
 
 function makeLiveAndDraft(WorkspaceKindEnum $kind = WorkspaceKindEnum::Manual): array
 {

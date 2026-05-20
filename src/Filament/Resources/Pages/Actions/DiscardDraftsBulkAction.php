@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Resources\Pages\Actions;
+namespace Capell\PublishingStudio\Filament\Resources\Pages\Actions;
 
-use Capell\Workspaces\Actions\DiscardWorkspacesAction;
+use Capell\PublishingStudio\Actions\DiscardPublishingStudioAction;
 use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -32,7 +32,7 @@ class DiscardDraftsBulkAction extends BulkAction
                 /** @var User $actor */
                 $actor = auth()->user();
 
-                $result = DiscardWorkspacesAction::run($records, $actor);
+                $result = DiscardPublishingStudioAction::run($records, $actor);
 
                 if ($result['discarded'] === 0) {
                     Notification::make()

@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Actions\GenerateWorkspacePreviewUrlAction;
-use Capell\Workspaces\Filament\Pages\StaleDraftsPage;
-use Capell\Workspaces\Filament\Resources\Workspaces\WorkspaceResource;
-use Capell\Workspaces\Livewire\WorkspaceSwitcher;
+use Capell\PublishingStudio\Actions\GenerateWorkspacePreviewUrlAction;
+use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
+use Capell\PublishingStudio\Livewire\WorkspaceSwitcher;
 
-it('WorkspaceResource resolves from Capell\\Workspaces namespace', function (): void {
+it('WorkspaceResource resolves from Capell\\PublishingStudio namespace', function (): void {
     expect(class_exists(WorkspaceResource::class))->toBeTrue();
 });
 
-it('StaleDraftsPage resolves from Capell\\Workspaces namespace', function (): void {
+it('StaleDraftsPage resolves from Capell\\PublishingStudio namespace', function (): void {
     expect(class_exists(StaleDraftsPage::class))->toBeTrue();
 });
 
-it('GenerateWorkspacePreviewUrlAction resolves from Capell\\Workspaces namespace', function (): void {
+it('GenerateWorkspacePreviewUrlAction resolves from Capell\\PublishingStudio namespace', function (): void {
     expect(class_exists(GenerateWorkspacePreviewUrlAction::class))->toBeTrue();
 });
 
-it('WorkspaceSwitcher resolves from Capell\\Workspaces namespace', function (): void {
+it('WorkspaceSwitcher resolves from Capell\\PublishingStudio namespace', function (): void {
     expect(class_exists(WorkspaceSwitcher::class))->toBeTrue();
 });

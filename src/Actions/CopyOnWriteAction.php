@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions;
+namespace Capell\PublishingStudio\Actions;
 
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +15,7 @@ use LogicException;
  *
  * Called from the {@see BelongsToWorkspace} trait's
  * `saving` and `deleting` hooks whenever an editor mutates a live row inside
- * an active workspace context. The action performs three DB operations:
+ * an active workspace context. The action perform-builder three DB operations:
  *
  *   1. Clone the live row into a new row scoped to the workspace, carrying
  *      across the editor's in-memory dirty attributes so the edit lands on

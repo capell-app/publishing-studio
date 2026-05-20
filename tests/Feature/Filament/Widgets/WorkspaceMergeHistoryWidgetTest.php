@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Filament\Widgets\WorkspaceMergeHistoryWidgetAbstract as WorkspaceMergeHistoryWidget;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Filament\Widgets\WorkspaceMergeHistoryWidgetAbstract as WorkspaceMergeHistoryWidget;
 
 use function Pest\Livewire\livewire;
 

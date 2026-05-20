@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Actions\CopyOnWriteAction;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceContext;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -45,8 +45,8 @@ it('lists only draft rows when drafts exist', function (): void {
         ->get();
 
     expect($drafts)->toHaveCount(1);
-    expect($drafts->first()->isLive())->toBeFalse();
-    expect($drafts->first()->workspace->name)->toBe('Sprint 2');
+    expect($drafts->first()?->getAttribute('workspace_id'))->not->toBe(0);
+    expect($drafts->first()?->workspace->name)->toBe('Sprint 2');
 
     Livewire::test(EditPage::class, ['record' => $live->fresh()->getRouteKey()])
         ->assertActionExists('revisions');

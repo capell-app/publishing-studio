@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Enums\WorkspaceTransitionEnum;
-use Capell\Workspaces\Events\WorkspaceStateChanged;
-use Capell\Workspaces\Exceptions\InvalidScheduleException;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\SchedulePublishAction;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Exceptions\InvalidScheduleException;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\SchedulePublishAction;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 

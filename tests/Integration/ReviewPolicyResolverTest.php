@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Approvals\ReviewPolicyResolver;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Approvals\ReviewPolicyResolver;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Schema;
@@ -31,7 +31,7 @@ afterEach(function (): void {
 });
 
 it('falls back to the default minimum reviewers when no content-type rule matches', function (): void {
-    Config::set('capell.workspaces.review_policy', [
+    Config::set('capell.publishing-studio.review_policy', [
         'default' => ['minimum' => 2],
         'content_types' => [],
     ]);
@@ -45,7 +45,7 @@ it('falls back to the default minimum reviewers when no content-type rule matche
 });
 
 it('emits role-scoped rules for each content type present in the workspace', function (): void {
-    Config::set('capell.workspaces.review_policy', [
+    Config::set('capell.publishing-studio.review_policy', [
         'default' => ['minimum' => 1],
         'content_types' => [
             WorkspaceDraftableFixture::class => [

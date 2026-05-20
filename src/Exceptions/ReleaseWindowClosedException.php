@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Exceptions;
+namespace Capell\PublishingStudio\Exceptions;
 
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 

@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Events\Contracts;
+namespace Capell\PublishingStudio\Events\Contracts;
 
 use Capell\Core\Support\Subscriber\Contracts\Subscriber;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Models\Workspace;
 
 /**
  * Contract for classes that subscribe to workspace lifecycle events.
  *
- * Implement this interface and register via CapellWorkspaces::subscribe()
+ * Implement this interface and register via CapellPublishingStudio::subscribe()
  * to hook into workspace operations (clone, publish, approve, etc.).
  */
 interface WorkspaceEventSubscriber extends Subscriber

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Services;
+namespace Capell\PublishingStudio\Services;
 
 class MediaDiffResult
 {

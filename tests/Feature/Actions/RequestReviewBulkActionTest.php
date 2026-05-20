@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Actions\RequestReviewBulkAction;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Actions\RequestReviewBulkAction;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
 use Illuminate\Database\Eloquent\Collection;
 use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
 
-test('flips Open workspaces to InReview and skips others', function (): void {
+test('flips Open publishing-studio to InReview and skips others', function (): void {
     Permission::query()->firstOrCreate(['name' => 'Update:Workspace', 'guard_name' => 'web']);
     $openWorkspace = Workspace::factory()->create([
         'status' => WorkspaceStatusEnum::Open->value,

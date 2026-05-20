@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions\Dashboard;
+namespace Capell\PublishingStudio\Actions\Dashboard;
 
 use Capell\Admin\Data\Dashboard\SiteStatsData;
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Version;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
 

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Exceptions;
+namespace Capell\PublishingStudio\Exceptions;
 
-use Capell\Workspaces\Checks\PublishCheckResult;
+use Capell\PublishingStudio\Checks\PublishCheckResult;
 use RuntimeException;
 
 class PublishBlockedByChecksException extends RuntimeException

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Exceptions\StaleWorkspaceException;
-use Capell\Workspaces\Models\Version;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Publisher;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;

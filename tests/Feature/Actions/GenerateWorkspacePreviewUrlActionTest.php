@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Actions\GenerateWorkspacePreviewUrlAction;
-use Capell\Workspaces\Http\Middleware\ResolveWorkspaceContext;
-use Capell\Workspaces\Models\PreviewLink;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\Actions\GenerateWorkspacePreviewUrlAction;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
+use Capell\PublishingStudio\Models\PreviewLink;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +29,27 @@ it('builds a temporary signed URL containing the workspace uuid for the home pag
         ->toContain('expires=');
 });
 
+it('uses the current frontend home route when it is registered', function (): void {
+    Route::get('/home-route-preview', fn (): string => 'ok')->name('capell-frontend.home');
+
+    $workspace = Workspace::factory()->create();
+
+    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
+
+    expect(parse_url($url, PHP_URL_PATH))->toBe('/home-route-preview');
+});
+
+it('uses the configured preview home route when it is registered', function (): void {
+    config()->set('capell.publishing-studio.preview.home_route', 'capell-frontend.custom-home');
+    Route::get('/custom-home-route-preview', fn (): string => 'ok')->name('capell-frontend.custom-home');
+
+    $workspace = Workspace::factory()->create();
+
+    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
+
+    expect(parse_url($url, PHP_URL_PATH))->toBe('/custom-home-route-preview');
+});
+
 it('returns a signed URL using the page route for non-root paths', function (): void {
     $workspace = Workspace::factory()->create();
 
@@ -47,9 +68,11 @@ it('resolves the signed URL through the middleware and sets the workspace contex
 
     $request = Request::create($url);
 
-    (new ResolveWorkspaceContext)->handle($request, fn (): Response => new Response('ok'));
+    (new ResolveWorkspaceContext)->handle($request, function () use ($workspace): Response {
+        expect(WorkspaceContext::currentId())->toBe($workspace->id);
 
-    expect(WorkspaceContext::currentId())->toBe($workspace->id);
+        return new Response('ok');
+    });
 });
 
 it('persists a PreviewLink row and embeds its token in the signed URL', function (): void {

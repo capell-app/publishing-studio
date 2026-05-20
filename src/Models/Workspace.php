@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Models;
+namespace Capell\PublishingStudio\Models;
 
 use Capell\Core\Models\Concerns\HasUserstamps;
 use Capell\Core\Models\Contracts\Userstampable;
-use Capell\Workspaces\Data\WorkspaceSettingsData;
-use Capell\Workspaces\Database\Factories\WorkspaceFactory;
-use Capell\Workspaces\Enums\WorkspaceApprovalActionEnum;
-use Capell\Workspaces\Enums\WorkspaceKindEnum;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Enums\WorkspaceTransitionEnum;
-use Capell\Workspaces\Events\WorkspaceEventDispatcher;
-use Capell\Workspaces\Events\WorkspaceStateChanged;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\Data\WorkspaceSettingsData;
+use Capell\PublishingStudio\Database\Factories\WorkspaceFactory;
+use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
+use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\WorkspaceContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Str;
+use Override;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -58,6 +59,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property-read Version|null $baseVersion
  * @property-read Version|null $publishedVersion
  * @property-read Collection<int, WorkspaceApproval> $approvals
+ * @property-read Collection<int, PublishingRevision> $publishingRevisions
  */
 class Workspace extends Model implements Userstampable
 {
@@ -96,6 +98,7 @@ class Workspace extends Model implements Userstampable
         'kind' => 'manual',
     ];
 
+    #[Override]
     public function uniqueIds(): array
     {
         return ['uuid'];
@@ -111,13 +114,25 @@ class Workspace extends Model implements Userstampable
         return $this->hasOne(Version::class, 'source_workspace_id');
     }
 
-    /** @return HasMany<WorkspaceApproval, self> */
+    /** @return HasMany<PublishingRevision, $this> */
+    public function publishingRevisions(): HasMany
+    {
+        return $this->hasMany(PublishingRevision::class);
+    }
+
+    /** @return HasMany<WorkspaceApproval, $this> */
     public function approvals(): HasMany
     {
         return $this->hasMany(WorkspaceApproval::class);
     }
 
-    /** @return HasOne<WorkspaceApproval, self> */
+    /** @return HasMany<WorkspaceReviewAssignment, $this> */
+    public function reviewAssignments(): HasMany
+    {
+        return $this->hasMany(WorkspaceReviewAssignment::class);
+    }
+
+    /** @return HasOne<WorkspaceApproval, $this> */
     public function latestApproval(): HasOne
     {
         return $this->hasOne(WorkspaceApproval::class)->latestOfMany();
@@ -142,7 +157,7 @@ class Workspace extends Model implements Userstampable
         $previousStatus = $this->status;
 
         $this->status = WorkspaceStatusEnum::InReview;
-        $this->submitted_at = now();
+        $this->submitted_at = CarbonImmutable::now();
         $this->save();
 
         $this->approvals()->create([
@@ -172,7 +187,7 @@ class Workspace extends Model implements Userstampable
 
         if ($level >= $requiredLevels) {
             $this->status = WorkspaceStatusEnum::Approved;
-            $this->approved_at = now();
+            $this->approved_at = CarbonImmutable::now();
             $this->save();
 
             event(new WorkspaceStateChanged($this, $previousStatus, $this->status, WorkspaceTransitionEnum::Approved->value, $user, $notes));
@@ -259,6 +274,7 @@ class Workspace extends Model implements Userstampable
             ->dontSubmitEmptyLogs();
     }
 
+    #[Override]
     protected static function boot(): void
     {
         parent::boot();
@@ -282,6 +298,7 @@ class Workspace extends Model implements Userstampable
         });
     }
 
+    #[Override]
     protected static function booted(): void
     {
         static::creating(function (self $workspace): void {
@@ -327,6 +344,7 @@ class Workspace extends Model implements Userstampable
         ]);
     }
 
+    #[Override]
     protected function casts(): array
     {
         return [

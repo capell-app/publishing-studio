@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Activity;
+namespace Capell\PublishingStudio\Activity;
 
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Spatie\Activitylog\Models\Activity;
@@ -31,13 +31,13 @@ class WorkspaceActivityFeed
             ->get();
 
         $workspaceIds = $rows->pluck('subject_id')->filter()->unique()->values()->all();
-        $workspacesById = Workspace::query()
+        $publishingStudioById = Workspace::query()
             ->whereIn('id', $workspaceIds)
             ->get()
             ->keyBy('id');
 
-        return $rows->map(function (Activity $row) use ($workspacesById): WorkspaceActivityEntry {
-            $workspace = $workspacesById->get($row->subject_id);
+        return $rows->map(function (Activity $row) use ($publishingStudioById): WorkspaceActivityEntry {
+            $workspace = $publishingStudioById->get($row->subject_id);
 
             return new WorkspaceActivityEntry(
                 workspaceId: (int) $row->subject_id,

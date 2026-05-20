@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Capell\Tests\Fixtures\Concerns\HasAssertWorkspaceDraftable;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
-use Capell\Workspaces\WorkspaceRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;

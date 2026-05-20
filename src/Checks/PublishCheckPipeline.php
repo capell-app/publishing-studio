@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Checks;
+namespace Capell\PublishingStudio\Checks;
 
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Config;
 
 /**
  * Resolves and runs the configured list of {@see PublishCheck} classes
- * against a workspace. Driven by `capell.workspaces.publish_checks`
+ * against a workspace. Driven by `capell.publishing-studio.publish_checks`
  * (array of class-strings). Returns the collected results in config order.
  *
  * Integration with {@see Publisher} is the caller's
@@ -27,7 +27,7 @@ class PublishCheckPipeline
     public function run(Workspace $workspace): array
     {
         /** @var array<int, class-string<PublishCheck>> $checkClasses */
-        $checkClasses = Config::array('capell.workspaces.publish_checks', []);
+        $checkClasses = Config::array('capell.publishing-studio.publish_checks', []);
 
         $results = [];
         foreach ($checkClasses as $checkClass) {

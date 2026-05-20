@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceActivityAction;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Actions\Dashboard\BuildWorkspaceActivityAction;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceReviewAssignment;
 
 uses(CreatesAdminUser::class);
 
-it("counts workspaces pending the user's approval", function (): void {
+it("counts publishing-studio pending the user's approval", function (): void {
     $user = $this->createUser();
     $other = $this->createUser();
 
@@ -75,8 +75,8 @@ it("counts workspaces pending the user's approval", function (): void {
     expect($result->pendingApprovalsCount)->toBe(3);
 });
 
-it('counts stuck workspaces created more than threshold days ago', function (): void {
-    // 2 open workspaces created 10 days ago — stuck
+it('counts stuck publishing-studio created more than threshold days ago', function (): void {
+    // 2 open publishing-studio created 10 days ago — stuck
     Workspace::factory()->open()->create()->forceFill([
         'created_at' => now()->subDays(10),
     ])->save();
@@ -96,8 +96,8 @@ it('counts stuck workspaces created more than threshold days ago', function (): 
     expect($result->stuckCount)->toBe(2);
 });
 
-it('excludes published and abandoned workspaces from stuck count', function (): void {
-    // Published and abandoned workspaces created long ago — must not be counted as stuck
+it('excludes published and abandoned publishing-studio from stuck count', function (): void {
+    // Published and abandoned publishing-studio created long ago — must not be counted as stuck
     Workspace::factory()->published()->create()->forceFill([
         'created_at' => now()->subDays(30),
     ])->save();
@@ -115,7 +115,7 @@ it('excludes published and abandoned workspaces from stuck count', function (): 
 it('returns recent merges in descending published_at order', function (): void {
     $user = $this->createUser();
 
-    // Seed 5 published workspaces at distinct times
+    // Seed 5 published publishing-studio at distinct times
     $workspace1 = Workspace::factory()->published()->create(['published_at' => now()->subHours(5)]);
     $workspace2 = Workspace::factory()->published()->create(['published_at' => now()->subHours(2)]);
     $workspace3 = Workspace::factory()->published()->create(['published_at' => now()->subHours(10)]);

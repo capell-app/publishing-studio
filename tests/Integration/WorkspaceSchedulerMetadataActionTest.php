@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Actions\SetWorkspaceSchedulerMetadataAction;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Actions\SetWorkspaceSchedulerMetadataAction;
+use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 
 afterEach(function (): void {

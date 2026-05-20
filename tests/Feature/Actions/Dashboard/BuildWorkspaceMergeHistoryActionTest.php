@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceMergeHistoryAction;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Actions\Dashboard\BuildWorkspaceMergeHistoryAction;
-use Capell\Workspaces\Models\Workspace;
 
 uses(CreatesAdminUser::class);
 
@@ -88,7 +88,7 @@ it('calculates duration open hours from created_at to published_at', function ()
         ->and($entry->durationOpenHours)->toBeGreaterThanOrEqual(2 * 24);
 });
 
-it('returns an empty collection when no published workspaces exist', function (): void {
+it('returns an empty collection when no published publishing-studio exist', function (): void {
     $result = BuildWorkspaceMergeHistoryAction::run(30);
 
     expect($result->entries->count())->toBe(0);

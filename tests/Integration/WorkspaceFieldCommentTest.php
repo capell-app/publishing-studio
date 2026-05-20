@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceFieldComment;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 
 it('persists a field comment and resolves/reopens it', function (): void {
     $workspace = Workspace::factory()->create();

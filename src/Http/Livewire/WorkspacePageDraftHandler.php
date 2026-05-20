@@ -2,16 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Http\Livewire;
+namespace Capell\PublishingStudio\Http\Livewire;
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Actions\CreatePageDraftWorkspaceAction;
-use Capell\Workspaces\Actions\DeletePageDraftAction;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Actions\CreatePageDraftWorkspaceAction;
+use Capell\PublishingStudio\Actions\DeletePageDraftAction;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceContext;
 use Filament\Notifications\Notification;
+use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use InvalidArgumentException;
 
 class WorkspacePageDraftHandler
@@ -28,18 +30,32 @@ class WorkspacePageDraftHandler
     {
         $editPage->authorize('update', $editPage->record);
 
+        $user = auth()->user();
+
+        if (! $user instanceof AuthenticatedUser) {
+            return;
+        }
+
         $target = match ($data['location']) {
-            'new' => CreatePageDraftWorkspaceAction::run($editPage->record, auth()->user()),
+            'new' => $this->createDraftWorkspace($editPage, $user),
             'active' => WorkspaceContext::current(),
             'other' => Workspace::query()->findOrFail($data['workspace_id']),
             default => throw new InvalidArgumentException('Unknown draft location: ' . $data['location']),
         };
+
+        if (! $target instanceof Workspace) {
+            return;
+        }
+
+        $editPage->authorize('update', $target);
 
         $editPage->stripCountAttributes($editPage->record);
 
         WorkspaceContext::runWith($target, function () use ($editPage): void {
             $editPage->save(shouldRedirect: false);
         });
+
+        $this->ensureDraftExists($editPage->record, $target);
 
         Notification::make('saved-as-draft')
             ->title(__('capell-admin::message.saved_as_draft_in', ['workspace' => $target->name]))
@@ -82,5 +98,41 @@ class WorkspacePageDraftHandler
             $editPage::getResource()::getUrl('edit', ['record' => $editPage->record->getKey()]),
             navigate: false,
         );
+    }
+
+    private function ensureDraftExists(Pageable $record, Workspace $workspace): void
+    {
+        if (! $record instanceof Page || blank($record->uuid)) {
+            return;
+        }
+
+        $draftExists = Page::query()
+            ->withoutGlobalScopes()
+            ->where('uuid', $record->uuid)
+            ->where('workspace_id', $workspace->id)
+            ->exists();
+
+        if ($draftExists) {
+            return;
+        }
+
+        $live = Page::query()
+            ->withoutGlobalScopes()
+            ->whereKey($record->getKey())
+            ->where('workspace_id', 0)
+            ->first();
+
+        if (! $live instanceof Page) {
+            return;
+        }
+
+        (new CopyOnWriteAction)->cloneForEdit($live, $workspace);
+    }
+
+    private function createDraftWorkspace(EditPage $editPage, AuthenticatedUser $user): Workspace
+    {
+        $editPage->authorize('create', Workspace::class);
+
+        return CreatePageDraftWorkspaceAction::run($editPage->record, $user);
     }
 }

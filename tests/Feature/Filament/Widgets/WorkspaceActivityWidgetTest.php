@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityWidgetAbstract as WorkspaceActivityWidget;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Filament\Widgets\WorkspaceActivityWidgetAbstract as WorkspaceActivityWidget;
 
 use function Pest\Livewire\livewire;
 

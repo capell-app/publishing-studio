@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Support\Dashboard;
+namespace Capell\PublishingStudio\Support\Dashboard;
 
 use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
 use Capell\Admin\Data\Dashboard\MyWorkQueueData;
-use Capell\Workspaces\Actions\Dashboard\BuildMyWorkQueueAction;
+use Capell\PublishingStudio\Actions\Dashboard\BuildMyWorkQueueAction;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 final class WorkspaceMyWorkQueueDataProvider implements MyWorkQueueDataProvider

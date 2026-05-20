@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceApproval;
+use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Enums\WorkspaceApprovalActionEnum;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Version;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceApproval;
-use Capell\Workspaces\WorkspaceContext;
 use Illuminate\Support\Str;
 
 afterEach(function (): void {

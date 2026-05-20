@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Models\Version;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Publisher;
-use Capell\Workspaces\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -29,7 +29,7 @@ afterEach(function (): void {
     WorkspaceRegistry::reset();
 });
 
-it('dry-run of an approved workspace reports what would publish and rolls back', function (): void {
+it('dry-run of an approved workspace dashboard-dashboard_reports what would publish and rolls back', function (): void {
     $workspace = Workspace::factory()->approved()->create();
     $uuid = (string) Str::uuid();
 

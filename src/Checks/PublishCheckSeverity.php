@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Checks;
+namespace Capell\PublishingStudio\Checks;
 
 enum PublishCheckSeverity: string
 {

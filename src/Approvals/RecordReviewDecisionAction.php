@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Approvals;
+namespace Capell\PublishingStudio\Approvals;
 
-use Capell\Workspaces\Enums\ReviewDecisionEnum;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Enums\WorkspaceTransitionEnum;
-use Capell\Workspaces\Events\WorkspaceStateChanged;
-use Capell\Workspaces\Exceptions\InvalidReviewDecisionException;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Exceptions\InvalidReviewDecisionException;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;

@@ -2,24 +2,30 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces;
+namespace Capell\PublishingStudio;
 
-use Capell\Workspaces\Checks\PublishCheckPipeline;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Enums\WorkspaceTransitionEnum;
-use Capell\Workspaces\Events\WorkspaceEventDispatcher;
-use Capell\Workspaces\Events\WorkspaceStateChanged;
-use Capell\Workspaces\Exceptions\EmbargoActiveException;
-use Capell\Workspaces\Exceptions\PublishBlockedByChecksException;
-use Capell\Workspaces\Exceptions\ReleaseWindowClosedException;
-use Capell\Workspaces\Exceptions\StaleWorkspaceException;
-use Capell\Workspaces\Exceptions\UrlCollisionException;
-use Capell\Workspaces\Models\Version;
-use Capell\Workspaces\Models\Workspace;
+use Capell\Core\Contracts\Pageable;
+use Capell\PublishingStudio\Actions\InvalidatePublishedWorkspaceFrontendCacheAction;
+use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
+use Capell\PublishingStudio\Checks\PublishCheckPipeline;
+use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
+use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Exceptions\EmbargoActiveException;
+use Capell\PublishingStudio\Exceptions\PublishBlockedByChecksException;
+use Capell\PublishingStudio\Exceptions\ReleaseWindowClosedException;
+use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
+use Capell\PublishingStudio\Exceptions\UrlCollisionException;
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Models\Workspace;
+use Carbon\CarbonImmutable;
 use Exception;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -97,7 +103,9 @@ class Publisher
 
         $previousStatus = $workspace->status;
 
-        $version = DB::transaction(function () use ($workspace, $publishedBy, $versionName, $notes, $makeLive, $currentLive): Version {
+        $publishedModelIds = [];
+
+        $version = DB::transaction(function () use ($workspace, $publishedBy, $versionName, $notes, $makeLive, $currentLive, &$publishedModelIds): Version {
             $lockedLiveId = $this->lockCurrentLiveVersionId();
 
             throw_if($lockedLiveId !== ($currentLive instanceof Version ? $currentLive->id : null), StaleWorkspaceException::class, $workspace, (int) $lockedLiveId);
@@ -109,15 +117,22 @@ class Publisher
             $workspace->status = WorkspaceStatusEnum::Publishing;
             $workspace->save();
 
-            $this->assertNoUrlCollisions($workspace);
+            if ($makeLive) {
+                $this->assertNoUrlCollisions($workspace);
+            }
 
             $manifest = [];
+            $pendingRevisions = [];
 
             foreach ($this->registry::all() as $modelClass => $registeredDraftable) {
                 $modelInstance = new $modelClass;
                 $table = $modelInstance->getTable();
 
                 if (! DB::getSchemaBuilder()->hasTable($table)) {
+                    continue;
+                }
+
+                if (! $this->tableHasColumn($table, 'workspace_id')) {
                     continue;
                 }
 
@@ -129,28 +144,78 @@ class Publisher
                     ->where('workspace_id', $workspace->id)
                     ->get();
 
-                foreach ($workspaceRows as $workspaceRow) {
-                    $registeredDraftable->finalizeOnPublish($workspaceRow);
-
-                    if ($hasUuid && $workspaceRow->getAttribute('uuid') !== null) {
-                        $modelClass::query()
-                            ->withoutGlobalScopes()
-                            ->where('workspace_id', 0)
-                            ->where('uuid', $workspaceRow->getAttribute('uuid'))
-                            ->delete();
-                    }
+                if ($makeLive && $modelInstance instanceof Pageable) {
+                    $publishedModelIds[$modelClass] = array_merge(
+                        $publishedModelIds[$modelClass] ?? [],
+                        array_map(intval(...), $workspaceRows->modelKeys()),
+                    );
                 }
 
-                $modelClass::query()
-                    ->withoutGlobalScopes()
-                    ->where('workspace_id', $workspace->id)
-                    ->update(['workspace_id' => 0]);
+                foreach ($workspaceRows as $workspaceRow) {
+                    $registeredDraftable->finalizeOnPublish($workspaceRow);
+                    $beforePayload = null;
 
-                $liveIds = $modelClass::query()
-                    ->withoutGlobalScopes()
-                    ->where('workspace_id', 0)
-                    ->pluck($modelInstance->getKeyName())
-                    ->all();
+                    if ($hasUuid && $workspaceRow->getAttribute('uuid') !== null) {
+                        $liveRowQuery = $modelClass::query()
+                            ->withoutGlobalScopes()
+                            ->where('workspace_id', 0)
+                            ->where('uuid', $workspaceRow->getAttribute('uuid'));
+
+                        if ($this->tableHasColumn($table, 'deleted_at')) {
+                            $liveRowQuery->whereNull('deleted_at');
+                        }
+
+                        $liveRow = $liveRowQuery->first();
+
+                        $beforePayload = $liveRow instanceof Model
+                            ? RecordPublishingRevisionAction::payloadFor($liveRow)
+                            : null;
+
+                        if ($makeLive) {
+                            $liveDeleteQuery = $modelClass::query()
+                                ->withoutGlobalScopes()
+                                ->where('workspace_id', 0)
+                                ->where('uuid', $workspaceRow->getAttribute('uuid'));
+
+                            if ($this->tableHasColumn($table, 'deleted_at')) {
+                                $liveDeleteQuery->whereNull('deleted_at');
+                            }
+
+                            $liveDeleteQuery->delete();
+                        }
+                    }
+
+                    $pendingRevisions[] = [
+                        'revisionable_type' => $modelClass,
+                        'revisionable_id' => (int) $workspaceRow->getKey(),
+                        'revisionable_uuid' => $this->revisionableUuidFor($workspaceRow),
+                        'before_payload' => $beforePayload,
+                        'after_payload' => $this->publishedPayloadFor($workspaceRow),
+                    ];
+                }
+
+                if ($makeLive) {
+                    $modelClass::query()
+                        ->withoutGlobalScopes()
+                        ->where('workspace_id', $workspace->id)
+                        ->update(['workspace_id' => 0]);
+
+                    $liveQuery = $modelClass::query()
+                        ->withoutGlobalScopes()
+                        ->where('workspace_id', 0);
+
+                    if ($this->tableHasColumn($table, 'deleted_at')) {
+                        $liveQuery->whereNull('deleted_at');
+                    }
+
+                    $liveIds = $liveQuery
+                        ->pluck($modelInstance->getKeyName())
+                        ->all();
+                } else {
+                    $liveIds = $workspaceRows
+                        ->pluck($modelInstance->getKeyName())
+                        ->all();
+                }
 
                 $manifest[$modelClass] = array_map(intval(...), $liveIds);
             }
@@ -173,8 +238,23 @@ class Publisher
                 'published_at' => now(),
             ]);
 
+            foreach ($pendingRevisions as $pendingRevision) {
+                RecordPublishingRevisionAction::run(
+                    revisionableType: $pendingRevision['revisionable_type'],
+                    revisionableId: $pendingRevision['revisionable_id'],
+                    revisionableUuid: $pendingRevision['revisionable_uuid'],
+                    eventType: PublishingRevisionEventEnum::Published,
+                    beforePayload: $pendingRevision['before_payload'],
+                    afterPayload: $pendingRevision['after_payload'],
+                    workspace: $workspace,
+                    version: $newVersion,
+                    actor: $publishedBy,
+                    notes: $notes,
+                );
+            }
+
             $workspace->status = WorkspaceStatusEnum::Published;
-            $workspace->published_at = now();
+            $workspace->published_at = CarbonImmutable::now();
             $workspace->save();
 
             return $newVersion;
@@ -182,6 +262,8 @@ class Publisher
 
         // Dispatch afterPublish event
         $dispatcher->afterPublish($workspace);
+
+        (new InvalidatePublishedWorkspaceFrontendCacheAction)->handle($publishedModelIds);
 
         event(new WorkspaceStateChanged($workspace, $previousStatus, $workspace->status, WorkspaceTransitionEnum::Published->value, $publishedBy, $notes));
 
@@ -264,44 +346,30 @@ class Publisher
             return [];
         }
 
-        $workspaceUrls = DB::table('page_urls')
-            ->select(['site_id', 'language_id', 'url', 'pageable_type', 'pageable_id'])
-            ->where('workspace_id', $workspace->id)
-            ->whereNull('deleted_at')
-            ->get();
-
-        if ($workspaceUrls->isEmpty()) {
-            return [];
-        }
-
-        $collisions = [];
-
-        foreach ($workspaceUrls as $workspaceUrl) {
-            $liveExists = DB::table('page_urls')
-                ->where('workspace_id', 0)
-                ->where('site_id', $workspaceUrl->site_id)
-                ->where('language_id', $workspaceUrl->language_id)
-                ->where('url', $workspaceUrl->url)
-                ->whereNull('deleted_at')
-                ->when(
-                    $workspaceUrl->pageable_type !== null && $workspaceUrl->pageable_id !== null,
-                    fn (Builder $query): Builder => $query->where(function (Builder $inner) use ($workspaceUrl): void {
-                        $inner->where('pageable_type', '!=', $workspaceUrl->pageable_type)
-                            ->orWhere('pageable_id', '!=', $workspaceUrl->pageable_id);
-                    }),
-                )
-                ->exists();
-
-            if ($liveExists) {
-                $collisions[] = [
-                    'site_id' => (int) $workspaceUrl->site_id,
-                    'language_id' => (int) $workspaceUrl->language_id,
-                    'url' => (string) $workspaceUrl->url,
-                ];
-            }
-        }
-
-        return $collisions;
+        return DB::table('page_urls as workspace_urls')
+            ->join('page_urls as live_urls', function (JoinClause $join): void {
+                $join->on('live_urls.site_id', '=', 'workspace_urls.site_id')
+                    ->on('live_urls.language_id', '=', 'workspace_urls.language_id')
+                    ->on('live_urls.url', '=', 'workspace_urls.url')
+                    ->where('live_urls.workspace_id', 0)
+                    ->whereNull('live_urls.deleted_at');
+            })
+            ->where('workspace_urls.workspace_id', $workspace->id)
+            ->whereNull('workspace_urls.deleted_at')
+            ->where(function (Builder $query): void {
+                $query->whereNull('workspace_urls.pageable_type')
+                    ->orWhereNull('workspace_urls.pageable_id')
+                    ->orWhereColumn('live_urls.pageable_type', '!=', 'workspace_urls.pageable_type')
+                    ->orWhereColumn('live_urls.pageable_id', '!=', 'workspace_urls.pageable_id');
+            })
+            ->distinct()
+            ->get(['workspace_urls.site_id', 'workspace_urls.language_id', 'workspace_urls.url'])
+            ->map(static fn (object $collision): array => [
+                'site_id' => (int) $collision->site_id,
+                'language_id' => (int) $collision->language_id,
+                'url' => (string) $collision->url,
+            ])
+            ->all();
     }
 
     /**
@@ -361,5 +429,30 @@ class Publisher
     private function tableHasColumn(string $table, string $column): bool
     {
         return DB::getSchemaBuilder()->hasColumn($table, $column);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function publishedPayloadFor(Model $record): array
+    {
+        $payload = RecordPublishingRevisionAction::payloadFor($record);
+        $payload['workspace_id'] = 0;
+
+        return $payload;
+    }
+
+    private function revisionableUuidFor(Model $record): ?string
+    {
+        $attributes = $record->getAttributes();
+        $uuid = $attributes['uuid'] ?? null;
+
+        if ($uuid !== null && $uuid !== '') {
+            return (string) $uuid;
+        }
+
+        $key = $record->getKey();
+
+        return $key === null ? null : (string) $key;
     }
 }

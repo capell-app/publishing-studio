@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Resources\PreviewLinks\Tables;
+namespace Capell\PublishingStudio\Filament\Resources\PreviewLinks\Tables;
 
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
-use Capell\Workspaces\Actions\ExtendPreviewLinkAction;
-use Capell\Workspaces\Actions\RevokePreviewLinkAction;
-use Capell\Workspaces\Models\PreviewLink;
+use Capell\PublishingStudio\Actions\ExtendPreviewLinkAction;
+use Capell\PublishingStudio\Actions\RevokePreviewLinkAction;
+use Capell\PublishingStudio\Models\PreviewLink;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Http\Middleware;
+namespace Capell\PublishingStudio\Http\Middleware;
 
-use Capell\Workspaces\Models\PreviewLink;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\PublishingStudio\Models\PreviewLink;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\WorkspaceContext;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
@@ -32,29 +32,35 @@ use Throwable;
  */
 final class ResolveWorkspaceContext
 {
-    /** @var string */
-    public const QUERY_PARAM = '__workspace';
+    public const string QUERY_PARAM = '__workspace';
 
-    /** @var string */
-    public const TOKEN_PARAM = '__pl';
+    public const string TOKEN_PARAM = '__pl';
 
-    /** @var string */
-    public const COOKIE_NAME = 'cms_workspace';
+    public const string COOKIE_NAME = 'cms_workspace';
 
-    /** @var int */
-    public const COOKIE_TTL_MINUTES = 240;
+    public const int COOKIE_TTL_MINUTES = 240;
 
-    /** @var string */
-    public const SESSION_KEY = 'cms_workspace_id';
+    public const string SESSION_KEY = 'cms_workspace_id';
 
     public function handle(Request $request, Closure $next): Response
     {
         $viaToken = false;
         $workspace = $this->resolve($request, $viaToken);
+        $previousCacheDisabled = config('capell-core.disable_cache');
+        $previousWorkspace = WorkspaceContext::current();
 
         WorkspaceContext::set($workspace);
 
-        $response = $next($request);
+        if ($workspace instanceof Workspace) {
+            config(['capell-core.disable_cache' => true]);
+        }
+
+        try {
+            $response = $next($request);
+        } finally {
+            WorkspaceContext::set($previousWorkspace);
+            config(['capell-core.disable_cache' => $previousCacheDisabled]);
+        }
 
         if ($workspace instanceof Workspace
             && ! $viaToken
@@ -71,6 +77,12 @@ final class ResolveWorkspaceContext
                 false,
                 'lax',
             ));
+        }
+
+        if ($workspace instanceof Workspace) {
+            $response->headers->set('Cache-Control', 'private, no-store, no-cache, max-age=0, must-revalidate');
+            $response->headers->set('Pragma', 'no-cache');
+            $response->headers->set('Expires', '0');
         }
 
         return $response;

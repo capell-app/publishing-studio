@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Filament\Widgets\PageAlertsWidget;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Actions\CopyOnWriteAction;
-use Capell\Workspaces\Filament\Widgets\PageAlertsWidget;
-use Capell\Workspaces\Models\Workspace;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 

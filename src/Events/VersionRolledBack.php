@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Events;
+namespace Capell\PublishingStudio\Events;
 
-use Capell\Workspaces\Models\Version;
+use Capell\PublishingStudio\Models\Version;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;

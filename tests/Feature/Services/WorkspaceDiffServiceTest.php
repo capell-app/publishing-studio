@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Services\WorkspaceDiffService;
-use Capell\Workspaces\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
-use Capell\Workspaces\WorkspaceRegistry;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Services\WorkspaceDiffService;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -28,7 +28,7 @@ afterEach(function (): void {
     WorkspaceRegistry::reset();
 });
 
-it('reports modified rows with only changed attributes', function (): void {
+it('dashboard-dashboard_reports modified rows with only changed attributes', function (): void {
     $workspace = Workspace::factory()->open()->create();
     $uuid = (string) Str::uuid();
 
@@ -60,7 +60,7 @@ it('reports modified rows with only changed attributes', function (): void {
         ]);
 });
 
-it('reports added rows with no live counterpart', function (): void {
+it('dashboard-dashboard_reports added rows with no live counterpart', function (): void {
     $workspace = Workspace::factory()->open()->create();
 
     WorkspaceDraftableFixture::query()

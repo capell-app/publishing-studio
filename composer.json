@@ -1,9 +1,9 @@
 {
-    "name": "capell-app/workspaces",
+    "name": "capell-app/publishing-studio",
     "description": "Editorial workflow package for Capell revisions, scheduling, approvals, and controlled publishing",
     "keywords": [
         "capell",
-        "workspaces",
+        "publishing-studio",
         "revisions",
         "scheduling",
         "approvals",
@@ -11,7 +11,7 @@
         "laravel",
         "cms"
     ],
-    "homepage": "https://github.com/capell-app/workspaces",
+    "homepage": "https://github.com/capell-app/publishing-studio",
     "license": "proprietary",
     "authors": [
         {
@@ -21,23 +21,25 @@
         }
     ],
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "capell-app/admin": "*",
-        "capell-app/migrator": "*",
+        "capell-app/migration-assistant": "*",
         "capell-app/core": "*",
+        "capell-app/html-cache": "*",
         "capell-app/navigation": "*",
         "jfcherng/php-diff": "^7.0"
     },
     "autoload": {
         "psr-4": {
-            "Capell\\Workspaces\\": "src/",
-            "Capell\\Workspaces\\Database\\Factories\\": "database/factories"
+            "Capell\\PublishingStudio\\": "src/",
+            "Capell\\PublishingStudio\\Database\\Factories\\": "database/factories"
         }
     },
     "extra": {
         "laravel": {
             "providers": [
-                "Capell\\Workspaces\\Providers\\WorkspacesServiceProvider"
+                "Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider",
+                "Capell\\PublishingStudio\\Providers\\ConsoleServiceProvider"
             ]
         }
     },

@@ -2,46 +2,66 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Providers;
+namespace Capell\PublishingStudio\Providers;
 
 use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
 use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
 use Capell\Admin\Contracts\Dashboard\RecentlyPublishedDataProvider;
 use Capell\Admin\Contracts\Dashboard\SiteStatsDataProvider;
 use Capell\Admin\Contracts\DashboardSettingsContributor;
+use Capell\Admin\Contracts\Extenders\UserSchemaExtender;
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedWidget;
+use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
+use Capell\Admin\Support\CapellAdminManager;
+use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
+use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
+use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
+use Capell\Admin\Support\Dashboard\NullRecentlyPublishedDataProvider;
 use Capell\Core\Events\PageSaved;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Events\WorkspaceStateChanged;
-use Capell\Workspaces\Filament\Pages\ActivityTrailPage;
-use Capell\Workspaces\Filament\Pages\ImportPagesPage;
-use Capell\Workspaces\Filament\Pages\ScheduledPublishingPage;
-use Capell\Workspaces\Filament\Pages\StaleDraftsPage;
-use Capell\Workspaces\Filament\Resources\PreviewLinks\PreviewLinkResource;
-use Capell\Workspaces\Filament\Resources\Workspaces\WorkspaceResource;
-use Capell\Workspaces\Filament\Settings\Contributors\DefaultDashboardSettingsContributor;
-use Capell\Workspaces\Filament\Settings\Contributors\SystemHealthSettingsContributor;
-use Capell\Workspaces\Filament\Widgets\ContentSchedulerOverviewWidget;
-use Capell\Workspaces\Filament\Widgets\WorkspaceActivityWidgetAbstract;
-use Capell\Workspaces\Listeners\SendWorkspaceStateNotification;
-use Capell\Workspaces\Livewire\DiffPanel;
-use Capell\Workspaces\Livewire\FieldCommentThread;
-use Capell\Workspaces\Livewire\WorkspaceApprovalHistory;
-use Capell\Workspaces\Livewire\WorkspaceContextBanner;
-use Capell\Workspaces\Livewire\WorkspaceSwitcher;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Policies\WorkspacePolicy;
-use Capell\Workspaces\Support\Dashboard\WorkspaceContentHealthDataProvider;
-use Capell\Workspaces\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
-use Capell\Workspaces\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
-use Capell\Workspaces\Support\Dashboard\WorkspaceSiteStatsDataProvider;
-use Capell\Workspaces\WorkspaceContext;
+use Capell\Core\Support\Settings\SettingsGroupMetadata;
+use Capell\Core\Support\Settings\SettingsSchemaRegistry;
+use Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction;
+use Capell\PublishingStudio\Bridges\PublishingStudioAdminBridge;
+use Capell\PublishingStudio\Contracts\WorkspaceTableActionContributor;
+use Capell\PublishingStudio\Data\SchedulerEventData;
+use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Extenders\PublishingStudioUserSchemaExtender;
+use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
+use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
+use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
+use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
+use Capell\PublishingStudio\Filament\Resources\PreviewLinks\PreviewLinkResource;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
+use Capell\PublishingStudio\Filament\Settings\Contributors\DefaultDashboardSettingsContributor;
+use Capell\PublishingStudio\Filament\Settings\Contributors\SystemHealthSettingsContributor;
+use Capell\PublishingStudio\Filament\Settings\PublishingStudioSettingsSchema;
+use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityWidgetAbstract;
+use Capell\PublishingStudio\Listeners\SendWorkspaceStateNotification;
+use Capell\PublishingStudio\Livewire\DiffPanel;
+use Capell\PublishingStudio\Livewire\FieldCommentThread;
+use Capell\PublishingStudio\Livewire\ReleaseWorkspaceSummaryPanel;
+use Capell\PublishingStudio\Livewire\WorkspaceApprovalHistory;
+use Capell\PublishingStudio\Livewire\WorkspaceContextBanner;
+use Capell\PublishingStudio\Livewire\WorkspaceSwitcher;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Policies\WorkspacePolicy;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceSiteStatsDataProvider;
+use Capell\PublishingStudio\Support\WorkspaceSchema;
+use Capell\PublishingStudio\WorkspaceContext;
+use Capell\PublishingStudio\WorkspacePeekPreviewActionContributor;
 use Filament\Support\Facades\FilamentView;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
@@ -49,35 +69,62 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Override;
+use Throwable;
 
 class AdminServiceProvider extends ServiceProvider
 {
+    #[Override]
     public function register(): void
     {
-        //
+        $this->app->tag(
+            [WorkspacePeekPreviewActionContributor::class],
+            WorkspaceTableActionContributor::TAG,
+        );
     }
 
     public function boot(): void
     {
-        $this->loadViewsFrom(__DIR__ . '/../../resources/views', 'capell-workspaces');
-        $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', 'capell-workspaces');
+        $this->loadViewsFrom(__DIR__ . '/../../resources/views', 'capell-publishing-studio');
+        $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', 'capell-publishing-studio');
 
         if (! $this->isPackageInstalled()) {
             return;
         }
 
         $this->registerDashboardSettingsContributors()
+            ->registerSettingsSchemas()
             ->registerDashboardDataProviders()
             ->registerFilamentExtensions()
+            ->registerOverviewStats()
             ->registerLivewireComponents()
             ->registerRenderHooks()
             ->registerEventListeners()
             ->registerPolicies();
     }
 
+    private function registerSettingsSchemas(): self
+    {
+        /** @var SettingsSchemaRegistry $registry */
+        $registry = $this->app->make(SettingsSchemaRegistry::class);
+
+        $registry->registerSettingsClass('publishing_studio', PublishingStudioSettings::class);
+        $registry->registerMetadata(new SettingsGroupMetadata(
+            group: 'publishing_studio',
+            label: 'capell-publishing-studio::workspace.settings.group',
+            icon: Heroicon::OutlinedDocumentCheck,
+            navigationGroup: 'capell-admin::navigation.group_system',
+            navigationSort: 110,
+            packageName: PublishingStudioServiceProvider::$packageName,
+        ));
+        $registry->register('publishing_studio', PublishingStudioSettingsSchema::class);
+
+        return $this;
+    }
+
     private function isPackageInstalled(): bool
     {
-        return CapellCore::isPackageInstalled(WorkspacesServiceProvider::$packageName);
+        return CapellCore::isPackageInstalled(PublishingStudioServiceProvider::$packageName);
     }
 
     private function registerDashboardSettingsContributors(): self
@@ -92,26 +139,50 @@ class AdminServiceProvider extends ServiceProvider
 
     private function registerDashboardDataProviders(): self
     {
-        $this->app->singleton(ContentHealthDataProvider::class, WorkspaceContentHealthDataProvider::class);
-        $this->app->singleton(MyWorkQueueDataProvider::class, WorkspaceMyWorkQueueDataProvider::class);
-        $this->app->singleton(RecentlyPublishedDataProvider::class, WorkspaceRecentlyPublishedDataProvider::class);
-        $this->app->singleton(SiteStatsDataProvider::class, WorkspaceSiteStatsDataProvider::class);
+        $this->app->bind(
+            ContentHealthDataProvider::class,
+            fn (): ContentHealthDataProvider => WorkspaceSchema::isReady()
+                ? $this->app->make(WorkspaceContentHealthDataProvider::class)
+                : $this->app->make(NullContentHealthDataProvider::class),
+        );
+
+        $this->app->bind(
+            MyWorkQueueDataProvider::class,
+            fn (): MyWorkQueueDataProvider => WorkspaceSchema::isReady()
+                ? $this->app->make(WorkspaceMyWorkQueueDataProvider::class)
+                : $this->app->make(NullMyWorkQueueDataProvider::class),
+        );
+
+        $this->app->bind(
+            RecentlyPublishedDataProvider::class,
+            fn (): RecentlyPublishedDataProvider => WorkspaceSchema::isReady()
+                ? $this->app->make(WorkspaceRecentlyPublishedDataProvider::class)
+                : $this->app->make(NullRecentlyPublishedDataProvider::class),
+        );
+
+        $this->app->bind(
+            SiteStatsDataProvider::class,
+            fn (): SiteStatsDataProvider => WorkspaceSchema::isReady()
+                ? $this->app->make(WorkspaceSiteStatsDataProvider::class)
+                : $this->app->make(DefaultSiteStatsDataProvider::class),
+        );
 
         return $this;
     }
 
     private function registerLivewireComponents(): self
     {
-        Livewire::component('capell-workspaces::workspace-switcher', WorkspaceSwitcher::class);
-        Livewire::component('capell-workspaces::workspace-context-banner', WorkspaceContextBanner::class);
-        Livewire::component('capell-workspaces::workspace-approval-history', WorkspaceApprovalHistory::class);
-        Livewire::component('capell-workspaces::field-comment-thread', FieldCommentThread::class);
-        Livewire::component('capell-workspaces::diff-panel', DiffPanel::class);
+        Livewire::component('capell-publishing-studio::workspace-switcher', WorkspaceSwitcher::class);
+        Livewire::component('capell-publishing-studio::workspace-context-banner', WorkspaceContextBanner::class);
+        Livewire::component('capell-publishing-studio::workspace-approval-history', WorkspaceApprovalHistory::class);
+        Livewire::component('capell-publishing-studio::release-workspace-summary-panel', ReleaseWorkspaceSummaryPanel::class);
+        Livewire::component('capell-publishing-studio::field-comment-thread', FieldCommentThread::class);
+        Livewire::component('capell-publishing-studio::diff-panel', DiffPanel::class);
 
         if (method_exists(Livewire::getFacadeRoot(), 'addNamespace')) {
             Livewire::addNamespace(
-                namespace: 'capell-workspaces',
-                classNamespace: 'Capell\\Workspaces\\Livewire',
+                namespace: 'capell-publishing-studio',
+                classNamespace: 'Capell\\PublishingStudio\\Livewire',
                 classPath: __DIR__ . '/../Livewire',
             );
         }
@@ -153,18 +224,85 @@ class AdminServiceProvider extends ServiceProvider
 
     private function registerFilamentExtensions(): self
     {
+        if ($this->supportsAdminBridges()) {
+            CapellAdmin::registerAdminBridge(PublishingStudioServiceProvider::$packageName, PublishingStudioAdminBridge::class);
+            CapellAdmin::bootAdminBridges(PublishingStudioServiceProvider::$packageName);
+
+            return $this;
+        }
+
+        $this->app->tag(
+            [PublishingStudioUserSchemaExtender::class],
+            UserSchemaExtender::TAG,
+        );
+
         CapellAdmin::registerDashboardWidget(MyWorkQueueWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardWidget(RecentlyPublishedWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardWidget(WorkspaceActivityWidgetAbstract::class, DashboardEnum::Main);
-        CapellAdmin::registerDashboardWidget(ContentSchedulerOverviewWidget::class, DashboardEnum::Main);
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(WorkspaceResource::class, group: 'Workspace'));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(PreviewLinkResource::class, group: 'PreviewLink'));
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(PublishingWorkflowPage::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ActivityTrailPage::class));
-        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ImportPagesPage::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ScheduledPublishingPage::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(StaleDraftsPage::class));
 
         return $this;
+    }
+
+    private function supportsAdminBridges(): bool
+    {
+        try {
+            $admin = CapellAdmin::getFacadeRoot();
+        } catch (Throwable) {
+            return false;
+        }
+
+        $managerMethods = get_class_methods(CapellAdminManager::class);
+
+        return is_object($admin)
+            && in_array('registerAdminBridge', $managerMethods, true)
+            && in_array('bootAdminBridges', $managerMethods, true)
+            && class_exists(PublishingStudioAdminBridge::class)
+            && class_exists(AdminBridgeRegistrar::class)
+            && method_exists(AdminBridgeRegistrar::class, 'schemaExtender')
+            && method_exists(AdminBridgeRegistrar::class, 'dashboardWidget')
+            && method_exists(AdminBridgeRegistrar::class, 'resource')
+            && method_exists(AdminBridgeRegistrar::class, 'extensionPage');
+    }
+
+    private function registerOverviewStats(): self
+    {
+        foreach (SchedulerEventTypeEnum::cases() as $eventType) {
+            CapellAdmin::registerOverviewStat(
+                key: 'content_scheduler.' . $eventType->value,
+                label: fn (): string => $eventType->getLabel(),
+                value: fn (): int => $this->contentSchedulerCount($eventType),
+                group: fn (): string => __('capell-publishing-studio::scheduler.title'),
+                color: $eventType->getColor(),
+                sort: 160 + $this->contentSchedulerSort($eventType),
+                settingsKey: 'content_scheduler',
+                settingsLabel: fn (): string => __('capell-publishing-studio::scheduler.title'),
+            );
+        }
+
+        return $this;
+    }
+
+    private function contentSchedulerCount(SchedulerEventTypeEnum $eventType): int
+    {
+        return BuildContentSchedulerEventsAction::run()
+            ->filter(fn (SchedulerEventData $event): bool => $event->eventType === $eventType)
+            ->count();
+    }
+
+    private function contentSchedulerSort(SchedulerEventTypeEnum $eventType): int
+    {
+        return match ($eventType) {
+            SchedulerEventTypeEnum::Publish => 1,
+            SchedulerEventTypeEnum::Unpublish => 2,
+            SchedulerEventTypeEnum::Embargo => 3,
+            SchedulerEventTypeEnum::ReviewReminder => 4,
+        };
     }
 
     private function registerEventListeners(): self

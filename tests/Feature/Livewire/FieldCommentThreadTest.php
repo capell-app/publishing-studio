@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Livewire\FieldCommentThread;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Workspaces\Livewire\FieldCommentThread;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceFieldComment;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 use function Pest\Livewire\livewire;

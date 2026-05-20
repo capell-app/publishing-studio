@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions\Dashboard;
+namespace Capell\PublishingStudio\Actions\Dashboard;
 
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Data\Dashboard\WorkspaceActivityData;
-use Capell\Workspaces\Data\Dashboard\WorkspaceMergeData;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
+use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -67,7 +67,7 @@ final class BuildWorkspaceActivityAction
      */
     private function buildRecentMerges(int $mergesLimit): array
     {
-        $workspaces = Workspace::query()->withoutGlobalScopes()
+        $publishingStudio = Workspace::query()->withoutGlobalScopes()
             ->where('status', WorkspaceStatusEnum::Published->value)
             ->whereNotNull('published_at')
             ->latest('published_at')
@@ -76,7 +76,7 @@ final class BuildWorkspaceActivityAction
 
         $result = [];
 
-        foreach ($workspaces as $workspace) {
+        foreach ($publishingStudio as $workspace) {
             $publishedAt = $workspace->published_at;
             $createdAt = $workspace->created_at;
 

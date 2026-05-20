@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Fixtures\Models\User;
-use Capell\Workspaces\Models\Version;
-use Capell\Workspaces\Models\Workspace;
 use Illuminate\Support\Str;
 
 it('has a bootstrap live version available out of the box', function (): void {

@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Models;
+namespace Capell\PublishingStudio\Models;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Override;
 
 /**
  * An immutable snapshot of the manifest of record IDs that comprise the
@@ -30,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Workspace|null $sourceWorkspace
+ * @property-read Collection<int, PublishingRevision> $publishingRevisions
  */
 class Version extends Model
 {
@@ -69,6 +73,12 @@ class Version extends Model
         return $this->morphTo('published_by');
     }
 
+    /** @return HasMany<PublishingRevision, $this> */
+    public function publishingRevisions(): HasMany
+    {
+        return $this->hasMany(PublishingRevision::class);
+    }
+
     /**
      * Return the list of IDs of a given model class included in this version's
      * manifest. Empty array if the class wasn't part of the manifest.
@@ -80,6 +90,7 @@ class Version extends Model
         return $this->manifest[$modelClass] ?? [];
     }
 
+    #[Override]
     protected function casts(): array
     {
         return [

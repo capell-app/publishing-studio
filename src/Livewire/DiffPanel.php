@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Livewire;
+namespace Capell\PublishingStudio\Livewire;
 
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Services\WorkspaceDiffService;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Services\WorkspaceDiffService;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -37,7 +37,7 @@ class DiffPanel extends Component
         $workspace = Workspace::query()->findOrFail($this->workspaceId);
         $diffs = (new WorkspaceDiffService)->diffTree($workspace);
 
-        return view('capell-workspaces::components.workspaces.diff-panel', [
+        return view('capell-publishing-studio::components.publishing-studio.diff-panel', [
             'diffs' => $diffs,
         ]);
     }

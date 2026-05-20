@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Filament\Resources\Pages\Actions;
+namespace Capell\PublishingStudio\Filament\Resources\Pages\Actions;
 
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Publisher;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\HtmlString;

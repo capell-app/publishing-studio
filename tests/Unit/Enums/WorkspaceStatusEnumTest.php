@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 
 it('marks only Open as editable', function (): void {
     expect(WorkspaceStatusEnum::Open->isEditable())->toBeTrue()

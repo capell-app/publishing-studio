@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Actions;
+namespace Capell\PublishingStudio\Actions;
 
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Enums\WorkspaceKindEnum;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;

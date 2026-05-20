@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Capell\Workspaces\Livewire;
+namespace Capell\PublishingStudio\Livewire;
 
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Filament\Resources\Workspaces\WorkspaceResource;
-use Capell\Workspaces\Http\Middleware\ResolveWorkspaceContext;
-use Capell\Workspaces\Models\Workspace;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -19,11 +19,9 @@ use Livewire\Component;
 
 class WorkspaceSwitcher extends Component
 {
-    /** @var string */
-    public const LAST_WORKSPACE_COOKIE = 'capell_last_workspace';
+    public const string LAST_WORKSPACE_COOKIE = 'capell_last_workspace';
 
-    /** @var int */
-    private const LAST_WORKSPACE_COOKIE_TTL = 60 * 24 * 30;
+    private const int LAST_WORKSPACE_COOKIE_TTL = 60 * 24 * 30;
 
     public function switchTo(int $workspaceId): void
     {
@@ -62,7 +60,7 @@ class WorkspaceSwitcher extends Component
     #[Computed]
     public function currentWorkspace(): ?Workspace
     {
-        if (! $this->hasWorkspacesTable()) {
+        if (! $this->hasPublishingStudioTable()) {
             return null;
         }
 
@@ -77,11 +75,11 @@ class WorkspaceSwitcher extends Component
 
     /** @return Collection<int, Workspace> */
     #[Computed]
-    public function workspaces(): Collection
+    public function publishingStudio(): Collection
     {
         $user = Auth::user();
 
-        if ($user === null || ! $this->hasWorkspacesTable() || $user->cannot('viewAny', Workspace::class)) {
+        if ($user === null || ! $this->hasPublishingStudioTable() || $user->cannot('viewAny', Workspace::class)) {
             /** @var Collection<int, Workspace> $empty */
             $empty = new Collection;
 
@@ -103,7 +101,7 @@ class WorkspaceSwitcher extends Component
     {
         $user = Auth::user();
 
-        if ($user === null || ! $this->hasWorkspacesTable() || $user->cannot('create', Workspace::class)) {
+        if ($user === null || ! $this->hasPublishingStudioTable() || $user->cannot('create', Workspace::class)) {
             return null;
         }
 
@@ -112,10 +110,10 @@ class WorkspaceSwitcher extends Component
 
     public function render(): View
     {
-        return view('capell-workspaces::livewire.header.workspace-switcher');
+        return view('capell-publishing-studio::livewire.header.workspace-switcher');
     }
 
-    private function hasWorkspacesTable(): bool
+    private function hasPublishingStudioTable(): bool
     {
         return Schema::hasTable('workspaces');
     }

@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
-use Capell\Workspaces\Actions\CopyOnWriteAction;
-use Capell\Workspaces\Enums\WorkspaceApprovalActionEnum;
-use Capell\Workspaces\Enums\WorkspaceStatusEnum;
-use Capell\Workspaces\Livewire\PageApprovalStatus;
-use Capell\Workspaces\Models\Workspace;
-use Capell\Workspaces\Models\WorkspaceApproval;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Livewire\PageApprovalStatus;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Livewire\Livewire;
 
 it('renders nothing for a live page', function (): void {
