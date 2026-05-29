@@ -11,12 +11,12 @@ use Capell\Admin\Contracts\Dashboard\SiteStatsDataProvider;
 use Capell\Admin\Contracts\DashboardSettingsContributor;
 use Capell\Admin\Contracts\Extenders\UserSchemaExtender;
 use Capell\Admin\Data\AdminSurfaceContributionData;
+use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedWidget;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
-use Capell\Admin\Support\CapellAdminManager;
 use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
 use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
 use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
@@ -103,6 +103,11 @@ class AdminServiceProvider extends ServiceProvider
             ->registerPolicies();
     }
 
+    protected function isPackageInstalled(): bool
+    {
+        return CapellCore::isPackageInstalled(PublishingStudioServiceProvider::$packageName);
+    }
+
     private function registerSettingsSchemas(): self
     {
         /** @var SettingsSchemaRegistry $registry */
@@ -118,13 +123,14 @@ class AdminServiceProvider extends ServiceProvider
             packageName: PublishingStudioServiceProvider::$packageName,
         ));
         $registry->register('publishing_studio', PublishingStudioSettingsSchema::class);
+        CapellAdmin::registerExtensionManagementSurface(ExtensionManagementSurfaceData::settings(
+            packageName: PublishingStudioServiceProvider::$packageName,
+            label: 'capell-publishing-studio::workspace.settings.group',
+            settingsGroup: 'publishing_studio',
+            icon: Heroicon::OutlinedDocumentCheck,
+        ));
 
         return $this;
-    }
-
-    private function isPackageInstalled(): bool
-    {
-        return CapellCore::isPackageInstalled(PublishingStudioServiceProvider::$packageName);
     }
 
     private function registerDashboardSettingsContributors(): self
@@ -257,17 +263,11 @@ class AdminServiceProvider extends ServiceProvider
             return false;
         }
 
-        $managerMethods = get_class_methods(CapellAdminManager::class);
-
         return is_object($admin)
-            && in_array('registerAdminBridge', $managerMethods, true)
-            && in_array('bootAdminBridges', $managerMethods, true)
+            && method_exists($admin, 'registerAdminBridge')
+            && method_exists($admin, 'bootAdminBridges')
             && class_exists(PublishingStudioAdminBridge::class)
-            && class_exists(AdminBridgeRegistrar::class)
-            && method_exists(AdminBridgeRegistrar::class, 'schemaExtender')
-            && method_exists(AdminBridgeRegistrar::class, 'dashboardWidget')
-            && method_exists(AdminBridgeRegistrar::class, 'resource')
-            && method_exists(AdminBridgeRegistrar::class, 'extensionPage');
+            && class_exists(AdminBridgeRegistrar::class);
     }
 
     private function registerOverviewStats(): self

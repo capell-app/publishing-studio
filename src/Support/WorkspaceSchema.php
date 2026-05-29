@@ -13,13 +13,19 @@ use Throwable;
 
 final class WorkspaceSchema
 {
+    /** @var array<string, bool> */
+    private static array $tableExists = [];
+
+    /** @var array<string, bool> */
+    private static array $columnExists = [];
+
     public static function isReady(): bool
     {
         try {
             return self::hasWorkspaceTable()
-                && Schema::hasTable((new Version)->getTable())
-                && Schema::hasTable((new WorkspaceReviewAssignment)->getTable())
-                && Schema::hasColumn((new Page)->getTable(), 'workspace_id');
+                && self::hasTable((new Version)->getTable())
+                && self::hasTable((new WorkspaceReviewAssignment)->getTable())
+                && self::hasColumn((new Page)->getTable(), 'workspace_id');
         } catch (Throwable) {
             return false;
         }
@@ -27,8 +33,44 @@ final class WorkspaceSchema
 
     public static function hasWorkspaceTable(): bool
     {
+        return self::hasTable((new Workspace)->getTable());
+    }
+
+    public static function hasTable(string $table): bool
+    {
         try {
-            return Schema::hasTable((new Workspace)->getTable());
+            if (self::$tableExists[$table] ?? false) {
+                return true;
+            }
+
+            $exists = Schema::hasTable($table);
+
+            if ($exists) {
+                self::$tableExists[$table] = true;
+            }
+
+            return $exists;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    public static function hasColumn(string $table, string $column): bool
+    {
+        $cacheKey = $table . ':' . $column;
+
+        try {
+            if (self::$columnExists[$cacheKey] ?? false) {
+                return true;
+            }
+
+            $exists = Schema::hasColumn($table, $column);
+
+            if ($exists) {
+                self::$columnExists[$cacheKey] = true;
+            }
+
+            return $exists;
         } catch (Throwable) {
             return false;
         }
