@@ -9,7 +9,7 @@ use Capell\Admin\Contracts\Extenders\PageExportExtender;
 use Capell\Admin\Contracts\Extenders\PageResourcePageExtender;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Core\Facades\CapellCore;
-use Capell\Core\Models\AssetRelation;
+use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -78,6 +78,8 @@ class PublishingStudioServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
+        $this->mergeConfigFrom(__DIR__ . '/../../config/publishing-studio.php', 'capell.publishing-studio');
+
         $this->app->register(AdminServiceProvider::class);
         $this->app->singleton(ReleaseWorkspaceItemRegistry::class);
 
@@ -86,6 +88,12 @@ class PublishingStudioServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', 'capell-publishing-studio');
+
+        if ($this->app->runningInConsole()) {
+            $this->publishes([
+                __DIR__ . '/../../config/publishing-studio.php' => config_path('capell/publishing-studio.php'),
+            ], 'capell-publishing-studio-config');
+        }
 
         if (! $this->isPackageInstalled()) {
             return;
@@ -215,7 +223,7 @@ class PublishingStudioServiceProvider extends ServiceProvider
             Language::class,
             Media::class,
             PageUrl::class,
-            AssetRelation::class,
+            AssetAttachment::class,
         ];
 
         foreach ($simpleModels as $modelClass) {

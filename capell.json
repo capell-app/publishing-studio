@@ -6,14 +6,17 @@
     "kind": "package",
     "capellApiVersion": "^4.0",
     "version": "4.x-dev",
-    "description": "Publishing Studio provides preview, compare, approve, editorial calendar, schedule, publish, restore, and rollback workflows for Capell content.",
+    "description": "Publishing Studio is Capell's premium editorial workflow. Every change happens in a copy-on-write workspace that stays invisible to visitors until it's approved and published as a single atomic, versioned release — so the live site is never half-edited. Built-in publish-readiness checks (accessibility, SEO meta, alt text, internal links, URL collisions, stale-draft and release-window guards) stop risky publishes before they ship, while signed, revocable preview links let stakeholders review the exact pending state. When a publish goes wrong, roll back to any prior version or restore individual entities in seconds.",
     "product": {
         "group": "Capell Publishing Pro",
         "tier": "premium",
         "bundle": "publishing-pro"
     },
     "namespace": "Capell\\PublishingStudio",
-    "surfaces": ["admin", "console"],
+    "surfaces": [
+        "admin",
+        "console"
+    ],
     "dependencies": {
         "requires": [
             "capell-app/admin",
@@ -38,7 +41,9 @@
         "runtime": [
             "Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider"
         ],
-        "admin": ["Capell\\PublishingStudio\\Providers\\AdminServiceProvider"],
+        "admin": [
+            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider"
+        ],
         "frontend": []
     },
     "contributes": [
@@ -148,8 +153,19 @@
     ],
     "database": {
         "migrations": true,
-        "settings": false,
-        "requiredTables": ["workspaces", "publishing_revisions"]
+        "settings": true,
+        "requiredTables": [
+            "preview_links",
+            "workspaces",
+            "versions",
+            "workspace_approvals",
+            "workspace_field_comments",
+            "workspace_review_assignments",
+            "publishing_revisions",
+            "publishing_scheduler_events",
+            "publishing_scheduler_deliveries",
+            "publishing_scheduler_ical_tokens"
+        ]
     },
     "commands": {
         "install": null,
@@ -172,7 +188,9 @@
         "syncWorkspaceSchedulerEvents": "Capell\\PublishingStudio\\Actions\\SyncWorkspaceSchedulerEventsAction",
         "validateWorkspaceSchedulerMetadata": "Capell\\PublishingStudio\\Actions\\ValidateWorkspaceSchedulerMetadataAction"
     },
-    "settings": [],
+    "settings": [
+        "Capell\\PublishingStudio\\Settings\\PublishingStudioSettings"
+    ],
     "permissions": [
         "submit_workspace_for_approval",
         "approve_workspace",
@@ -240,15 +258,29 @@
         "privateDocsRequested": true
     },
     "marketplace": {
-        "summary": "Publishing Studio provides preview, compare, approve, editorial calendar, schedule, publish, restore, and rollback workflows for Capell content.",
+        "summary": "Publishing Studio turns Capell into a review-first CMS: edit any content in an isolated draft workspace, get sign-off, schedule it, and publish atomically — with one-click rollback when something breaks.",
         "screenshots": [
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",
                 "alt": "Publishing Studio extension preview image",
                 "caption": "Publishing Studio extension preview"
+            },
+            {
+                "path": "docs/screenshots/editor-responsibility.png",
+                "alt": "Editor managing draft changes in an isolated workspace",
+                "caption": "Editing in an isolated draft workspace"
+            },
+            {
+                "path": "docs/screenshots/reviewer-responsibility.png",
+                "alt": "Reviewer approving, rejecting, or requesting changes before publish",
+                "caption": "Review and approval before publish"
             }
         ],
-        "categories": ["admin", "console", "publishing-pro"]
+        "categories": [
+            "admin",
+            "console",
+            "publishing-pro"
+        ]
     },
     "contributionTraceability": {
         "deferredContributions": []
