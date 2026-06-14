@@ -5,6 +5,12 @@ declare(strict_types=1);
 return [
     'action_aria_label' => ':action :label, :count item(s)',
     'activity_trail' => 'Activity Trail',
+    'activity_trail_table' => [
+        'actor' => 'Actor',
+        'event' => 'Event',
+        'model' => 'Model',
+        'timestamp' => 'Timestamp',
+    ],
     'actions' => [
         'abandoned_workspaces' => 'Abandoned workspaces',
         'approval_history' => 'Approval history',
@@ -73,4 +79,18 @@ return [
     ],
     'subheading' => 'Draft, review, schedule, publish, and recover content from one workflow.',
     'title' => 'Publishing Workflow',
+    'widgets' => [
+        'workspace_activity' => [
+            'heading' => 'Workspace activity',
+            'no_recent_activity' => 'No recent activity.',
+            'no_recent_merges' => 'No recent merges.',
+            'pending_approval' => 'Pending your approval',
+            'recent_merges' => 'Recent merges',
+            'stuck_open' => 'Stuck (>7 days open)',
+        ],
+        'workspace_merge_history' => [
+            'empty' => 'No merged publishing-studio found.',
+            'heading' => 'Workspace merge history',
+        ],
+    ],
 ];
