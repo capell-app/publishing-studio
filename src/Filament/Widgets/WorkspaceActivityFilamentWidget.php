@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Widgets;
 
-use Capell\Admin\Contracts\CapellWidgetContract;
+use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceActivityAction;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
@@ -15,7 +15,7 @@ use Livewire\Attributes\Computed;
 use Override;
 use Spatie\LaravelData\DataCollection;
 
-final class WorkspaceActivityWidgetAbstract extends Widget implements CapellWidgetContract
+final class WorkspaceActivityFilamentWidget extends Widget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
 

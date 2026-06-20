@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Widgets;
 
-use Capell\Admin\Contracts\CapellWidgetContract;
+use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleContentSchedulerEventsAction;
 use Capell\PublishingStudio\Data\SchedulerEventData;
@@ -15,7 +15,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Collection;
 use Override;
 
-final class ContentSchedulerOverviewWidget extends StatsOverviewWidget implements CapellWidgetContract
+final class ContentSchedulerOverviewFilamentWidget extends StatsOverviewWidget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
 

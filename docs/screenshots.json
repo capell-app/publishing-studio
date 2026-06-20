@@ -147,7 +147,10 @@
             "required": true,
             "notes": "Show version history with restore context, rollback lineage, and the currently live version.",
             "useCase": "An administrator reviews version history, rollback lineage, and the currently live version before restore.",
-            "screenshotPath": "packages/publishing-studio/docs/screenshots/rollback-restore.png"
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/rollback-restore.png",
+            "covers": [
+                "packages/publishing-studio/src/Filament/Resources/Pages/Pages/PageVersionHistoryPage.php"
+            ]
         },
         {
             "id": "preview-banner",

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Widgets;
 
 use Capell\Admin\Concerns\CachesDashboardQuery;
-use Capell\Admin\Contracts\CapellWidgetContract;
+use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceMergeHistoryAction;
 use Capell\PublishingStudio\Data\Dashboard\MergeHistoryEntryData;
@@ -16,7 +16,7 @@ use Livewire\Attributes\Computed;
 use Override;
 use Spatie\LaravelData\DataCollection;
 
-final class WorkspaceMergeHistoryWidgetAbstract extends Widget implements CapellWidgetContract
+final class WorkspaceMergeHistoryFilamentWidget extends Widget implements CapellFilamentWidgetContract
 {
     use CachesDashboardQuery;
     use GatedByRoleAndSettings;

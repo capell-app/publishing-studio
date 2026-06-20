@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
-use Capell\PublishingStudio\Filament\Widgets\ContentSchedulerOverviewWidget;
+use Capell\PublishingStudio\Filament\Widgets\ContentSchedulerOverviewFilamentWidget;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 
@@ -28,7 +28,7 @@ it('renders scheduler event counts', function (): void {
         'review_reminder_at' => now()->addHours(6),
     ]);
 
-    livewire(ContentSchedulerOverviewWidget::class)
+    livewire(ContentSchedulerOverviewFilamentWidget::class)
         ->assertOk()
         ->assertSee('Publish')
         ->assertSee('Unpublish')
