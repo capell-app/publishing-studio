@@ -24,7 +24,7 @@ use Filament\Support\Enums\Size;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Support\Collection;
 
-class PageAlertsWidget extends ResourceAlertsWidget
+class PageAlertsFilamentWidget extends ResourceAlertsWidget
 {
     public ?Pageable $record = null;
 

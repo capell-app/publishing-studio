@@ -10,7 +10,7 @@ use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 
-final class ContentSchedulerCalendarWidget extends Widget
+final class ContentSchedulerCalendarFilamentWidget extends Widget
 {
     protected string $view = 'capell-publishing-studio::widgets.content-scheduler-calendar';
 
