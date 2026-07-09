@@ -12,6 +12,7 @@ use Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction;
 use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
+use Capell\PublishingStudio\Enums\SchedulerSourceTypeEnum;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Workspace;
 use Filament\Actions\Action;
@@ -51,7 +52,7 @@ class ScheduledPublishingTable implements TableConfigurator
                     ->label(__('capell-publishing-studio::scheduler.table.source'))
                     ->size('sm')
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => (string) __('capell-publishing-studio::scheduler.sources.' . $state)),
+                    ->formatStateUsing(fn (string $state): string => SchedulerSourceTypeEnum::tryFrom($state)?->getLabel() ?? $state),
                 TextColumn::make('status')
                     ->label(__('capell-admin::table.status'))
                     ->size('sm')
@@ -82,10 +83,7 @@ class ScheduledPublishingTable implements TableConfigurator
                     ->options(SchedulerEventTypeEnum::class),
                 SelectFilter::make('source_type')
                     ->label(__('capell-publishing-studio::scheduler.filters.source'))
-                    ->options([
-                        'workspace' => __('capell-publishing-studio::scheduler.sources.workspace'),
-                        'page' => __('capell-publishing-studio::scheduler.sources.page'),
-                    ]),
+                    ->options(SchedulerSourceTypeEnum::class),
                 SelectFilter::make('state')
                     ->label(__('capell-publishing-studio::scheduler.filters.state'))
                     ->options(SchedulerEventStateEnum::class),
