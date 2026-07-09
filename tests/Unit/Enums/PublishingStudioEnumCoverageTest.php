@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Tests\Unit\Enums;
 use Capell\PublishingStudio\Enums\ResourceEnum;
 use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
+use Capell\PublishingStudio\Enums\SchedulerSourceTypeEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\PreviewLinkResource;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
@@ -46,6 +47,17 @@ final class PublishingStudioEnumCoverageTest extends TestCase
             SchedulerEventTypeEnum::Embargo->value => SchedulerEventTypeEnum::Embargo->getColor(),
             SchedulerEventTypeEnum::ReviewReminder->value => SchedulerEventTypeEnum::ReviewReminder->getColor(),
         ]);
+    }
+
+    public function test_scheduler_source_type_enum_exposes_stable_table_filter_values(): void
+    {
+        $this->assertSame([
+            'page',
+            'workspace',
+        ], array_map(
+            static fn (SchedulerSourceTypeEnum $sourceType): string => $sourceType->value,
+            SchedulerSourceTypeEnum::cases(),
+        ));
     }
 
     public function test_workspace_transition_enum_exposes_stable_audit_event_values(): void
