@@ -40,6 +40,7 @@ use Throwable;
  * @property CarbonImmutable|null $last_attempted_at
  * @property CarbonImmutable|null $last_succeeded_at
  * @property CarbonImmutable|null $last_failed_at
+ * @property CarbonImmutable|null $next_attempt_at
  * @property int $failure_count
  * @property string|null $last_failure_class
  * @property string|null $last_failure_message
@@ -76,6 +77,7 @@ class SchedulerEvent extends Model
         'last_attempted_at',
         'last_succeeded_at',
         'last_failed_at',
+        'next_attempt_at',
         'failure_count',
         'last_failure_class',
         'last_failure_message',
@@ -136,6 +138,9 @@ class SchedulerEvent extends Model
         $this->last_failure_class = $failure::class;
         $this->last_failure_message = Str::limit($failure->getMessage(), 1000, '');
         $this->claimed_at = null;
+        $this->next_attempt_at = $this->failure_count < $this->maximumAttempts()
+            ? CarbonImmutable::now()->addMinutes($this->retryDelayMinutes($this->failure_count))
+            : null;
         $this->save();
     }
 
@@ -145,6 +150,7 @@ class SchedulerEvent extends Model
         $this->skipped_reason = $reason;
         $this->last_attempted_at = CarbonImmutable::now();
         $this->claimed_at = null;
+        $this->next_attempt_at = null;
         $this->save();
     }
 
@@ -161,6 +167,7 @@ class SchedulerEvent extends Model
         $this->skipped_reason = $reason;
         $this->last_attempted_at = CarbonImmutable::now();
         $this->claimed_at = null;
+        $this->next_attempt_at = null;
 
         if ($nextOpensAt instanceof CarbonImmutable && $nextOpensAt->greaterThan($this->scheduled_for)) {
             $this->scheduled_for = $nextOpensAt;
@@ -174,7 +181,15 @@ class SchedulerEvent extends Model
         $this->state = SchedulerEventStateEnum::Executed;
         $this->last_succeeded_at = CarbonImmutable::now();
         $this->claimed_at = null;
+        $this->next_attempt_at = null;
         $this->save();
+    }
+
+    public function maximumAttempts(): int
+    {
+        $value = config('capell.publishing-studio.scheduler.max_attempts', 5);
+
+        return is_numeric($value) ? max(1, (int) $value) : 5;
     }
 
     #[Override]
@@ -209,9 +224,26 @@ class SchedulerEvent extends Model
             'last_attempted_at' => 'immutable_datetime',
             'last_succeeded_at' => 'immutable_datetime',
             'last_failed_at' => 'immutable_datetime',
+            'next_attempt_at' => 'immutable_datetime',
             'failure_count' => 'integer',
             'schedule_version' => 'integer',
             'metadata' => 'array',
         ];
+    }
+
+    private function retryDelayMinutes(int $failureCount): int
+    {
+        $configured = config('capell.publishing-studio.scheduler.retry_backoff_minutes', [1, 5, 15, 60]);
+        $delays = is_array($configured)
+            ? array_values(array_filter($configured, static fn (mixed $delay): bool => is_numeric($delay) && (int) $delay > 0))
+            : [];
+
+        if ($delays === []) {
+            return 1;
+        }
+
+        $index = min(max(0, $failureCount - 1), count($delays) - 1);
+
+        return (int) $delays[$index];
     }
 }

@@ -37,6 +37,22 @@ final class ExecuteSchedulerEventAction
                 return false;
             }
 
+            if ($lockedEvent->state === SchedulerEventStateEnum::Executing) {
+                $lockedEvent->failure_count += 1;
+                $lockedEvent->last_failed_at = CarbonImmutable::now();
+                $lockedEvent->last_failure_class = 'stale_execution';
+                $lockedEvent->last_failure_message = __('capell-publishing-studio::scheduler.failures.stale_execution');
+
+                if ($lockedEvent->failure_count >= $lockedEvent->maximumAttempts()) {
+                    $lockedEvent->state = SchedulerEventStateEnum::Failed;
+                    $lockedEvent->claimed_at = null;
+                    $lockedEvent->next_attempt_at = null;
+                    $lockedEvent->save();
+
+                    return false;
+                }
+            }
+
             $lockedEvent->state = SchedulerEventStateEnum::Executing;
             $lockedEvent->claimed_at = CarbonImmutable::now();
             $lockedEvent->last_attempted_at = CarbonImmutable::now();
@@ -82,16 +98,24 @@ final class ExecuteSchedulerEventAction
     {
         if (in_array($event->state, [
             SchedulerEventStateEnum::Scheduled,
-            SchedulerEventStateEnum::Failed,
             SchedulerEventStateEnum::SkippedEmbargo,
             SchedulerEventStateEnum::SkippedReleaseWindow,
         ], true)) {
             return true;
         }
 
+        if ($event->state === SchedulerEventStateEnum::Failed) {
+            return $event->failure_count < $event->maximumAttempts()
+                && ($event->next_attempt_at === null || $event->next_attempt_at->isPast());
+        }
+
+        $staleAfterMinutes = config('capell.publishing-studio.scheduler.stale_after_minutes', 60);
+        $staleAfterMinutes = is_numeric($staleAfterMinutes) ? max(16, (int) $staleAfterMinutes) : 60;
+
         return $event->state === SchedulerEventStateEnum::Executing
+            && $event->failure_count < $event->maximumAttempts()
             && $event->claimed_at !== null
-            && $event->claimed_at->lessThanOrEqualTo(now()->subMinutes(15));
+            && $event->claimed_at->lessThanOrEqualTo(now()->subMinutes($staleAfterMinutes));
     }
 
     private function publish(SchedulerEvent $event): void

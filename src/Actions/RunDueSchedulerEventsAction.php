@@ -38,14 +38,32 @@ final class RunDueSchedulerEventsAction
                 $query
                     ->whereIn('state', [
                         SchedulerEventStateEnum::Scheduled->value,
-                        SchedulerEventStateEnum::Failed->value,
                         SchedulerEventStateEnum::SkippedEmbargo->value,
                         SchedulerEventStateEnum::SkippedReleaseWindow->value,
                     ])
+                    ->orWhere(function (Builder $failedQuery): void {
+                        $maximumAttempts = config('capell.publishing-studio.scheduler.max_attempts', 5);
+                        $maximumAttempts = is_numeric($maximumAttempts) ? max(1, (int) $maximumAttempts) : 5;
+
+                        $failedQuery
+                            ->where('state', SchedulerEventStateEnum::Failed->value)
+                            ->where('failure_count', '<', $maximumAttempts)
+                            ->where(function (Builder $dueRetryQuery): void {
+                                $dueRetryQuery
+                                    ->whereNull('next_attempt_at')
+                                    ->orWhere('next_attempt_at', '<=', now());
+                            });
+                    })
                     ->orWhere(function (Builder $staleExecutingQuery): void {
+                        $maximumAttempts = config('capell.publishing-studio.scheduler.max_attempts', 5);
+                        $maximumAttempts = is_numeric($maximumAttempts) ? max(1, (int) $maximumAttempts) : 5;
+                        $staleAfterMinutes = config('capell.publishing-studio.scheduler.stale_after_minutes', 60);
+                        $staleAfterMinutes = is_numeric($staleAfterMinutes) ? max(16, (int) $staleAfterMinutes) : 60;
+
                         $staleExecutingQuery
                             ->where('state', SchedulerEventStateEnum::Executing->value)
-                            ->where('claimed_at', '<=', now()->subMinutes(15));
+                            ->where('failure_count', '<', $maximumAttempts)
+                            ->where('claimed_at', '<=', now()->subMinutes($staleAfterMinutes));
                     });
             })
             ->where('scheduled_for', '<=', now())

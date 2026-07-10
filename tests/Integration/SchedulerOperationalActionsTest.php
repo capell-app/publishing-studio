@@ -231,6 +231,74 @@ it('does not resurrect executed due events from legacy due columns', function ()
         ->and($event->failure_count)->toBe(0);
 });
 
+it('backs off failed scheduler events and stops after the attempt cap', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-12 09:00:00', 'UTC'));
+    config()->set('capell.publishing-studio.scheduler.max_attempts', 2);
+    config()->set('capell.publishing-studio.scheduler.retry_backoff_minutes', [5]);
+    $workspace = Workspace::factory()->create();
+    $event = SchedulerEvent::query()->create([
+        'event_type' => SchedulerEventTypeEnum::Unpublish,
+        'state' => SchedulerEventStateEnum::Scheduled,
+        'source_type' => $workspace->getMorphClass(),
+        'source_id' => 999_999,
+        'workspace_id' => null,
+        'scheduled_for' => now()->subMinute(),
+        'idempotency_key' => 'backoff-test',
+    ]);
+
+    $event->markFailed(new RuntimeException('Transient failure.'));
+
+    expect($event->failure_count)->toBe(1)
+        ->and($event->next_attempt_at?->toDateTimeString())->toBe('2026-05-12 09:05:00')
+        ->and(RunDueSchedulerEventsAction::run(includePublish: false))->toBe(0);
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-12 09:05:01', 'UTC'));
+
+    expect(RunDueSchedulerEventsAction::run(includePublish: false))->toBe(1)
+        ->and($event->refresh()->state)->toBe(SchedulerEventStateEnum::SkippedStale);
+
+    $capped = SchedulerEvent::query()->create([
+        'event_type' => SchedulerEventTypeEnum::Unpublish,
+        'state' => SchedulerEventStateEnum::Failed,
+        'source_type' => $workspace->getMorphClass(),
+        'source_id' => 999_998,
+        'workspace_id' => null,
+        'scheduled_for' => now()->subMinute(),
+        'idempotency_key' => 'attempt-cap-test',
+        'failure_count' => 2,
+    ]);
+
+    RunDueSchedulerEventsAction::run(includePublish: false);
+
+    expect($capped->refresh()->state)->toBe(SchedulerEventStateEnum::Failed)
+        ->and($capped->last_attempted_at)->toBeNull();
+});
+
+it('only reclaims executing scheduler events after the long-running safety window', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-12 09:00:00', 'UTC'));
+    config()->set('capell.publishing-studio.scheduler.stale_after_minutes', 60);
+    $workspace = Workspace::factory()->create();
+    $event = SchedulerEvent::query()->create([
+        'event_type' => SchedulerEventTypeEnum::Unpublish,
+        'state' => SchedulerEventStateEnum::Executing,
+        'source_type' => $workspace->getMorphClass(),
+        'source_id' => 999_999,
+        'workspace_id' => null,
+        'scheduled_for' => now()->subHour(),
+        'idempotency_key' => 'stale-execution-test',
+        'claimed_at' => now()->subMinutes(30),
+    ]);
+
+    expect(RunDueSchedulerEventsAction::run(includePublish: false))->toBe(0);
+
+    $event->forceFill(['claimed_at' => now()->subMinutes(61)])->save();
+
+    expect(RunDueSchedulerEventsAction::run(includePublish: false))->toBe(1)
+        ->and($event->refresh()->state)->toBe(SchedulerEventStateEnum::SkippedStale)
+        ->and($event->failure_count)->toBe(1)
+        ->and($event->last_failure_class)->toBe('stale_execution');
+});
+
 it('excludes unsafe legacy workspace events from scoped iCal feeds', function (): void {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-01 09:00:00', 'UTC'));
 

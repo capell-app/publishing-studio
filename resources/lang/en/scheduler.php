@@ -37,6 +37,9 @@ return [
         'review_reminder' => 'Review Reminder',
         'unpublish' => 'Unpublish',
     ],
+    'failures' => [
+        'stale_execution' => 'The previous scheduler worker stopped reporting progress.',
+    ],
     'fields' => [
         'embargo_until' => 'Embargo Until',
         'review_reminder_at' => 'Review Reminder At',
