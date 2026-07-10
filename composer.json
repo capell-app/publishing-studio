@@ -35,6 +35,11 @@
             "Capell\\PublishingStudio\\Database\\Factories\\": "database/factories"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Capell\\PublishingStudio\\Tests\\": "tests/"
+        }
+    },
     "extra": {
         "laravel": {
             "providers": [
