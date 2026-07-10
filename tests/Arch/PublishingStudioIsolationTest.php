@@ -2,102 +2,89 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Console\Commands\DoctorCommand;
-use Capell\Core\Models\Page;
-use Capell\Core\Observers\PageUrlObserver;
-use Capell\Core\Support\Upgrade\EnsureMorphMapUpgradeStep;
 use Symfony\Component\Finder\Finder;
 
-arch('core does not reference Capell\\PublishingStudio namespace')
-    ->expect('Capell\Core')
-    ->not->toUse('Capell\PublishingStudio')
-    ->ignoring([
-        // MigrationAssistant import/export workflows work with workspace data directly.
-        'Capell\MigrationAssistant',
-        // Page model uses the BelongsToWorkspace trait
-        Page::class,
-        // PageUrlObserver needs WorkspaceContextScope for draft-aware URL queries
-        PageUrlObserver::class,
-        // Upgrade step and doctor command inspect workspace registry at runtime
-        EnsureMorphMapUpgradeStep::class,
-        DoctorCommand::class,
-    ]);
+it('core only references publishing studio through its approved public seams', function (): void {
+    $corePath = dirname(__DIR__, 5) . '/capell-4/packages/core/src';
+    $approvedFiles = [
+        'Console/Commands/DoctorCommand.php',
+        'Models/Page.php',
+        'Observers/PageUrlObserver.php',
+        'Support/Upgrade/EnsureMorphMapUpgradeStep.php',
+    ];
+    $violations = namespaceReferenceViolations(
+        sourcePath: $corePath,
+        forbiddenNamespaces: ['Capell\\PublishingStudio'],
+        excludedRelativePaths: $approvedFiles,
+    );
 
-arch('publishing-studio does not import unrelated packages')
-    ->expect('Capell\PublishingStudio')
-    ->not->toUse([
-        'Capell\Address',
-        'Capell\AIOrchestrator',
-        'Capell\Blog',
-        'Capell\FormBuilder',
-        'Capell\LayoutBuilder',
-        'Capell\Navigation',
-        'Capell\SeoSuite',
-        'Capell\Themes',
-    ]);
+    expect($violations)->toBeEmpty();
+});
 
-it('publishing-studio source only uses migration assistant public adapter surfaces', function (): void {
+it('publishing-studio source only imports approved package surfaces', function (): void {
     $packagePath = dirname(__DIR__, 2);
     $forbiddenNamespaces = [
+        'Capell\\Address',
+        'Capell\\AIOrchestrator',
+        'Capell\\Blog',
+        'Capell\\FormBuilder',
+        'Capell\\LayoutBuilder',
         'Capell\\MigrationAssistant\\Actions',
         'Capell\\MigrationAssistant\\Filament',
         'Capell\\MigrationAssistant\\Jobs',
         'Capell\\MigrationAssistant\\Services',
-    ];
-    $violations = [];
-
-    $files = (new Finder)
-        ->files()
-        ->in($packagePath . '/src')
-        ->name('*.php');
-
-    foreach ($files as $file) {
-        $relativePath = str_replace($packagePath . '/', '', $file->getPathname());
-        $contents = $file->getContents();
-
-        foreach ($forbiddenNamespaces as $namespace) {
-            if (! str_contains($contents, $namespace)) {
-                continue;
-            }
-
-            $violations[] = sprintf('%s references %s', $relativePath, $namespace);
-        }
-    }
-
-    expect($violations)->toBeEmpty();
-});
-
-it('publishing-studio source contains no direct plugin package references', function (): void {
-    $packagePath = dirname(__DIR__, 2);
-    $forbiddenNamespaces = [
-        'Capell\\Blog',
-        'Capell\\LayoutBuilder',
         'Capell\\Navigation',
+        'Capell\\SeoSuite',
+        'Capell\\Themes',
     ];
-    $violations = [];
+    $violations = namespaceReferenceViolations($packagePath . '/src', $forbiddenNamespaces);
 
+    expect($violations)->toBeEmpty();
+});
+
+it('publishing-studio source uses strict equality', function (): void {
+    $sourcePath = dirname(__DIR__, 2) . '/src';
+    $violations = [];
     $files = (new Finder)
         ->files()
-        ->in($packagePath . '/src')
+        ->in($sourcePath)
         ->name('*.php');
 
     foreach ($files as $file) {
-        $relativePath = str_replace($packagePath . '/', '', $file->getPathname());
-        $contents = $file->getContents();
-
-        foreach ($forbiddenNamespaces as $namespace) {
-            if (! str_contains($contents, $namespace)) {
-                continue;
+        foreach (token_get_all($file->getContents()) as $token) {
+            if (is_array($token) && in_array($token[0], [T_IS_EQUAL, T_IS_NOT_EQUAL], true)) {
+                $violations[] = sprintf('%s:%d uses %s', $file->getRelativePathname(), $token[2], $token[1]);
             }
-
-            $violations[] = sprintf('%s references %s', $relativePath, $namespace);
         }
     }
 
     expect($violations)->toBeEmpty();
 });
 
-arch()
-    ->expect('Capell\PublishingStudio')
-    ->classes()
-    ->toUseStrictEquality();
+/**
+ * @param  list<string>  $forbiddenNamespaces
+ * @param  list<string>  $excludedRelativePaths
+ * @return list<string>
+ */
+function namespaceReferenceViolations(
+    string $sourcePath,
+    array $forbiddenNamespaces,
+    array $excludedRelativePaths = [],
+): array {
+    $violations = [];
+    $files = (new Finder)->files()->in($sourcePath)->name('*.php');
+
+    foreach ($files as $file) {
+        if (in_array($file->getRelativePathname(), $excludedRelativePaths, true)) {
+            continue;
+        }
+
+        foreach ($forbiddenNamespaces as $namespace) {
+            if (str_contains($file->getContents(), $namespace)) {
+                $violations[] = sprintf('%s references %s', $file->getRelativePathname(), $namespace);
+            }
+        }
+    }
+
+    return $violations;
+}
