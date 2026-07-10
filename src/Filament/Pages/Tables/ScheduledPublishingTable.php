@@ -52,7 +52,7 @@ class ScheduledPublishingTable implements TableConfigurator
                     ->authorize(fn (): bool => auth()->user() instanceof Authenticatable)
                     ->requiresConfirmation()
                     ->action(function (): void {
-                        $count = RunDueSchedulerEventsAction::run();
+                        $count = RunDueSchedulerEventsAction::make()->handle();
                         Notification::make()->title(__('capell-publishing-studio::recovery.scheduler_recovered', ['count' => $count]))->success()->send();
                     }),
             ])

@@ -9,14 +9,17 @@ use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Lorisleiva\Actions\Concerns\AsObject;
 
+/** @method static SchedulerRecoveryStatusData run() */
 final class BuildSchedulerRecoveryStatusAction
 {
     use AsObject;
 
     public function handle(): SchedulerRecoveryStatusData
     {
-        $maximumAttempts = max(1, (int) config('capell.publishing-studio.scheduler.max_attempts', 5));
-        $staleAfterMinutes = max(16, (int) config('capell.publishing-studio.scheduler.stale_after_minutes', 60));
+        $configuredAttempts = config('capell.publishing-studio.scheduler.max_attempts', 5);
+        $configuredStaleMinutes = config('capell.publishing-studio.scheduler.stale_after_minutes', 60);
+        $maximumAttempts = is_numeric($configuredAttempts) ? max(1, (int) $configuredAttempts) : 5;
+        $staleAfterMinutes = is_numeric($configuredStaleMinutes) ? max(16, (int) $configuredStaleMinutes) : 60;
         $stuckQuery = SchedulerEvent::query()
             ->where('state', SchedulerEventStateEnum::Executing->value)
             ->where('claimed_at', '<=', now()->subMinutes($staleAfterMinutes));
