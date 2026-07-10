@@ -164,6 +164,20 @@ it('binds a page import target resolver that creates import workspaces', functio
         ->and($workspace->name)->toBe('Recovered pages');
 });
 
+it('does not resolve a deleted import workspace as a valid target', function (): void {
+    $workspace = Workspace::factory()->create();
+    $session = new ImportSession;
+    $session->target_id = $workspace->getKey();
+    $session->target_label = 'Deleted workspace';
+
+    $workspace->delete();
+
+    $target = (new PublishingStudioPageImportTargetResolver)->resolve($session);
+
+    expect($target->id)->toBeNull()
+        ->and($target->type)->toBe('publishing_studio_workspace');
+});
+
 it('binds workspace-aware page URL collision detection', function (): void {
     $site = Site::factory()->create();
 
