@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\BuildSchedulerIcalFeedAction;
+use Capell\PublishingStudio\Actions\BuildSchedulerRecoveryStatusAction;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction;
 use Capell\PublishingStudio\Actions\ExpireWorkspacePublicVisibilityAction;
@@ -31,6 +32,37 @@ use Spatie\Permission\Models\Permission;
 
 afterEach(function (): void {
     CarbonImmutable::setTestNow();
+});
+
+it('surfaces stuck and exhausted scheduler events for recovery', function (): void {
+    config()->set('capell.publishing-studio.scheduler.max_attempts', 3);
+    config()->set('capell.publishing-studio.scheduler.stale_after_minutes', 60);
+    $workspace = Workspace::factory()->approved()->create();
+    $baseAttributes = [
+        'event_type' => SchedulerEventTypeEnum::Publish,
+        'source_type' => $workspace->getMorphClass(),
+        'source_id' => $workspace->getKey(),
+        'workspace_id' => $workspace->getKey(),
+        'scheduled_for' => now()->subHour(),
+        'idempotency_key' => 'recovery-status',
+    ];
+    SchedulerEvent::query()->create([
+        ...$baseAttributes,
+        'state' => SchedulerEventStateEnum::Executing,
+        'claimed_at' => now()->subMinutes(61),
+    ]);
+    SchedulerEvent::query()->create([
+        ...$baseAttributes,
+        'idempotency_key' => 'recovery-status-exhausted',
+        'state' => SchedulerEventStateEnum::Failed,
+        'failure_count' => 3,
+    ]);
+
+    $status = BuildSchedulerRecoveryStatusAction::run();
+
+    expect($status->stuckCount)->toBe(1)
+        ->and($status->exhaustedCount)->toBe(1)
+        ->and($status->oldestAgeMinutes)->toBeGreaterThanOrEqual(60);
 });
 
 it('persists scheduler events when metadata is saved', function (): void {

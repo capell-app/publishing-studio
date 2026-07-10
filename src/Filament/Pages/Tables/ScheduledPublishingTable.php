@@ -6,9 +6,11 @@ namespace Capell\PublishingStudio\Filament\Pages\Tables;
 
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Support\SiteScope;
+use Capell\PublishingStudio\Actions\BuildSchedulerRecoveryStatusAction;
 use Capell\PublishingStudio\Actions\CancelSchedulerEventAction;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleContentSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction;
+use Capell\PublishingStudio\Actions\RunDueSchedulerEventsAction;
 use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -31,6 +33,29 @@ class ScheduledPublishingTable implements TableConfigurator
     public static function configure(Table $table): Table
     {
         return $table
+            ->headerActions([
+                Action::make('recover_scheduler')
+                    ->label(function (): string {
+                        $status = BuildSchedulerRecoveryStatusAction::run();
+
+                        return (string) __('capell-publishing-studio::recovery.scheduler_action', [
+                            'stuck' => $status->stuckCount,
+                            'exhausted' => $status->exhaustedCount,
+                            'age' => $status->oldestAgeMinutes ?? 0,
+                        ]);
+                    })
+                    ->visible(function (): bool {
+                        $status = BuildSchedulerRecoveryStatusAction::run();
+
+                        return $status->stuckCount > 0;
+                    })
+                    ->authorize(fn (): bool => auth()->user() instanceof Authenticatable)
+                    ->requiresConfirmation()
+                    ->action(function (): void {
+                        $count = RunDueSchedulerEventsAction::run();
+                        Notification::make()->title(__('capell-publishing-studio::recovery.scheduler_recovered', ['count' => $count]))->success()->send();
+                    }),
+            ])
             ->records(fn (
                 ?array $filters = null,
                 ?string $search = null,
@@ -93,6 +118,7 @@ class ScheduledPublishingTable implements TableConfigurator
                         'today' => __('capell-publishing-studio::scheduler.quick_filters.today'),
                         'next_7_days' => __('capell-publishing-studio::scheduler.quick_filters.next_7_days'),
                         'failed' => __('capell-publishing-studio::scheduler.quick_filters.failed'),
+                        'stuck' => __('capell-publishing-studio::recovery.stuck_filter'),
                         'blocked' => __('capell-publishing-studio::scheduler.quick_filters.blocked'),
                         'automatic_unpublishes' => __('capell-publishing-studio::scheduler.quick_filters.automatic_unpublishes'),
                         'review_reminders_due' => __('capell-publishing-studio::scheduler.quick_filters.review_reminders_due'),
@@ -195,7 +221,7 @@ class ScheduledPublishingTable implements TableConfigurator
         } elseif ($quick === 'next_7_days') {
             $startsAt = today();
             $endsAt = now()->addDays(7)->endOfDay();
-        } elseif ($quick === 'failed' || $quick === 'blocked') {
+        } elseif ($quick === 'failed' || $quick === 'blocked' || $quick === 'stuck') {
             $startsAt = now()->subYears(5);
             $endsAt = now()->addMonths(6);
         }
@@ -210,6 +236,8 @@ class ScheduledPublishingTable implements TableConfigurator
 
         if ($quick === 'failed') {
             $records = $records->filter(fn (array $record): bool => ($record['state'] ?? null) === SchedulerEventStateEnum::Failed->value);
+        } elseif ($quick === 'stuck') {
+            $records = $records->filter(fn (array $record): bool => ($record['state'] ?? null) === SchedulerEventStateEnum::Executing->value);
         } elseif ($quick === 'blocked') {
             $blockedStates = [
                 SchedulerEventStateEnum::SkippedEmbargo->value,
