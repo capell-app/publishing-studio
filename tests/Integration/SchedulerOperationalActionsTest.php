@@ -15,6 +15,7 @@ use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Enums\SchedulerIcalFeedScopeEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Exceptions\InvalidSchedulerMetadataException;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\SchedulerIcalToken;
@@ -180,6 +181,31 @@ it('skips stale and missing scheduler sources without publishing old workspace s
         ->and($missingWorkspaceUnpublish->refresh()->state)->toBe(SchedulerEventStateEnum::SkippedStale)
         ->and($missingWorkspaceUnpublish->skipped_reason)->toBe('workspace_missing')
         ->and($embargo->refresh()->state)->toBe(SchedulerEventStateEnum::Executed);
+});
+
+it('skips a scheduled publish when its initiating actor has lost publish authority', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-12 09:00:00', 'UTC'));
+
+    $actor = User::factory()->create();
+    $workspace = Workspace::factory()->scheduled('2026-05-12 08:00:00')->create();
+    $event = SchedulerEvent::query()->create([
+        'event_type' => SchedulerEventTypeEnum::Publish,
+        'state' => SchedulerEventStateEnum::Scheduled,
+        'source_type' => $workspace->getMorphClass(),
+        'source_id' => $workspace->id,
+        'workspace_id' => $workspace->id,
+        'actor_type' => $actor->getMorphClass(),
+        'actor_id' => $actor->getKey(),
+        'scheduled_for' => now()->subMinute(),
+        'schedule_version' => $workspace->updated_at?->getTimestamp() ?? now()->getTimestamp(),
+        'idempotency_key' => 'revoked-publish-authority',
+    ]);
+
+    ExecuteSchedulerEventAction::run($event);
+
+    expect($event->refresh()->state)->toBe(SchedulerEventStateEnum::SkippedStale)
+        ->and($event->skipped_reason)->toBe('actor_publish_permission_revoked')
+        ->and($workspace->refresh()->status)->toBe(WorkspaceStatusEnum::Scheduled);
 });
 
 it('does not duplicate synced workspace events with legacy scheduler columns', function (): void {
