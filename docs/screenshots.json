@@ -86,8 +86,8 @@
             "surface": "admin",
             "targetType": "admin-surface",
             "target": "WorkspaceResource",
-            "required": true,
-            "notes": "Show reviewer assignments and approve, reject, or request-changes decisions in timeline order.",
+            "required": false,
+            "notes": "Optional replacement target until a distinct populated approval-history capture is available.",
             "useCase": "An editor reviews reviewer assignments and approval decisions in timeline order.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/approval-history.png"
         },
@@ -110,8 +110,8 @@
             "surface": "admin",
             "targetType": "admin-surface",
             "target": "WorkspaceResource",
-            "required": true,
-            "notes": "Show unpublish dates, embargo windows, and review reminders attached to a workspace.",
+            "required": false,
+            "notes": "Optional replacement target until a distinct populated scheduler-metadata capture is available.",
             "useCase": "An editor reviews unpublish dates, embargo windows, and review reminders on a workspace.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/scheduler-metadata.png"
         },

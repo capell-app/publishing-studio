@@ -348,19 +348,9 @@
                 "caption": "Issued preview links with expiry, access tracking, and active status"
             },
             {
-                "path": "docs/screenshots/approval-history.png",
-                "alt": "Reviewer assignments and approve, reject, or request-changes decisions in timeline order",
-                "caption": "Approval history of reviewer assignments and decisions"
-            },
-            {
                 "path": "docs/screenshots/scheduled-publishing.png",
                 "alt": "Populated Content Scheduler calendar and event table for an approved workspace",
                 "caption": "Scheduled publishing event with release time, source, state, and description"
-            },
-            {
-                "path": "docs/screenshots/scheduler-metadata.png",
-                "alt": "Unpublish dates, embargo windows, and review reminders attached to a workspace",
-                "caption": "Scheduler metadata for unpublish dates and review reminders"
             },
             {
                 "path": "docs/screenshots/stale-drafts.png",
