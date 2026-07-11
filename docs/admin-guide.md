@@ -33,23 +33,17 @@ This guide is for editors who change content under review, reviewers who approve
 2. Open the submitted workspace and review the staged changes.
 3. Mark it **Approved**, or request changes with a note. Publish controls only become available after approval.
 
-![A reviewer approves, rejects, or requests changes before publish controls become available.](screenshots/reviewer-responsibility.png)
-
 ### How to compare changes before approving
 
 1. From a submitted workspace, open the compare view.
 2. Review the field-level changes side by side, along with any comments and the publish checks.
 3. Use this to decide whether to approve or request changes before the release goes out.
 
-![A reviewer compares field-level changes and publish checks before approving or releasing content.](screenshots/compare-readiness.png)
-
 ### How to review approval history
 
 1. Open the **Approval history** for a workspace.
 2. See reviewer assignments and each approve, reject, or request-changes decision in timeline order.
 3. Use this to confirm who signed off and when.
-
-![An editor reviews reviewer assignments and approval decisions in timeline order.](screenshots/approval-history.png)
 
 ### How to schedule a release
 
@@ -65,8 +59,6 @@ This guide is for editors who change content under review, reviewers who approve
 1. Open the scheduling details for the workspace.
 2. Set an unpublish date if the content should come down on its own, an embargo window if it must not appear before a set time, and any review reminders.
 3. Save. These dates travel with the workspace.
-
-![An editor reviews unpublish dates, embargo windows, and review reminders on a workspace.](screenshots/scheduler-metadata.png)
 
 ### How to share a preview link
 
@@ -91,16 +83,12 @@ This guide is for editors who change content under review, reviewers who approve
 2. It records content history across previews, comments, approvals, publishing, and rollback events.
 3. Use it to see exactly what happened to a piece of content and when, for audit purposes.
 
-![An auditor reviews content history across previews, comments, approvals, publishing, and rollback events.](screenshots/activity-history.png)
-
 ### How to roll back a release
 
 1. Open **Rollback-ready versions**.
 2. Review the version history, the rollback lineage, and which version is currently live.
 3. Pick the earlier version you want to restore.
 4. Roll back. The live site returns to that version in seconds.
-
-![An administrator reviews version history, rollback lineage, and the currently live version before restore.](screenshots/rollback-restore.png)
 
 ## Rolling out Publishing Studio (for owners)
 

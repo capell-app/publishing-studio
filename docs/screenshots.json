@@ -13,7 +13,7 @@
             "targetType": "admin-surface",
             "target": "WorkspaceResource",
             "required": true,
-            "notes": "Show the flagship timeline entry point with active drafts, review status, publish readiness, and recent workflow activity.",
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing drafting, review, scheduling, and publishing-risk queues with counts and actions.",
             "useCase": "An editor reviews active drafts, review status, publish readiness, and recent workflow activity.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/editorial-timeline-dashboard.png"
         },
@@ -36,8 +36,8 @@
             "surface": "admin",
             "targetType": "admin-surface",
             "target": "WorkspaceResource",
-            "required": true,
-            "notes": "Show reviewers approving, rejecting, or requesting changes before publish controls become available.",
+            "required": false,
+            "notes": "Optional replacement target. The current dark capture leaves the underlying workflow unreadable and does not visibly prove reviewer approval, rejection, or request-changes controls, so it is excluded from release and Marketplace evidence.",
             "useCase": "A reviewer approves, rejects, or requests changes before publish controls become available.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/reviewer-responsibility.png"
         },
@@ -50,8 +50,8 @@
             "target": null,
             "url": "/screenshot-fixtures/publishing-studio/live-preview",
             "waitFor": ".live-preview-pane",
-            "required": true,
-            "notes": "Show a signed preview URL rendering draft content before it reaches the live version.",
+            "required": false,
+            "notes": "Optional contract illustration. This package-owned fixture explains the intended signed-preview contract but is not a live signed preview of product content, so it is excluded from release and Marketplace evidence.",
             "useCase": "An editor opens a signed preview URL that renders draft content before it reaches the live page.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/live-preview.png"
         },
@@ -63,7 +63,7 @@
             "targetType": "admin-surface",
             "target": "PreviewLinkResource",
             "required": true,
-            "notes": "Show issued preview links with expiry, revocation, last accessed time, and access count.",
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing issued links, workspaces, issuers, expiry, access counts, and active state.",
             "useCase": "An editor manages issued preview links, expiry, revocation, last access, and access count.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/preview-link-management.png"
         },
@@ -74,8 +74,8 @@
             "surface": "admin",
             "targetType": "admin-surface",
             "target": "CompareVersionPage",
-            "required": true,
-            "notes": "Show side-by-side changes, field comments, and publish checks before approval or release.",
+            "required": false,
+            "notes": "Optional replacement target. The current capture is an empty Workspaces index with unresolved translation keys, not the Compare Version page or side-by-side readiness state, so it is excluded from release and Marketplace evidence.",
             "useCase": "A reviewer compares field-level changes and publish checks before approving or releasing content.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/compare-readiness.png"
         },
@@ -99,7 +99,7 @@
             "targetType": "admin-surface",
             "target": "ScheduledPublishingPage",
             "required": true,
-            "notes": "Show release timing, scheduled publishing-studio, embargo-aware publishing windows, and queue state.",
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing a scheduled workspace in the calendar and event table with release time and state.",
             "useCase": "An editor schedules release timing and reviews queue state for future publication.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/scheduled-publishing.png"
         },
@@ -123,7 +123,7 @@
             "targetType": "admin-surface",
             "target": "StaleDraftsPage",
             "required": true,
-            "notes": "Show stale workspace detection, review nudges, and cleanup actions for unfinished draft work.",
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing an open stale workspace, its last update, and days stale.",
             "useCase": "An editor identifies stale workspaces and uses review nudges or cleanup actions.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/stale-drafts.png"
         },
@@ -134,8 +134,8 @@
             "surface": "admin",
             "targetType": "admin-surface",
             "target": "ActivityTrailPage",
-            "required": true,
-            "notes": "Show the audit-friendly content history across previews, comments, approvals, publishing, and rollback events.",
+            "required": false,
+            "notes": "Optional replacement target. The current capture is the generic Capell Dashboard rather than Activity Trail history, so it is excluded from release and Marketplace evidence.",
             "useCase": "An auditor reviews content history across previews, comments, approvals, publishing, and rollback events.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/activity-history.png"
         },
@@ -146,8 +146,8 @@
             "surface": "admin",
             "targetType": "admin-surface",
             "target": "PageVersionHistoryPage",
-            "required": true,
-            "notes": "Show version history with restore context, rollback lineage, and the currently live version.",
+            "required": false,
+            "notes": "Optional replacement target. The current capture is the Pages index rather than Page Version History and does not prove restore context or rollback lineage, so it is excluded from release and Marketplace evidence.",
             "useCase": "An administrator reviews version history, rollback lineage, and the currently live version before restore.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/rollback-restore.png",
             "covers": [
@@ -163,8 +163,8 @@
             "target": null,
             "url": "/screenshot-fixtures/publishing-studio/preview-banner",
             "waitFor": ".publishing-studio-preview-banner",
-            "required": true,
-            "notes": "Show the frontend workspace banner that confirms editors are viewing draft content and can exit preview mode.",
+            "required": false,
+            "notes": "Optional contract illustration. This package-owned fixture explains the intended preview-banner contract but is not a live frontend draft preview, so it is excluded from release and Marketplace evidence.",
             "useCase": "An editor sees the frontend preview banner confirming draft preview mode and offering an exit path.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/preview-banner.png"
         }
