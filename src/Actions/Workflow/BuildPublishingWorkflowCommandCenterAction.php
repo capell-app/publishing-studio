@@ -11,12 +11,14 @@ use Capell\PublishingStudio\Actions\DashboardReports\BuildStaleDraftsQueryAction
 use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowActionData;
 use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowPanelData;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\PreviewLinkResource;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\PreviewLink;
+use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
@@ -177,6 +179,17 @@ final class BuildPublishingWorkflowCommandCenterAction
                     severity: 'info',
                     nextActionLabel: (string) __('capell-publishing-studio::workflow.next_actions.open_scheduler'),
                     url: ScheduledPublishingPage::getUrl(),
+                ),
+                $this->action(
+                    label: (string) __('capell-publishing-studio::workflow.actions.review_reminders'),
+                    count: $this->reviewReminderCount($user),
+                    severity: 'warning',
+                    nextActionLabel: (string) __('capell-publishing-studio::workflow.next_actions.review_reminders'),
+                    url: ScheduledPublishingPage::getUrl([
+                        'tableFilters' => [
+                            'quick' => ['value' => 'review_reminders_due'],
+                        ],
+                    ]),
                 ),
             ] : [],
         );
@@ -348,6 +361,27 @@ final class BuildPublishingWorkflowCommandCenterAction
             + (clone $futureWorkspacesQuery)->where('review_reminder_at', '>', now())->count();
 
         return $pageEvents + $workspaceEvents;
+    }
+
+    private function reviewReminderCount(?Authenticatable $user): int
+    {
+        if (! WorkspaceSchema::hasTable('publishing_scheduler_events')) {
+            return 0;
+        }
+
+        $query = SchedulerEvent::query()
+            ->where('event_type', SchedulerEventTypeEnum::ReviewReminder->value)
+            ->whereBetween('scheduled_for', [now()->subMonth(), now()->addMonths(6)]);
+
+        if ($user instanceof Authenticatable && ! SiteScope::isGlobalActor($user)) {
+            $siteIds = $user->getAssignedSiteIds();
+
+            return $siteIds->isNotEmpty()
+                ? $query->whereIn('site_id', $siteIds)->count()
+                : 0;
+        }
+
+        return $query->count();
     }
 
     /**
