@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\BuildSchedulerIcalFeedAction;
+use Capell\PublishingStudio\Actions\BuildSchedulerRecoveryStatusAction;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction;
 use Capell\PublishingStudio\Actions\ExpireWorkspacePublicVisibilityAction;
@@ -15,6 +16,7 @@ use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Enums\SchedulerIcalFeedScopeEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Exceptions\InvalidSchedulerMetadataException;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\SchedulerIcalToken;
@@ -30,6 +32,37 @@ use Spatie\Permission\Models\Permission;
 
 afterEach(function (): void {
     CarbonImmutable::setTestNow();
+});
+
+it('surfaces stuck and exhausted scheduler events for recovery', function (): void {
+    config()->set('capell.publishing-studio.scheduler.max_attempts', 3);
+    config()->set('capell.publishing-studio.scheduler.stale_after_minutes', 60);
+    $workspace = Workspace::factory()->approved()->create();
+    $baseAttributes = [
+        'event_type' => SchedulerEventTypeEnum::Publish,
+        'source_type' => $workspace->getMorphClass(),
+        'source_id' => $workspace->getKey(),
+        'workspace_id' => $workspace->getKey(),
+        'scheduled_for' => now()->subHour(),
+        'idempotency_key' => 'recovery-status',
+    ];
+    SchedulerEvent::query()->create([
+        ...$baseAttributes,
+        'state' => SchedulerEventStateEnum::Executing,
+        'claimed_at' => now()->subMinutes(61),
+    ]);
+    SchedulerEvent::query()->create([
+        ...$baseAttributes,
+        'idempotency_key' => 'recovery-status-exhausted',
+        'state' => SchedulerEventStateEnum::Failed,
+        'failure_count' => 3,
+    ]);
+
+    $status = BuildSchedulerRecoveryStatusAction::run();
+
+    expect($status->stuckCount)->toBe(1)
+        ->and($status->exhaustedCount)->toBe(1)
+        ->and($status->oldestAgeMinutes)->toBeGreaterThanOrEqual(60);
 });
 
 it('persists scheduler events when metadata is saved', function (): void {
@@ -180,6 +213,31 @@ it('skips stale and missing scheduler sources without publishing old workspace s
         ->and($missingWorkspaceUnpublish->refresh()->state)->toBe(SchedulerEventStateEnum::SkippedStale)
         ->and($missingWorkspaceUnpublish->skipped_reason)->toBe('workspace_missing')
         ->and($embargo->refresh()->state)->toBe(SchedulerEventStateEnum::Executed);
+});
+
+it('skips a scheduled publish when its initiating actor has lost publish authority', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-12 09:00:00', 'UTC'));
+
+    $actor = User::factory()->create();
+    $workspace = Workspace::factory()->scheduled('2026-05-12 08:00:00')->create();
+    $event = SchedulerEvent::query()->create([
+        'event_type' => SchedulerEventTypeEnum::Publish,
+        'state' => SchedulerEventStateEnum::Scheduled,
+        'source_type' => $workspace->getMorphClass(),
+        'source_id' => $workspace->id,
+        'workspace_id' => $workspace->id,
+        'actor_type' => $actor->getMorphClass(),
+        'actor_id' => $actor->getKey(),
+        'scheduled_for' => now()->subMinute(),
+        'schedule_version' => $workspace->updated_at?->getTimestamp() ?? now()->getTimestamp(),
+        'idempotency_key' => 'revoked-publish-authority',
+    ]);
+
+    ExecuteSchedulerEventAction::run($event);
+
+    expect($event->refresh()->state)->toBe(SchedulerEventStateEnum::SkippedStale)
+        ->and($event->skipped_reason)->toBe('actor_publish_permission_revoked')
+        ->and($workspace->refresh()->status)->toBe(WorkspaceStatusEnum::Scheduled);
 });
 
 it('does not duplicate synced workspace events with legacy scheduler columns', function (): void {

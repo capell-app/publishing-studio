@@ -8,10 +8,12 @@ use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Exceptions\EmbargoActiveException;
 use Capell\PublishingStudio\Exceptions\ReleaseWindowClosedException;
+use Capell\PublishingStudio\Exceptions\ScheduledPublishAuthorizationException;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -74,6 +76,8 @@ final class ExecuteSchedulerEventAction
                 SchedulerEventTypeEnum::ReviewReminder => $this->sendReminder($event),
                 SchedulerEventTypeEnum::Embargo => $event->markExecuted(),
             };
+        } catch (ScheduledPublishAuthorizationException $exception) {
+            $event->markSkipped(SchedulerEventStateEnum::SkippedStale, $exception->reason);
         } catch (EmbargoActiveException) {
             $event->markSkipped(SchedulerEventStateEnum::SkippedEmbargo, 'embargo_active');
         } catch (ReleaseWindowClosedException $releaseWindowClosed) {
@@ -134,7 +138,9 @@ final class ExecuteSchedulerEventAction
             return;
         }
 
-        (new Publisher)->publish($workspace);
+        ReauthorizeScheduledPublishAction::run($event, $workspace);
+
+        (new Publisher)->publish($workspace, publishedBy: $event->actor instanceof Authenticatable ? $event->actor : null);
         $event->markExecuted();
     }
 
