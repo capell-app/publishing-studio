@@ -22,11 +22,11 @@
     ],
     "require": {
         "php": "^8.4",
-        "capell-app/admin": "^0.0.2 || 0.0.x-dev",
-        "capell-app/migration-assistant": "^0.0.2 || 0.0.x-dev",
-        "capell-app/core": "^0.0.2 || 0.0.x-dev",
-        "capell-app/html-cache": "^0.0.2 || 0.0.x-dev",
-        "capell-app/navigation": "^0.0.2 || 0.0.x-dev",
+        "capell-app/admin": "^0.0.1 || 0.0.x-dev",
+        "capell-app/migration-assistant": "^0.0.1 || 0.0.x-dev",
+        "capell-app/core": "^0.0.1 || 0.0.x-dev",
+        "capell-app/html-cache": "^0.0.1 || 0.0.x-dev",
+        "capell-app/navigation": "^0.0.1 || 0.0.x-dev",
         "jfcherng/php-diff": "^7.0"
     },
     "autoload": {
