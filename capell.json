@@ -363,19 +363,9 @@
                 "caption": "Compare changes and publish-readiness checks before release"
             },
             {
-                "path": "docs/screenshots/approval-history.png",
-                "alt": "Reviewer assignments and approve, reject, or request-changes decisions in timeline order",
-                "caption": "Approval history of reviewer assignments and decisions"
-            },
-            {
                 "path": "docs/screenshots/scheduled-publishing.png",
                 "alt": "Scheduled release timing, embargo-aware publishing windows, and queue state",
                 "caption": "Scheduled publishing with embargo-aware release windows"
-            },
-            {
-                "path": "docs/screenshots/scheduler-metadata.png",
-                "alt": "Unpublish dates, embargo windows, and review reminders attached to a workspace",
-                "caption": "Scheduler metadata for unpublish dates and review reminders"
             },
             {
                 "path": "docs/screenshots/stale-drafts.png",
