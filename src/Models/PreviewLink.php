@@ -22,6 +22,7 @@ use Override;
  * @property int $id
  * @property int $workspace_id
  * @property string $token
+ * @property string $token_hash
  * @property string|null $issued_by_type
  * @property int|null $issued_by_id
  * @property CarbonImmutable $issued_at
@@ -39,6 +40,7 @@ class PreviewLink extends Model
     protected $fillable = [
         'workspace_id',
         'token',
+        'token_hash',
         'issued_by_type',
         'issued_by_id',
         'issued_at',
@@ -84,6 +86,15 @@ class PreviewLink extends Model
         return ! $this->isRevoked() && ! $this->isExpired($now);
     }
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $previewLink): void {
+            if ($previewLink->isDirty('token') && is_string($previewLink->token) && $previewLink->token !== '') {
+                $previewLink->token_hash = hash('sha256', $previewLink->token);
+            }
+        });
+    }
+
     #[Override]
     protected function casts(): array
     {
@@ -93,6 +104,7 @@ class PreviewLink extends Model
             'revoked_at' => 'immutable_datetime',
             'last_accessed_at' => 'immutable_datetime',
             'access_count' => 'integer',
+            'token' => 'encrypted',
         ];
     }
 }

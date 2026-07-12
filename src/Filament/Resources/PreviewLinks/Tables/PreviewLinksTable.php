@@ -80,13 +80,6 @@ class PreviewLinksTable implements TableConfigurator
         return [
             IdentifierColumn::make('id'),
 
-            TextColumn::make('token')
-                ->label(__('capell-admin::workspace.preview_link.token'))
-                ->formatStateUsing(fn (string $state): string => substr($state, 0, 12) . '…')
-                ->tooltip(fn (PreviewLink $record): string => $record->token)
-                ->copyable()
-                ->copyMessage(__('capell-admin::workspace.preview_link.token')),
-
             TextColumn::make('workspace.name')
                 ->label(__('capell-admin::workspace.preview_link.workspace'))
                 ->placeholder('—')

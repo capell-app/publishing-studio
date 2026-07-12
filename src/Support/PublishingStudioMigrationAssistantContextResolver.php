@@ -9,6 +9,7 @@ use Capell\MigrationAssistant\Contracts\MigrationAssistantContextResolver;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
 use Closure;
+use Illuminate\Support\Facades\Gate;
 
 final class PublishingStudioMigrationAssistantContextResolver implements MigrationAssistantContextResolver
 {
@@ -19,6 +20,7 @@ final class PublishingStudioMigrationAssistantContextResolver implements Migrati
         }
 
         $workspace = Workspace::query()->findOrFail($sourceWorkspaceId);
+        Gate::authorize('view', $workspace);
 
         return WorkspaceContext::runWith($workspace, $callback);
     }
@@ -28,6 +30,8 @@ final class PublishingStudioMigrationAssistantContextResolver implements Migrati
         if ($sourceWorkspaceId === null || $pageIds === []) {
             return $pageIds;
         }
+
+        Gate::authorize('view', Workspace::query()->findOrFail($sourceWorkspaceId));
 
         $uuidsByPageId = Page::query()
             ->withoutGlobalScopes()

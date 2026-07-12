@@ -11,12 +11,15 @@ use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
+use Illuminate\Support\Facades\Gate;
 use Throwable;
 
 final class PublishingStudioPageImportTargetResolver implements PageImportTargetResolver
 {
     public function create(string $name): PageImportTargetData
     {
+        Gate::authorize('create', Workspace::class);
+
         $workspace = Workspace::query()->create([
             'name' => $name,
             'status' => WorkspaceStatusEnum::Open->value,
@@ -52,6 +55,8 @@ final class PublishingStudioPageImportTargetResolver implements PageImportTarget
                 url: $session->target_url,
             );
         }
+
+        Gate::authorize('update', $workspace);
 
         return new PageImportTargetData(
             type: 'publishing_studio_workspace',

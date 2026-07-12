@@ -11,6 +11,6 @@ final class PublishingStudioDashboardFilamentWidgetsContribution implements Exte
 {
     public static function compatibleCapellApiVersion(): string
     {
-        return '^0.0';
+        return '^4.0';
     }
 }

@@ -10,6 +10,7 @@ use Capell\MigrationAssistant\Contracts\PageCollisionDetector;
 use Capell\MigrationAssistant\Contracts\PageImportTargetResolver;
 use Capell\MigrationAssistant\Data\ExportOptions;
 use Capell\MigrationAssistant\Data\PageReviewRow;
+use Capell\MigrationAssistant\Models\ImportSession;
 use Capell\MigrationAssistant\Services\Export\PageExportService;
 use Capell\MigrationAssistant\Services\Import\PackageReader;
 use Capell\MigrationAssistant\Services\Import\PackageReadResult;
@@ -21,8 +22,15 @@ use Capell\PublishingStudio\Support\PublishingStudioMigrationAssistantContextRes
 use Capell\PublishingStudio\Support\PublishingStudioPageImportTargetResolver;
 use Capell\PublishingStudio\Support\PublishingStudioPageUrlCollisionDetector;
 use Capell\PublishingStudio\WorkspaceContext;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+
+uses(CreatesAdminUser::class);
+
+beforeEach(function (): void {
+    $this->actingAsAdmin();
+});
 
 it('forces live context when no export source workspace is selected', function (): void {
     $workspace = Workspace::factory()->create();

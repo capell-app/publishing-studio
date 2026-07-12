@@ -101,7 +101,7 @@ final class ResolveWorkspaceContext
                 $previewLinksAvailable = $this->tableExists('preview_links');
 
                 if (is_string($token) && $token !== '' && $previewLinksAvailable) {
-                    $link = PreviewLink::query()->where('token', $token)->first();
+                    $link = PreviewLink::query()->where('token_hash', hash('sha256', $token))->first();
                     if (! $link instanceof PreviewLink || ! $link->isUsable()) {
                         return null;
                     }

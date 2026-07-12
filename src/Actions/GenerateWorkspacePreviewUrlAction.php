@@ -33,9 +33,11 @@ class GenerateWorkspacePreviewUrlAction
         $expiresAt = $now->addMinutes($ttl);
 
         $actor = Auth::user();
-        $link = PreviewLink::query()->create([
+        $plainToken = PreviewLink::generateToken();
+        PreviewLink::query()->create([
             'workspace_id' => $workspace->id,
-            'token' => PreviewLink::generateToken(),
+            'token' => $plainToken,
+            'token_hash' => hash('sha256', $plainToken),
             'issued_by_type' => $actor instanceof Authenticatable ? $actor->getMorphClass() : null,
             'issued_by_id' => $actor instanceof Authenticatable ? $actor->getAuthIdentifier() : null,
             'issued_at' => $now,
@@ -44,7 +46,7 @@ class GenerateWorkspacePreviewUrlAction
 
         $parameters = [
             ResolveWorkspaceContext::QUERY_PARAM => $workspace->uuid,
-            ResolveWorkspaceContext::TOKEN_PARAM => $link->token,
+            ResolveWorkspaceContext::TOKEN_PARAM => $plainToken,
         ];
 
         $normalizedPath = ltrim($path, '/');

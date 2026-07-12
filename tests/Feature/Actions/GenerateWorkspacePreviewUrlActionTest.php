@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -132,11 +133,14 @@ it('persists a PreviewLink row and embeds its token in the signed URL', function
     $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
 
     $link = PreviewLink::query()->where('workspace_id', $workspace->id)->firstOrFail();
+    $rawLink = DB::table('preview_links')->where('id', $link->id)->first();
 
     expect($url)
         ->toContain(ResolveWorkspaceContext::TOKEN_PARAM . '=' . $link->token)
         ->and($link->isUsable())->toBeTrue()
-        ->and($link->expires_at)->not->toBeNull();
+        ->and($link->expires_at)->not->toBeNull()
+        ->and($rawLink?->token)->not->toBe($link->token)
+        ->and($rawLink?->token_hash)->toBe(hash('sha256', $link->token));
 });
 
 it('requires preview authorization before issuing a signed preview URL', function (): void {
