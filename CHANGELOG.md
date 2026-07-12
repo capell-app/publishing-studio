@@ -24,4 +24,4 @@ All notable changes to `capell-app/publishing-studio` will be documented in this
 
 ### Earlier
 
-- Prepared package metadata and documentation for ongoing Capell 4.x package work.
+- Prepared package metadata and documentation for ongoing Capell 0.0.x package work.
