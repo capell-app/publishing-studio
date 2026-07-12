@@ -116,7 +116,7 @@ final class BuildContentSchedulerEventsAction
         int $limit,
     ): Collection {
         return Page::query()
-            ->with(['type', 'site'])
+            ->with(['blueprint', 'site'])
             ->whereBetween($column, [$startsAt, $endsAt])
             ->when($siteIds !== null, fn (Builder $query): Builder => $query->whereIn('site_id', $siteIds))
             ->orderBy($column)
