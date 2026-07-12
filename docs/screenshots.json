@@ -1,0 +1,172 @@
+{
+    "package": "publishing-studio",
+    "composerName": "capell-app/publishing-studio",
+    "generatedFor": "deployment-screenshot-runner",
+    "requiresInstalledPackage": true,
+    "outputDirectory": "packages/publishing-studio/docs/screenshots",
+    "entries": [
+        {
+            "id": "editorial-timeline-dashboard",
+            "title": "Editorial timeline dashboard",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "WorkspaceResource",
+            "required": true,
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing drafting, review, scheduling, and publishing-risk queues with counts and actions.",
+            "useCase": "An editor reviews active drafts, review status, publish readiness, and recent workflow activity.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/editorial-timeline-dashboard.png"
+        },
+        {
+            "id": "editor-responsibility",
+            "title": "Editor responsibility",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "WorkspaceResource",
+            "required": true,
+            "notes": "Show editors managing draft changes while content remains isolated from the live page until a release action runs.",
+            "useCase": "An editor manages draft changes while live content remains isolated until release.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/editor-responsibility.png"
+        },
+        {
+            "id": "reviewer-responsibility",
+            "title": "Reviewer responsibility",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "WorkspaceResource",
+            "required": false,
+            "notes": "Optional replacement target. The current dark capture leaves the underlying workflow unreadable and does not visibly prove reviewer approval, rejection, or request-changes controls, so it is excluded from release and Marketplace evidence.",
+            "useCase": "A reviewer approves, rejects, or requests changes before publish controls become available.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/reviewer-responsibility.png"
+        },
+        {
+            "id": "live-preview",
+            "title": "Live preview",
+            "package": "publishing-studio",
+            "surface": "frontend",
+            "targetType": "frontend-url",
+            "target": null,
+            "url": "/screenshot-fixtures/publishing-studio/live-preview",
+            "waitFor": ".live-preview-pane",
+            "required": false,
+            "notes": "Optional contract illustration. This package-owned fixture explains the intended signed-preview contract but is not a live signed preview of product content, so it is excluded from release and Marketplace evidence.",
+            "useCase": "An editor opens a signed preview URL that renders draft content before it reaches the live page.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/live-preview.png"
+        },
+        {
+            "id": "preview-link-management",
+            "title": "Preview link management",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "PreviewLinkResource",
+            "required": true,
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing issued links, workspaces, issuers, expiry, access counts, and active state.",
+            "useCase": "An editor manages issued preview links, expiry, revocation, last access, and access count.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/preview-link-management.png"
+        },
+        {
+            "id": "compare-readiness",
+            "title": "Compare and publish readiness",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "CompareVersionPage",
+            "required": false,
+            "notes": "Optional replacement target. The current capture is an empty Workspaces index with unresolved translation keys, not the Compare Version page or side-by-side readiness state, so it is excluded from release and Marketplace evidence.",
+            "useCase": "A reviewer compares field-level changes and publish checks before approving or releasing content.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/compare-readiness.png"
+        },
+        {
+            "id": "approval-history",
+            "title": "Approval history",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "WorkspaceResource",
+            "required": false,
+            "notes": "Optional replacement target until a distinct populated approval-history capture is available.",
+            "useCase": "An editor reviews reviewer assignments and approval decisions in timeline order.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/approval-history.png"
+        },
+        {
+            "id": "scheduled-publishing",
+            "title": "Scheduled publishing",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "ScheduledPublishingPage",
+            "required": true,
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing a scheduled workspace in the calendar and event table with release time and state.",
+            "useCase": "An editor schedules release timing and reviews queue state for future publication.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/scheduled-publishing.png"
+        },
+        {
+            "id": "scheduler-metadata",
+            "title": "Scheduler metadata",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "WorkspaceResource",
+            "required": false,
+            "notes": "Optional replacement target until a distinct populated scheduler-metadata capture is available.",
+            "useCase": "An editor reviews unpublish dates, embargo windows, and review reminders on a workspace.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/scheduler-metadata.png"
+        },
+        {
+            "id": "stale-drafts",
+            "title": "Stale drafts",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "StaleDraftsPage",
+            "required": true,
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing an open stale workspace, its last update, and days stale.",
+            "useCase": "An editor identifies stale workspaces and uses review nudges or cleanup actions.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/stale-drafts.png"
+        },
+        {
+            "id": "activity-history",
+            "title": "Activity history",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "ActivityTrailPage",
+            "required": false,
+            "notes": "Optional replacement target. The current capture is the generic Capell Dashboard rather than Activity Trail history, so it is excluded from release and Marketplace evidence.",
+            "useCase": "An auditor reviews content history across previews, comments, approvals, publishing, and rollback events.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/activity-history.png"
+        },
+        {
+            "id": "rollback-restore",
+            "title": "Rollback and restore",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "PageVersionHistoryPage",
+            "required": false,
+            "notes": "Optional replacement target. The current capture is the Pages index rather than Page Version History and does not prove restore context or rollback lineage, so it is excluded from release and Marketplace evidence.",
+            "useCase": "An administrator reviews version history, rollback lineage, and the currently live version before restore.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/rollback-restore.png",
+            "covers": [
+                "packages/publishing-studio/src/Filament/Resources/Pages/Pages/PageVersionHistoryPage.php"
+            ]
+        },
+        {
+            "id": "preview-banner",
+            "title": "Preview banner",
+            "package": "publishing-studio",
+            "surface": "frontend",
+            "targetType": "frontend-url",
+            "target": null,
+            "url": "/screenshot-fixtures/publishing-studio/preview-banner",
+            "waitFor": ".publishing-studio-preview-banner",
+            "required": false,
+            "notes": "Optional contract illustration. This package-owned fixture explains the intended preview-banner contract but is not a live frontend draft preview, so it is excluded from release and Marketplace evidence.",
+            "useCase": "An editor sees the frontend preview banner confirming draft preview mode and offering an exit path.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/preview-banner.png"
+        }
+    ]
+}

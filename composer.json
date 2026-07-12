@@ -1,0 +1,63 @@
+{
+    "name": "capell-app/publishing-studio",
+    "description": "Publishing Studio turns Capell into a review-first CMS: edit any content in an isolated draft workspace, get sign-off, schedule it, and publish atomically — with one-click rollback when something breaks.",
+    "keywords": [
+        "capell",
+        "publishing-studio",
+        "revisions",
+        "scheduling",
+        "approvals",
+        "editorial-workflow",
+        "laravel",
+        "cms"
+    ],
+    "homepage": "https://github.com/capell-app/publishing-studio",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Howdu",
+            "email": "capell.app26@gmail.com",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "capell-app/admin": "^0.0.4 || 0.0.x-dev",
+        "capell-app/migration-assistant": "^0.0.4 || 0.0.x-dev",
+        "capell-app/core": "^0.0.4 || 0.0.x-dev",
+        "capell-app/html-cache": "^0.0.4 || 0.0.x-dev",
+        "capell-app/navigation": "^0.0.4 || 0.0.x-dev",
+        "jfcherng/php-diff": "^7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Capell\\PublishingStudio\\": "src/",
+            "Capell\\PublishingStudio\\Database\\Factories\\": "database/factories"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Capell\\PublishingStudio\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider",
+                "Capell\\PublishingStudio\\Providers\\ConsoleServiceProvider"
+            ]
+        },
+        "branch-alias": {
+            "dev-main": "0.0.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "prefer-stable": true,
+    "type": "library",
+    "support": {
+        "source": "https://github.com/capell-app/capell-packages",
+        "docs": "https://docs.capell.app/packages/publishing-studio"
+    }
+}
