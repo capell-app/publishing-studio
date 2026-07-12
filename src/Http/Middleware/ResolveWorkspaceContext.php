@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -44,7 +45,11 @@ final class ResolveWorkspaceContext
 
     public const string REQUEST_ATTRIBUTE = 'publishing_studio.preview_workspace';
 
-    private const string COOKIE_VERSION = 'v1';
+    private const string COOKIE_VERSION = 'v2';
+
+    private const string REQUEST_PREVIEW_LINK_ATTRIBUTE = 'publishing_studio.preview_link';
+
+    private const string REQUEST_INVALID_COOKIE_ATTRIBUTE = 'publishing_studio.invalid_preview_cookie';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -79,18 +84,34 @@ final class ResolveWorkspaceContext
             $cookieValue = $this->signedCookieValue($request, $workspace);
 
             if ($cookieValue !== null) {
-                $response->headers->setCookie(cookie(
-                    self::COOKIE_NAME,
-                    $cookieValue,
-                    self::COOKIE_TTL_MINUTES,
-                    null,
-                    null,
-                    $request->isSecure(),
-                    true,
-                    false,
-                    'lax',
-                ));
+                $link = $request->attributes->get(self::REQUEST_PREVIEW_LINK_ATTRIBUTE);
+
+                if ($link instanceof PreviewLink) {
+                    $expiresAt = min(
+                        $link->expires_at->timestamp,
+                        CarbonImmutable::now()->addMinutes(self::COOKIE_TTL_MINUTES)->timestamp,
+                    );
+
+                    $response->headers->setCookie(
+                        Cookie::create(self::COOKIE_NAME, $cookieValue)
+                            ->withExpires($expiresAt)
+                            ->withSecure($request->isSecure())
+                            ->withHttpOnly(true)
+                            ->withSameSite('lax'),
+                    );
+                }
             }
+        }
+
+        if ($request->attributes->get(self::REQUEST_INVALID_COOKIE_ATTRIBUTE) === true) {
+            $response->headers->clearCookie(
+                self::COOKIE_NAME,
+                '/',
+                null,
+                $request->isSecure(),
+                true,
+                'lax',
+            );
         }
 
         if ($workspace instanceof Workspace) {
@@ -145,6 +166,8 @@ final class ResolveWorkspaceContext
                         'access_count' => $link->access_count + 1,
                     ])->save();
 
+                    $request->attributes->set(self::REQUEST_PREVIEW_LINK_ATTRIBUTE, $link);
+
                     return $workspace;
                 }
 
@@ -159,12 +182,9 @@ final class ResolveWorkspaceContext
             }
         }
 
-        $cookieUuid = $this->verifiedCookieUuid($request);
-        if ($cookieUuid !== null) {
-            $workspace = Workspace::query()->where('uuid', $cookieUuid)->first();
-            if ($workspace instanceof Workspace && $this->userMayResolve($request, $workspace)) {
-                return $workspace;
-            }
+        $cookieWorkspace = $this->workspaceFromVerifiedCookie($request);
+        if ($cookieWorkspace instanceof Workspace) {
+            return $cookieWorkspace;
         }
 
         if ($request->hasSession()) {
@@ -210,12 +230,18 @@ final class ResolveWorkspaceContext
             return null;
         }
 
-        $signature = $this->cookieSignature($workspace->uuid, $context);
+        $link = $request->attributes->get(self::REQUEST_PREVIEW_LINK_ATTRIBUTE);
 
-        return implode('|', [self::COOKIE_VERSION, $workspace->uuid, $signature]);
+        if (! $link instanceof PreviewLink) {
+            return null;
+        }
+
+        $signature = $this->cookieSignature($workspace->uuid, $link->id, $context);
+
+        return implode('|', [self::COOKIE_VERSION, $workspace->uuid, $link->id, $signature]);
     }
 
-    private function verifiedCookieUuid(Request $request): ?string
+    private function workspaceFromVerifiedCookie(Request $request): ?Workspace
     {
         $cookieValue = $request->cookie(self::COOKIE_NAME);
 
@@ -225,14 +251,18 @@ final class ResolveWorkspaceContext
 
         $parts = explode('|', $cookieValue);
 
-        if (count($parts) !== 3 || $parts[0] !== self::COOKIE_VERSION) {
+        if (count($parts) !== 4 || $parts[0] !== self::COOKIE_VERSION) {
+            $request->attributes->set(self::REQUEST_INVALID_COOKIE_ATTRIBUTE, true);
+
             return null;
         }
 
-        [$version, $uuid, $signature] = $parts;
+        [$version, $uuid, $linkId, $signature] = $parts;
         unset($version);
 
-        if ($uuid === '' || $signature === '') {
+        if ($uuid === '' || ! ctype_digit($linkId) || $signature === '') {
+            $request->attributes->set(self::REQUEST_INVALID_COOKIE_ATTRIBUTE, true);
+
             return null;
         }
 
@@ -242,14 +272,35 @@ final class ResolveWorkspaceContext
             return null;
         }
 
-        $expectedSignature = $this->cookieSignature($uuid, $context);
+        $expectedSignature = $this->cookieSignature($uuid, (int) $linkId, $context);
 
-        return hash_equals($expectedSignature, $signature) ? $uuid : null;
+        if (! hash_equals($expectedSignature, $signature)) {
+            $request->attributes->set(self::REQUEST_INVALID_COOKIE_ATTRIBUTE, true);
+
+            return null;
+        }
+
+        $link = PreviewLink::query()->find((int) $linkId);
+        $workspace = $link?->workspace;
+
+        if (! $link instanceof PreviewLink
+            || ! $link->isUsable()
+            || ! $workspace instanceof Workspace
+            || $workspace->uuid !== $uuid
+            || ! $this->userMayResolve($request, $workspace)) {
+            $request->attributes->set(self::REQUEST_INVALID_COOKIE_ATTRIBUTE, true);
+
+            return null;
+        }
+
+        $request->attributes->set(self::REQUEST_PREVIEW_LINK_ATTRIBUTE, $link);
+
+        return $workspace;
     }
 
-    private function cookieSignature(string $uuid, string $context): string
+    private function cookieSignature(string $uuid, int $linkId, string $context): string
     {
-        return hash_hmac('sha256', $uuid . '|' . $context, $this->cookieSigningKey());
+        return hash_hmac('sha256', $uuid . '|' . $linkId . '|' . $context, $this->cookieSigningKey());
     }
 
     private function cookieSignatureContext(Request $request): ?string

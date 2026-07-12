@@ -33,6 +33,15 @@ Open **Publishing Studio** in the admin. Start in a release workspace, then use 
 - A workspace must be approved before it can be scheduled to publish.
 - Use a **Preview link** to show work to others without publishing it.
 - Use **Roll back** to undo a release in seconds.
+- Standard Capell Admin Page History provides page comparison and recovery.
+  Publishing Studio adds coordinated workspaces, review, scheduling, and atomic
+  releases across related content.
+
+## See the workflow
+
+Use the [step-by-step workflow guide](publishing-workflow.md), watch the
+[captioned 20-second workflow proof](videos/workflow/publishing-workflow.mp4),
+or inspect the [proof manifest](videos/workflow/manifest.json).
 
 ---
 

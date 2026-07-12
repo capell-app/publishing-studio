@@ -29,6 +29,12 @@ Status details:
 
 Screenshot contract: `docs/screenshots.json`.
 
+Follow the [publishing workflow guide](docs/publishing-workflow.md), watch the
+[captioned 20-second workflow proof](docs/videos/workflow/publishing-workflow.mp4),
+or read its [captions](docs/videos/workflow/publishing-workflow.srt). The
+[proof manifest](docs/videos/workflow/manifest.json) records the capture source,
+duration, and redaction review.
+
 - Editorial timeline dashboard (admin, required).
 - Editor responsibility (admin, required).
 - Reviewer responsibility (admin, required).
@@ -111,6 +117,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 - [Package docs](docs/README.md)
 - [Overview](docs/overview.md)
+- [Publishing workflow guide and authentic proof](docs/publishing-workflow.md)
 - [Screenshot contract](docs/screenshots.json)
 - [Marketplace assets](docs/assets/marketplace/)
 - [Capell content language plan](../../docs/CONTENT_LANGUAGE_PLAN.md)

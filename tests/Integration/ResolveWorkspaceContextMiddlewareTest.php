@@ -151,7 +151,7 @@ it('ignores a raw workspace cookie when no signed URL is present', function (): 
         ->and(WorkspaceContext::current())->toBeNull();
 });
 
-it('does not refresh an unsigned workspace cookie', function (): void {
+it('clears an unsigned workspace cookie', function (): void {
     $workspace = Workspace::factory()->create();
 
     $request = Request::create('/_workspace-preview-test');
@@ -164,7 +164,9 @@ it('does not refresh an unsigned workspace cookie', function (): void {
         fn (Cookie $cookie): bool => $cookie->getName() === ResolveWorkspaceContext::COOKIE_NAME,
     );
 
-    expect($responseCookies)->toBeEmpty();
+    expect($responseCookies)->toHaveCount(1)
+        ->and(array_values($responseCookies)[0]->getValue())->toBeNull()
+        ->and(array_values($responseCookies)[0]->getExpiresTime())->toBeLessThan(time());
 });
 
 it('resolves a workspace from the session when no signed URL or cookie is present', function (): void {
@@ -349,6 +351,81 @@ it('rejects an expired preview link token even if the URL signature is still val
     invokeWorkspaceMiddleware(Request::create($signedUrl));
 
     expect(WorkspaceContext::current())->toBeNull();
+});
+
+it('invalidates a signed preview cookie when its preview link is revoked', function (): void {
+    $workspace = Workspace::factory()->create();
+    $link = PreviewLink::query()->create([
+        'workspace_id' => $workspace->id,
+        'token' => PreviewLink::generateToken(),
+        'issued_at' => CarbonImmutable::now(),
+        'expires_at' => CarbonImmutable::now()->addHour(),
+    ]);
+    $sessionStore = new Store('test', new ArraySessionHandler(30));
+    $signedUrl = URL::temporarySignedRoute('workspace-preview-test', now()->addHour(), [
+        ResolveWorkspaceContext::QUERY_PARAM => $workspace->uuid,
+        ResolveWorkspaceContext::TOKEN_PARAM => $link->token,
+    ]);
+    $signedRequest = Request::create($signedUrl);
+    $signedRequest->setLaravelSession($sessionStore);
+
+    $signedResponse = invokeWorkspaceMiddleware($signedRequest);
+    $previewCookie = collect($signedResponse->headers->getCookies())
+        ->first(fn (Cookie $cookie): bool => $cookie->getName() === ResolveWorkspaceContext::COOKIE_NAME);
+
+    expect($previewCookie)->toBeInstanceOf(Cookie::class);
+
+    $link->forceFill(['revoked_at' => CarbonImmutable::now()])->save();
+
+    $cookieRequest = Request::create('/_workspace-preview-test');
+    $cookieRequest->setLaravelSession($sessionStore);
+    $cookieRequest->cookies->set(ResolveWorkspaceContext::COOKIE_NAME, $previewCookie->getValue());
+
+    $response = invokeWorkspaceMiddleware($cookieRequest);
+    $clearedCookie = collect($response->headers->getCookies())
+        ->first(fn (Cookie $cookie): bool => $cookie->getName() === ResolveWorkspaceContext::COOKIE_NAME);
+
+    expect($response->headers->get('X-Workspace-Context-Id'))->toBe('')
+        ->and($clearedCookie)->toBeInstanceOf(Cookie::class)
+        ->and($clearedCookie?->getExpiresTime())->toBeLessThanOrEqual(time());
+});
+
+it('invalidates a signed preview cookie when its preview link expires', function (): void {
+    CarbonImmutable::setTestNow('2026-07-12 12:00:00');
+
+    $workspace = Workspace::factory()->create();
+    $link = PreviewLink::query()->create([
+        'workspace_id' => $workspace->id,
+        'token' => PreviewLink::generateToken(),
+        'issued_at' => CarbonImmutable::now(),
+        'expires_at' => CarbonImmutable::now()->addMinutes(10),
+    ]);
+    $sessionStore = new Store('test', new ArraySessionHandler(30));
+    $signedUrl = URL::temporarySignedRoute('workspace-preview-test', now()->addHour(), [
+        ResolveWorkspaceContext::QUERY_PARAM => $workspace->uuid,
+        ResolveWorkspaceContext::TOKEN_PARAM => $link->token,
+    ]);
+    $signedRequest = Request::create($signedUrl);
+    $signedRequest->setLaravelSession($sessionStore);
+
+    $signedResponse = invokeWorkspaceMiddleware($signedRequest);
+    $previewCookie = collect($signedResponse->headers->getCookies())
+        ->first(fn (Cookie $cookie): bool => $cookie->getName() === ResolveWorkspaceContext::COOKIE_NAME);
+
+    expect($previewCookie)->toBeInstanceOf(Cookie::class)
+        ->and($previewCookie?->getExpiresTime())->toBeLessThanOrEqual($link->expires_at->timestamp);
+
+    CarbonImmutable::setTestNow('2026-07-12 12:11:00');
+
+    $cookieRequest = Request::create('/_workspace-preview-test');
+    $cookieRequest->setLaravelSession($sessionStore);
+    $cookieRequest->cookies->set(ResolveWorkspaceContext::COOKIE_NAME, $previewCookie->getValue());
+
+    $response = invokeWorkspaceMiddleware($cookieRequest);
+
+    expect($response->headers->get('X-Workspace-Context-Id'))->toBe('');
+
+    CarbonImmutable::setTestNow();
 });
 
 it('ignores a cookie-supplied workspace for an authenticated user who lacks view permission', function (): void {

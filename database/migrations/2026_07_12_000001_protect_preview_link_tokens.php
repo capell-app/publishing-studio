@@ -12,11 +12,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('preview_links', function (Blueprint $table): void {
-            $table->char('token_hash', 64)->nullable()->unique()->after('token');
-        });
+        if (! Schema::hasColumn('preview_links', 'token_hash')) {
+            Schema::table('preview_links', function (Blueprint $table): void {
+                $table->char('token_hash', 64)->nullable()->unique()->after('token');
+            });
+        }
 
-        DB::table('preview_links')->select(['id', 'token'])->orderBy('id')->each(function (object $row): void {
+        DB::table('preview_links')->select(['id', 'token'])->whereNull('token_hash')->orderBy('id')->each(function (object $row): void {
             $token = is_string($row->token ?? null) ? $row->token : '';
 
             DB::table('preview_links')->where('id', $row->id)->update([

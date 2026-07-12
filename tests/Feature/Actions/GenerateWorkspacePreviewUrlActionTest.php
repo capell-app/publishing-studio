@@ -105,7 +105,7 @@ it('issues and resolves a workspace cookie only when it has a valid session-boun
     $cookie = publishingStudioTestInstance($cookie, Cookie::class);
 
     expect($cookie->getValue())->not->toBe($workspace->uuid)
-        ->and($cookie->getValue())->toStartWith('v1|' . $workspace->uuid . '|');
+        ->and($cookie->getValue())->toStartWith('v2|' . $workspace->uuid . '|');
 
     $followUpRequest = Request::create('/');
     $followUpRequest->setLaravelSession($session);

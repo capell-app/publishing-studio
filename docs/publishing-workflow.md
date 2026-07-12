@@ -46,10 +46,12 @@ Release Workspaces are the campaign-shaped form of the same workflow: editors gr
 
 ## Annotated Workflow Screenshots
 
-These screenshots were captured from a local Capell admin panel with overlay
-text that names the responsibility at each stage. They are intended for package
-docs and package catalog review, not as a substitute for the automated workflow
-tests.
+These screenshots and the [captioned 20-second workflow proof](videos/workflow/publishing-workflow.mp4)
+were captured from the working local Capell admin. Read the
+[captions](videos/workflow/publishing-workflow.srt) without video, or inspect the
+[proof manifest](videos/workflow/manifest.json) for capture source, duration,
+and redaction review. They support the automated workflow tests; they do not
+replace them.
 
 ### 1. Workflow Dashboard
 
