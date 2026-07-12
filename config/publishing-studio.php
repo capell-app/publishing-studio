@@ -52,6 +52,12 @@ return [
 
     'scheduled_publish_enabled' => true,
 
+    'scheduler' => [
+        'max_attempts' => 5,
+        'retry_backoff_minutes' => [1, 5, 15, 60],
+        'stale_after_minutes' => 60,
+    ],
+
     'prune_schedule_enabled' => false,
 
     'prune_schedule_cron' => '15 3 * * *',

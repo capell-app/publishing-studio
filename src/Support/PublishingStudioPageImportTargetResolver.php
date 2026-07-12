@@ -45,10 +45,18 @@ final class PublishingStudioPageImportTargetResolver implements PageImportTarget
 
         $workspace = Workspace::query()->find((int) $workspaceId);
 
+        if (! $workspace instanceof Workspace) {
+            return new PageImportTargetData(
+                type: 'publishing_studio_workspace',
+                label: $session->target_label,
+                url: $session->target_url,
+            );
+        }
+
         return new PageImportTargetData(
             type: 'publishing_studio_workspace',
             id: (int) $workspaceId,
-            label: $workspace instanceof Workspace ? $workspace->name : $session->target_label,
+            label: $workspace->name,
             url: $this->workspaceUrl((int) $workspaceId) ?? $session->target_url,
             legacyWorkspaceId: (int) $workspaceId,
         );

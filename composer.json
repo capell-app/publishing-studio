@@ -22,17 +22,22 @@
     ],
     "require": {
         "php": "^8.4",
-        "capell-app/admin": "^4.0 || 4.x-dev",
-        "capell-app/migration-assistant": "^4.0 || 4.x-dev",
-        "capell-app/core": "^4.0 || 4.x-dev",
-        "capell-app/html-cache": "^4.0 || 4.x-dev",
-        "capell-app/navigation": "^4.0 || 4.x-dev",
+        "capell-app/admin": "^0.0.4 || 0.0.x-dev",
+        "capell-app/migration-assistant": "^0.0.4 || 0.0.x-dev",
+        "capell-app/core": "^0.0.4 || 0.0.x-dev",
+        "capell-app/html-cache": "^0.0.4 || 0.0.x-dev",
+        "capell-app/navigation": "^0.0.4 || 0.0.x-dev",
         "jfcherng/php-diff": "^7.0"
     },
     "autoload": {
         "psr-4": {
             "Capell\\PublishingStudio\\": "src/",
             "Capell\\PublishingStudio\\Database\\Factories\\": "database/factories"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Capell\\PublishingStudio\\Tests\\": "tests/"
         }
     },
     "extra": {
@@ -43,7 +48,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "4.x-dev"
+            "dev-main": "0.0.x-dev"
         }
     },
     "config": {
