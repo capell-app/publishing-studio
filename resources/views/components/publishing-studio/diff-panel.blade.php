@@ -54,7 +54,7 @@
                         'unchanged' => __('capell-admin::workspace.compare.kind_unchanged'),
                         default => __('capell-admin::workspace.compare.kind_modified'),
                     };
-                    $heading = class_basename($diff['model']) . ' — ' . ($diff['uuid'] ?? '#' . $diff['workspace_id']);
+                    $heading = $diff['label'];
                 @endphp
 
                 <x-filament::section
@@ -103,7 +103,7 @@
                                     <td
                                         class="py-2 pr-4 font-mono text-xs text-gray-700 dark:text-gray-300"
                                     >
-                                        {{ $field }}
+                                        {{ $attr['label'] }}
                                         @if ($attr['status'] !== 'unchanged')
                                             <span
                                                 class="@if ($attr['status'] === 'added')
@@ -275,14 +275,23 @@
                                         colspan="{{ $mode === 'side-by-side' ? 3 : 2 }}"
                                         class="pt-0 pb-2"
                                     >
-                                        @livewire ('capell-publishing-studio::field-comment-thread',
-                                            [
-                                                'workspaceId' => $workspaceId,
-                                                'entityType' => $diff['model'],
-                                                'entityUuid' => $diff['uuid'] ?? '',
-                                                'fieldPath' => $field,
-                                            ],
-                                            key('comment-' . ($diff['uuid'] ?? $diff['workspace_id']) . '-' . $field))
+                                        <details
+                                            class="text-sm text-gray-500 dark:text-gray-400"
+                                        >
+                                            <summary
+                                                class="cursor-pointer py-2 font-medium"
+                                            >
+                                                {{ __('capell-publishing-studio::compare.discuss_field') }}
+                                            </summary>
+                                            @livewire ('capell-publishing-studio::field-comment-thread',
+                                                [
+                                                    'workspaceId' => $workspaceId,
+                                                    'entityType' => $diff['model'],
+                                                    'entityUuid' => $diff['uuid'] ?? '',
+                                                    'fieldPath' => $field,
+                                                ],
+                                                key('comment-' . ($diff['uuid'] ?? $diff['workspace_id']) . '-' . $field))
+                                        </details>
                                     </td>
                                 </tr>
                             @endforeach

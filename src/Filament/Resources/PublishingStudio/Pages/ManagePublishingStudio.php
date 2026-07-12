@@ -63,7 +63,7 @@ class ManagePublishingStudio extends ManageRecords
         return [
             CreateAction::make(),
             CreateAction::make('createReleaseWorkspace')
-                ->label(__('capell-admin::workspace.release.create_action'))
+                ->label(__('capell-publishing-studio::workspace.release.create_action'))
                 ->icon('heroicon-o-rocket-launch')
                 ->using(function (array $data): Workspace {
                     $workspace = new Workspace;

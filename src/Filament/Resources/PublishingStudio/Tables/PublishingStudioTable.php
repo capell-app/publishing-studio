@@ -53,7 +53,7 @@ class PublishingStudioTable implements TableConfigurator
                     ->label(__('capell-admin::table.status'))
                     ->options(WorkspaceStatusEnum::class),
                 SelectFilter::make('kind')
-                    ->label(__('capell-admin::workspace.kind_label'))
+                    ->label(__('capell-publishing-studio::workspace.kind_label'))
                     ->options(WorkspaceKindEnum::class),
                 SelectFilter::make('created_by')
                     ->label(__('capell-admin::table.created_by'))
@@ -144,7 +144,7 @@ class PublishingStudioTable implements TableConfigurator
                 ->color(fn (Workspace $record): string => $record->status->getColor() ?? 'gray')
                 ->sortable(),
             TextColumn::make('kind')
-                ->label(__('capell-admin::workspace.kind_label'))
+                ->label(__('capell-publishing-studio::workspace.kind_label'))
                 ->badge()
                 ->color(fn (Workspace $record): string => $record->kind->getColor() ?? 'gray')
                 ->icon(function (Workspace $record): string {

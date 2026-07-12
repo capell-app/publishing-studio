@@ -31,9 +31,11 @@ function invokeWorkspaceMiddleware(Request $request): Response
 {
     $middleware = new ResolveWorkspaceContext;
 
-    return $middleware->handle($request, function (): Response {
+    return $middleware->handle($request, function (Request $request): Response {
         $response = new Response('ok');
         $response->headers->set('X-Workspace-Context-Id', (string) (WorkspaceContext::current()->id ?? ''));
+        $workspace = $request->attributes->get(ResolveWorkspaceContext::REQUEST_ATTRIBUTE);
+        $response->headers->set('X-Workspace-Preview-Id', (string) ($workspace?->id ?? ''));
 
         return $response;
     });
@@ -65,8 +67,32 @@ it('resolves a workspace from a valid signed URL with preview token without drop
     );
 
     expect($response->headers->get('X-Workspace-Context-Id'))->toBe((string) $workspace->id)
+        ->and($response->headers->get('X-Workspace-Preview-Id'))->toBe((string) $workspace->id)
         ->and(WorkspaceContext::current())->toBeNull()
         ->and($responseCookies)->toBeEmpty();
+});
+
+it('adds a visible preview indicator to signed workspace html', function (): void {
+    $workspace = Workspace::factory()->create(['name' => 'Launch draft']);
+    $link = PreviewLink::query()->create([
+        'workspace_id' => $workspace->id,
+        'token' => PreviewLink::generateToken(),
+        'issued_at' => CarbonImmutable::now(),
+        'expires_at' => CarbonImmutable::now()->addHour(),
+    ]);
+    $signedUrl = URL::temporarySignedRoute('workspace-preview-test', now()->addHour(), [
+        ResolveWorkspaceContext::QUERY_PARAM => $workspace->uuid,
+        ResolveWorkspaceContext::TOKEN_PARAM => $link->token,
+    ]);
+
+    $response = (new ResolveWorkspaceContext)->handle(
+        Request::create($signedUrl),
+        fn (): Response => new Response('<html><body>Draft content</body></html>'),
+    );
+
+    expect($response->getContent())
+        ->toContain('data-workspace-preview', 'Launch draft', 'Exit preview')
+        ->not->toContain($workspace->uuid);
 });
 
 it('rejects a signed URL that carries a workspace uuid without a preview token', function (): void {

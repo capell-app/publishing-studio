@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Livewire;
 
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Services\WorkspaceDiffService;
+use Capell\PublishingStudio\Support\WorkspaceDiffPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
@@ -42,7 +43,9 @@ class DiffPanel extends Component
         $workspace = Workspace::query()->findOrFail($this->workspaceId);
         Gate::authorize('view', $workspace);
 
-        $diffs = (new WorkspaceDiffService)->diffTree($workspace);
+        $diffs = (new WorkspaceDiffPresenter)->present(
+            (new WorkspaceDiffService)->diffTree($workspace),
+        );
 
         return view('capell-publishing-studio::components.publishing-studio.diff-panel', [
             'diffs' => $diffs,

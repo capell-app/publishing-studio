@@ -17,6 +17,7 @@ use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpFoundation\Cookie;
 
@@ -141,6 +142,22 @@ it('persists a PreviewLink row and embeds its token in the signed URL', function
         ->and($link->expires_at)->not->toBeNull()
         ->and($rawLink?->token)->not->toBe($link->token)
         ->and($rawLink?->token_hash)->toBe(hash('sha256', $link->token));
+});
+
+it('stores encrypted preview tokens in a column wide enough for the cipher text', function (): void {
+    expect(Schema::getColumnType('preview_links', 'token'))->toBe('text');
+});
+
+it('rolls preview token storage back without restoring the unsafe legacy width', function (): void {
+    $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_07_12_000002_widen_preview_link_token_storage.php';
+
+    $migration->down();
+
+    expect(Schema::getColumnType('preview_links', 'token'))->toBe('varchar');
+
+    $migration->up();
+
+    expect(Schema::getColumnType('preview_links', 'token'))->toBe('text');
 });
 
 it('requires preview authorization before issuing a signed preview URL', function (): void {

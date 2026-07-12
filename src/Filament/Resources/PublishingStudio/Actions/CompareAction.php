@@ -22,7 +22,7 @@ class CompareAction extends Action
             ->icon(Heroicon::OutlinedArrowsRightLeft)
             ->color('gray')
             ->authorize('view')
-            ->url(fn (Workspace $record): string => Route::has('filament.admin.resources.publishing-studio.compare')
+            ->url(fn (Workspace $record): string => Route::has('filament.admin.resources.publishing-studio.workspaces.compare')
                 ? WorkspaceResource::getUrl('compare', ['record' => $record])
                 : '#');
     }

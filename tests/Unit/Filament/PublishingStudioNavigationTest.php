@@ -7,6 +7,7 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\PreviewLinkResource;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\CompareAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\PublishAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\RollbackAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\ValidateAction;
@@ -32,6 +33,17 @@ it('moves publishing workflow utilities out of content navigation', function ():
         ->and(StaleDraftsPage::getNavigationItems()[0]->getSort())->toBe(2)
         ->and(PreviewLinkResource::getNavigationGroup())->toBe((string) __('capell-admin::navigation.group_workflow'))
         ->and(PreviewLinkResource::getNavigationItems()[0]->getSort())->toBe(3);
+});
+
+it('links the compare action to the registered workspace compare page', function (): void {
+    Gate::before(static fn (User $user): bool => true);
+    test()->actingAs(User::factory()->create());
+
+    $workspace = Workspace::factory()->create();
+    $action = CompareAction::make()->record($workspace);
+
+    expect($action->getUrl())
+        ->toBe(WorkspaceResource::getUrl('compare', ['record' => $workspace]));
 });
 
 it('builds publish and rollback action surfaces from workspace state', function (): void {

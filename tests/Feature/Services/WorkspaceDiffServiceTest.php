@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Services\WorkspaceDiffService;
+use Capell\PublishingStudio\Support\WorkspaceDiffPresenter;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Schema\Blueprint;
@@ -121,4 +122,29 @@ it('renderHtmlDiff coerces nulls into empty strings without throwing', function 
     $html = (new WorkspaceDiffService)->renderHtmlDiff(null, 'hello world');
 
     expect($html)->toBeString()->not->toBeEmpty();
+});
+
+it('presents meaningful editor fields without internal identifiers or tree metadata', function (): void {
+    $diffs = collect([[
+        'model' => WorkspaceDraftableFixture::class,
+        'uuid' => (string) Str::uuid(),
+        'workspace_id' => 42,
+        'kind' => 'modified',
+        'attributes' => [
+            'uuid' => ['status' => 'changed', 'before' => 'old', 'after' => 'new'],
+            '_lft' => ['status' => 'changed', 'before' => 1, 'after' => 2],
+            'admin' => ['status' => 'changed', 'before' => false, 'after' => true],
+            'created_by' => ['status' => 'changed', 'before' => null, 'after' => 1],
+            'meta' => ['status' => 'changed', 'before' => [], 'after' => ['internal' => true]],
+            'site_id' => ['status' => 'unchanged', 'value' => 1],
+            'name' => ['status' => 'changed', 'before' => 'Live title', 'after' => 'Draft title'],
+        ],
+    ]]);
+
+    $presented = (new WorkspaceDiffPresenter)->present($diffs)->sole();
+
+    expect($presented['label'])->toBe('Workspace Draftable Fixture: Draft title')
+        ->and($presented['attributes'])->toHaveKey('name')
+        ->and($presented['attributes']['name']['label'])->toBe('Name')
+        ->and($presented['attributes'])->not->toHaveKeys(['uuid', '_lft', 'admin', 'created_by', 'meta', 'site_id']);
 });

@@ -503,16 +503,17 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
     private function registerFrontendRenderHooks(): self
     {
-        if (! $this->app->bound(FrontendHookRegistrar::class)) {
-            return $this;
-        }
-
-        resolve(FrontendHookRegistrar::class)->contribute(
-            location: RenderHookLocation::BodyEnd,
-            extension: new WorkspacePreviewPillHook,
-            owner: 'capell-app/publishing-studio',
-            key: 'workspace-preview-pill',
-            cacheSafe: false,
+        $this->callAfterResolving(
+            FrontendHookRegistrar::class,
+            static function (FrontendHookRegistrar $registrar): void {
+                $registrar->contribute(
+                    location: RenderHookLocation::BodyEnd,
+                    extension: new WorkspacePreviewPillHook,
+                    owner: 'capell-app/publishing-studio',
+                    key: 'workspace-preview-pill',
+                    cacheSafe: false,
+                );
+            },
         );
 
         return $this;

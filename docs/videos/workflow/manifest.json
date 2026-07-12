@@ -1,0 +1,18 @@
+{
+    "id": "publishing-workflow-draft-to-rollback",
+    "title": "Draft to rollback workflow",
+    "duration_seconds": 20,
+    "authentic_capture": true,
+    "generated_ui": false,
+    "burned_captions": true,
+    "video": "publishing-workflow.mp4",
+    "captions": "publishing-workflow.srt",
+    "steps": ["draft", "review", "schedule", "publish", "rollback"],
+    "frames": [
+        "frames/01-draft.png",
+        "frames/02-review.png",
+        "frames/03-schedule.png",
+        "frames/04-publish.png",
+        "frames/05-rollback.png"
+    ]
+}

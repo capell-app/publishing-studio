@@ -1,20 +1,11 @@
 <?php
-use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\WorkspaceContext;
-
-$workspace = WorkspaceContext::current();
-
-if (! $workspace instanceof Workspace) {
-    return;
-}
-
 $currentUrl = request()->fullUrl();
 $exitUrl = route('capell-frontend.preview.exit', ['redirect' => $currentUrl]);
 ?>
 
 <div
     class="capell-workspace-preview-pill workspace-preview-pill"
-    data-workspace-preview="{{ $workspace->uuid }}"
+    data-workspace-preview
     style="
         position: fixed;
         right: 1rem;

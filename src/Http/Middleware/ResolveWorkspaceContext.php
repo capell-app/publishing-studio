@@ -42,6 +42,8 @@ final class ResolveWorkspaceContext
 
     public const string SESSION_KEY = 'cms_workspace_id';
 
+    public const string REQUEST_ATTRIBUTE = 'publishing_studio.preview_workspace';
+
     private const string COOKIE_VERSION = 'v1';
 
     public function handle(Request $request, Closure $next): Response
@@ -53,6 +55,10 @@ final class ResolveWorkspaceContext
         WorkspaceContext::set($workspace);
 
         if ($workspace instanceof Workspace) {
+            $request->attributes->set(self::REQUEST_ATTRIBUTE, $workspace);
+        }
+
+        if ($workspace instanceof Workspace) {
             config(['capell-core.disable_cache' => true]);
         }
 
@@ -61,6 +67,10 @@ final class ResolveWorkspaceContext
         } finally {
             WorkspaceContext::set($previousWorkspace);
             config(['capell-core.disable_cache' => $previousCacheDisabled]);
+        }
+
+        if ($workspace instanceof Workspace) {
+            $response = $this->appendPreviewIndicator($response, $workspace);
         }
 
         if ($workspace instanceof Workspace
@@ -88,6 +98,25 @@ final class ResolveWorkspaceContext
             $response->headers->set('Pragma', 'no-cache');
             $response->headers->set('Expires', '0');
         }
+
+        return $response;
+    }
+
+    private function appendPreviewIndicator(Response $response, Workspace $workspace): Response
+    {
+        $content = $response->getContent();
+
+        if (! is_string($content)
+            || ! str_contains($content, '</body>')
+            || str_contains($content, 'data-workspace-preview')) {
+            return $response;
+        }
+
+        $indicator = view('capell-publishing-studio::components.workspace-preview-pill', [
+            'workspace' => $workspace,
+        ])->render();
+
+        $response->setContent(str_replace('</body>', $indicator . '</body>', $content));
 
         return $response;
     }

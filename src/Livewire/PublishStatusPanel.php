@@ -8,12 +8,14 @@ use Capell\Admin\Contracts\Extenders\PublishPanelExtender;
 use Capell\Admin\Data\PagePublishStateData;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\GenerateWorkspacePreviewUrlAction;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -47,8 +49,7 @@ class PublishStatusPanel extends Component
             Gate::authorize('view', $pageWorkspace);
         }
 
-        $activeWorkspace = WorkspaceContext::current();
-        $workspace = $activeWorkspace instanceof Workspace ? $activeWorkspace : null;
+        $workspace = $this->activeWorkspace();
 
         $previewUrl = null;
         if ($workspace instanceof Workspace) {
@@ -116,6 +117,23 @@ class PublishStatusPanel extends Component
         }
 
         if ((int) $workspaceId <= 0) {
+            return null;
+        }
+
+        return Workspace::query()->find((int) $workspaceId);
+    }
+
+    private function activeWorkspace(): ?Workspace
+    {
+        $workspace = WorkspaceContext::current();
+
+        if ($workspace instanceof Workspace) {
+            return $workspace;
+        }
+
+        $workspaceId = Session::get(ResolveWorkspaceContext::SESSION_KEY);
+
+        if (! is_int($workspaceId) && ! (is_string($workspaceId) && ctype_digit($workspaceId))) {
             return null;
         }
 

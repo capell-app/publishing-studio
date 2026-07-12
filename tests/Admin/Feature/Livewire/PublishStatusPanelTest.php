@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Livewire\PublishStatusPanel;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
@@ -47,4 +48,18 @@ it('shows draft workspace state', function (): void {
             ->assertSee('Workspace')
             ->assertSee('Sprint 2');
     });
+});
+
+it('shows a page-specific preview action for the active session workspace', function (): void {
+    $workspace = Workspace::factory()->create(['name' => 'Preview workspace']);
+    $page = Page::factory()->create();
+
+    session()->put(ResolveWorkspaceContext::SESSION_KEY, $workspace->id);
+
+    $panel = new PublishStatusPanel;
+    $panel->pageId = (int) $page->getKey();
+
+    expect($panel->state()->previewUrl)
+        ->toBeString()
+        ->toContain('__workspace=', $workspace->uuid);
 });
