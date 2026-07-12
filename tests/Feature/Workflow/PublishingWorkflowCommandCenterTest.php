@@ -3,16 +3,26 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowAttentionItemsAction;
 use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowCommandCenterAction;
+use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowPanelData;
+use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
+use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\PreviewLink;
+use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
+use Capell\Tests\Packages\Fixtures\PackagePolicyCoverageUser;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonInterface;
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 use function Pest\Livewire\livewire;
@@ -111,6 +121,53 @@ it('hides zero-count and unauthorized workflow actions', function (): void {
 
     expect($actions->pluck('count')->all())->not->toContain(0)
         ->and($actions->pluck('label')->all())->not->toContain('Rollback-ready versions');
+});
+
+it('shows review reminders from the active site scope in the scheduling panel', function (): void {
+    $allowedSite = Site::factory()->create();
+    $blockedSite = Site::factory()->create();
+    $user = new PackagePolicyCoverageUser(assignedSiteIds: [(int) $allowedSite->getKey()]);
+    Relation::morphMap(['package_policy_coverage_user' => PackagePolicyCoverageUser::class], merge: true);
+    $workspace = Workspace::factory()->inReview()->create();
+
+    $createEvent = function (
+        SchedulerEventTypeEnum $eventType,
+        int $siteId,
+        CarbonInterface $scheduledFor,
+        string $idempotencyKey,
+    ) use ($workspace): void {
+        SchedulerEvent::query()->create([
+            'event_type' => $eventType,
+            'state' => SchedulerEventStateEnum::Scheduled,
+            'source_type' => $workspace->getMorphClass(),
+            'source_id' => $workspace->id,
+            'workspace_id' => $workspace->id,
+            'site_id' => $siteId,
+            'scheduled_for' => $scheduledFor,
+            'idempotency_key' => $idempotencyKey,
+        ]);
+    };
+
+    $createEvent(SchedulerEventTypeEnum::ReviewReminder, $allowedSite->id, now()->addDay(), 'allowed-review-reminder');
+    $createEvent(SchedulerEventTypeEnum::Publish, $allowedSite->id, now()->addDay(), 'allowed-publish-event');
+    $createEvent(SchedulerEventTypeEnum::ReviewReminder, $blockedSite->id, now()->addDay(), 'blocked-review-reminder');
+    $createEvent(SchedulerEventTypeEnum::ReviewReminder, $allowedSite->id, now()->subMonth()->subSecond(), 'expired-review-reminder');
+    $createEvent(SchedulerEventTypeEnum::ReviewReminder, $allowedSite->id, now()->addMonths(6)->addSecond(), 'far-future-review-reminder');
+
+    $gate = Mockery::mock(GateContract::class);
+    $gate->shouldReceive('forUser')->with($user)->andReturnSelf();
+    $gate->shouldReceive('allows')->andReturn(true);
+    Gate::swap($gate);
+
+    $reviewReminders = collect(BuildPublishingWorkflowCommandCenterAction::run($user))
+        ->flatMap(fn (PublishingWorkflowPanelData $panel): array => $panel->actions)
+        ->firstWhere('label', 'Review reminders');
+
+    expect($reviewReminders)
+        ->not->toBeNull()
+        ->and($reviewReminders->count)->toBe(1)
+        ->and($reviewReminders->nextActionLabel)->toBe('Review')
+        ->and(urldecode($reviewReminders->url))->toContain('tableFilters[quick][value]=review_reminders_due');
 });
 
 it('renders an empty workflow state when nothing needs attention', function (): void {
