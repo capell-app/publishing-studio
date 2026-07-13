@@ -35,7 +35,7 @@ function invokeWorkspaceMiddleware(Request $request): Response
         $response = new Response('ok');
         $response->headers->set('X-Workspace-Context-Id', (string) (WorkspaceContext::current()->id ?? ''));
         $workspace = $request->attributes->get(ResolveWorkspaceContext::REQUEST_ATTRIBUTE);
-        $response->headers->set('X-Workspace-Preview-Id', (string) ($workspace?->id ?? ''));
+        $response->headers->set('X-Workspace-Preview-Id', $workspace instanceof Workspace ? (string) $workspace->id : '');
 
         return $response;
     });
@@ -374,6 +374,7 @@ it('invalidates a signed preview cookie when its preview link is revoked', funct
         ->first(fn (Cookie $cookie): bool => $cookie->getName() === ResolveWorkspaceContext::COOKIE_NAME);
 
     expect($previewCookie)->toBeInstanceOf(Cookie::class);
+    throw_unless($previewCookie instanceof Cookie, RuntimeException::class, 'Expected a preview cookie.');
 
     $link->forceFill(['revoked_at' => CarbonImmutable::now()])->save();
 
@@ -414,6 +415,7 @@ it('invalidates a signed preview cookie when its preview link expires', function
 
     expect($previewCookie)->toBeInstanceOf(Cookie::class)
         ->and($previewCookie?->getExpiresTime())->toBeLessThanOrEqual($link->expires_at->timestamp);
+    throw_unless($previewCookie instanceof Cookie, RuntimeException::class, 'Expected a preview cookie.');
 
     CarbonImmutable::setTestNow('2026-07-12 12:11:00');
 

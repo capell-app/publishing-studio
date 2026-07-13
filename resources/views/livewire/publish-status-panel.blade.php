@@ -23,10 +23,24 @@
     </div>
 
     <div class="space-y-3 px-4 py-3 text-sm">
-        @include ('capell-admin::livewire.partials.publish-status-rows', [
-            'dateFormat' => $dateFormat,
-            'state' => $state,
-        ])
+        @if ($state->isDraft && $state->contextName !== null)
+            <div>
+                {{ __('capell-admin::publish_panel.status_draft_in_workspace', ['workspace' => $state->contextName]) }}
+            </div>
+            <div>
+                {{ __('capell-admin::publish_panel.workspace') }}: {{ $state->contextName }}
+            </div>
+        @elseif ($state->publishedAt !== null)
+            <div>
+                {{ __('capell-admin::publish_panel.published_on') }} {{ $state->publishedAt->format($dateFormat) }}
+            </div>
+        @endif
+
+        @if ($state->unpublishAt !== null)
+            <div>
+                {{ __('capell-admin::publish_panel.will_unpublish') }} {{ $state->unpublishAt->format($dateFormat) }}
+            </div>
+        @endif
 
         {{-- Preview URL --}}
         @if ($state->previewUrl !== null)

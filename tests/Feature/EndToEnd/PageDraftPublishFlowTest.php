@@ -5,16 +5,21 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Facades\CapellPublishingStudio;
+use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Support\PublishingStudioManager;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
@@ -25,8 +30,10 @@ beforeEach(function (): void {
     CapellPublishingStudio::clearResolvedInstance(PublishingStudioManager::class);
 
     Role::findOrCreate('super_admin');
+    Permission::findOrCreate(PublishingStudioPermission::PublishWorkspace->value);
     $adminUser = $this->createUser();
     $adminUser->assignRole('super_admin');
+    $adminUser->givePermissionTo(PublishingStudioPermission::PublishWorkspace->value);
     $this->actingAs($adminUser);
 });
 
@@ -56,18 +63,28 @@ it('runs the full live -> draft -> publish cycle', function (): void {
     // this happens via the approval flow (see Task 5).
     $workspace->update(['status' => WorkspaceStatusEnum::Approved]);
 
-    // Step 2: publish the draft
-    $workspace->runInContext(function () use ($draft): void {
-        Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
-            ->assertActionVisible('publish')
-            ->callAction('publish')
-            ->assertNotified();
+    // Step 2: publish through the domain service. Filament action behaviour
+    // is covered separately by PublishPageActionTest; this lifecycle test must
+    // not depend on process-global Filament action registry state.
+    $version = $workspace->runInContext(function () use ($workspace): Version {
+        $actor = $this->authenticatedUser();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $actor->unsetRelation('permissions')->unsetRelation('roles');
+        $freshWorkspace = publishingStudioTestInstance($workspace->fresh(), Workspace::class);
+
+        expect($actor->can('publish', $freshWorkspace))->toBeTrue();
+
+        return resolve(Publisher::class)->publish($freshWorkspace, $actor);
     });
+
+    $version = publishingStudioTestInstance($version, Version::class);
 
     // Step 3: the page should now be live, the workspace published
     $freshWorkspace = publishingStudioTestInstance($workspace->fresh(), Workspace::class);
 
     expect(Page::query()->where('uuid', $page->uuid)->where('workspace_id', 0)->exists())->toBeTrue()
+        ->and($version->is_live)->toBeTrue()
+        ->and($version->source_workspace_id)->toBe($workspace->getKey())
         ->and($freshWorkspace->status)->toBe(WorkspaceStatusEnum::Published);
 });
 

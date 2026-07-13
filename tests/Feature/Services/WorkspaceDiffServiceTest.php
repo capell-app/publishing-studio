@@ -142,9 +142,10 @@ it('presents meaningful editor fields without internal identifiers or tree metad
     ]]);
 
     $presented = (new WorkspaceDiffPresenter)->present($diffs)->sole();
+    throw_unless(is_array($presented), RuntimeException::class, 'Expected a presented workspace diff.');
 
     expect($presented['label'])->toBe('Workspace Draftable Fixture: Draft title')
         ->and($presented['attributes'])->toHaveKey('name')
-        ->and($presented['attributes']['name']['label'])->toBe('Name')
+        ->and(data_get($presented, 'attributes.name.label'))->toBe('Name')
         ->and($presented['attributes'])->not->toHaveKeys(['uuid', '_lft', 'admin', 'created_by', 'meta', 'site_id']);
 });

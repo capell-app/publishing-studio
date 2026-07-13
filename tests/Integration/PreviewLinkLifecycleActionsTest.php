@@ -18,6 +18,7 @@ it('revoke action sets revoked_at and makes the link unusable', function (): voi
     $actor = auth()->user();
 
     expect($actor)->toBeInstanceOf(Authenticatable::class);
+    throw_unless($actor instanceof Authenticatable, RuntimeException::class, 'Expected an authenticated actor.');
 
     $link = PreviewLink::query()->create([
         'workspace_id' => $workspace->id,
@@ -45,6 +46,7 @@ it('extend action adds minutes to the existing expires_at and leaves the token u
     $actor = auth()->user();
 
     expect($actor)->toBeInstanceOf(Authenticatable::class);
+    throw_unless($actor instanceof Authenticatable, RuntimeException::class, 'Expected an authenticated actor.');
     $originalToken = PreviewLink::generateToken();
     $originalExpiresAt = CarbonImmutable::now()->addHour();
 
@@ -72,6 +74,7 @@ it('extend action bases the new expiry on the current expires_at, not on now', f
     $actor = auth()->user();
 
     expect($actor)->toBeInstanceOf(Authenticatable::class);
+    throw_unless($actor instanceof Authenticatable, RuntimeException::class, 'Expected an authenticated actor.');
 
     $originalExpiresAt = CarbonImmutable::now()->addHours(2);
 

@@ -46,12 +46,19 @@ Release Workspaces are the campaign-shaped form of the same workflow: editors gr
 
 ## Annotated Workflow Screenshots
 
-These screenshots and the [captioned 20-second workflow proof](videos/workflow/publishing-workflow.mp4)
-were captured from the working local Capell admin. Read the
-[captions](videos/workflow/publishing-workflow.srt) without video, or inspect the
-[proof manifest](videos/workflow/manifest.json) for capture source, duration,
-and redaction review. They support the automated workflow tests; they do not
-replace them.
+These screenshots and the captioned 20-second workflow proof were captured from
+the working local Capell admin.
+
+<video controls preload="metadata" width="1280">
+  <source src="https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.mp4" type="video/mp4" />
+  <track kind="captions" src="https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.srt" srclang="en" label="English" default />
+  <a href="https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.mp4">Watch the Publishing Studio workflow proof</a>.
+</video>
+
+Read the [captions](https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.srt)
+without video, or inspect the [proof manifest](https://docs.capell.app/packages/publishing-studio/videos/workflow/manifest.json)
+for capture source, duration, and redaction review. The evidence supports the
+automated workflow tests; it does not replace them.
 
 ### 1. Workflow Dashboard
 

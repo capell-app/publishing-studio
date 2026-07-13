@@ -87,14 +87,13 @@ final class ResolveWorkspaceContext
                 $link = $request->attributes->get(self::REQUEST_PREVIEW_LINK_ATTRIBUTE);
 
                 if ($link instanceof PreviewLink) {
-                    $expiresAt = min(
-                        $link->expires_at->timestamp,
-                        CarbonImmutable::now()->addMinutes(self::COOKIE_TTL_MINUTES)->timestamp,
-                    );
+                    $linkExpiresAt = $link->expires_at->timestamp;
+                    $cookieExpiresAt = CarbonImmutable::now()->addMinutes(self::COOKIE_TTL_MINUTES)->timestamp;
+                    $expiresAt = $linkExpiresAt < $cookieExpiresAt ? $linkExpiresAt : $cookieExpiresAt;
 
                     $response->headers->setCookie(
                         Cookie::create(self::COOKIE_NAME, $cookieValue)
-                            ->withExpires($expiresAt)
+                            ->withExpires(CarbonImmutable::createFromTimestamp($expiresAt))
                             ->withSecure($request->isSecure())
                             ->withHttpOnly(true)
                             ->withSameSite('lax'),

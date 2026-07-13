@@ -6,13 +6,13 @@ namespace Capell\PublishingStudio\Filament\Widgets;
 
 use Capell\Admin\Data\MessageData;
 use Capell\Admin\Enums\AlertTypeEnum;
-use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Widgets\ResourceAlertsFilamentWidget;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\PublishStatusEnum;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\HtmlCache\Actions\ClearCachedUrlsForModelAction;
@@ -23,6 +23,7 @@ use Filament\Notifications\Notification;
 use Filament\Support\Enums\Size;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
 {
@@ -54,6 +55,10 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
                 $record = $this->pageRecord();
 
                 if (! $record instanceof Page) {
+                    return;
+                }
+
+                if (! self::hasHtmlCacheIntegration()) {
                     return;
                 }
 
@@ -103,6 +108,10 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
 
     protected static function getCachedPage(Pageable $page): ?CachedModelUrl
     {
+        if (! self::hasHtmlCacheIntegration()) {
+            return null;
+        }
+
         return CachedModelUrl::query()
             ->where('cacheable_type', $page->getMorphClass())
             ->where('cacheable_id', $page->getKey())
@@ -239,6 +248,14 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
         return $this->resolvedRecord;
     }
 
+    private static function hasHtmlCacheIntegration(): bool
+    {
+        return CapellCore::isPackageInstalled('capell-app/html-cache')
+            && Schema::hasTable('cached_model_urls')
+            && class_exists(CachedModelUrl::class)
+            && class_exists(ClearCachedUrlsForModelAction::class);
+    }
+
     private function hydratePageRecord(Page $page): Page
     {
         $page->load([
@@ -301,7 +318,7 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
      */
     private function getResource(): string
     {
-        $resource = GetResourceFromBlueprintAction::run(ResourceEnum::Page, $this->pageRecord()?->type);
+        $resource = GetResourceFromBlueprintAction::run($this->pageRecord()?->type);
 
         return is_string($resource) && is_a($resource, PageResource::class, true) ? $resource : PageResource::class;
     }

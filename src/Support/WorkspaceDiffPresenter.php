@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 final class WorkspaceDiffPresenter
 {
     /** @var list<string> */
-    private const INTERNAL_FIELDS = [
+    private const array INTERNAL_FIELDS = [
         'id',
         'uuid',
         '_lft',
@@ -33,28 +33,51 @@ final class WorkspaceDiffPresenter
     ];
 
     /**
-     * @param  Collection<int, array<string, mixed>>  $diffs
-     * @return Collection<int, array<string, mixed>>
+     * @param  iterable<int, mixed>  $diffs
+     * @return Collection<int, non-empty-array<string, mixed>>
      */
-    public function present(Collection $diffs): Collection
+    public function present(iterable $diffs): Collection
     {
-        return $diffs->map(function (array $diff): array {
-            $attributes = collect($diff['attributes'])
-                ->reject(fn (array $attribute, string $field): bool => $this->isInternalField($field))
-                ->reject(fn (array $attribute): bool => $attribute['status'] === 'added'
-                    && in_array($attribute['value'] ?? null, [null, '', []], true))
-                ->map(fn (array $attribute, string $field): array => [
-                    ...$attribute,
-                    'label' => $this->fieldLabel($field),
-                ])
-                ->all();
+        $presented = [];
 
-            return [
-                ...$diff,
-                'label' => $this->recordLabel($diff, $attributes),
-                'attributes' => $attributes,
-            ];
-        })->filter(fn (array $diff): bool => $diff['attributes'] !== [])->values();
+        foreach ($diffs as $diff) {
+            if (! is_array($diff)) {
+                continue;
+            }
+
+            $rawAttributes = $diff['attributes'] ?? [];
+            $attributes = [];
+
+            if (is_array($rawAttributes)) {
+                foreach ($rawAttributes as $field => $attribute) {
+                    if (! is_string($field) || ! is_array($attribute) || $this->isInternalField($field)) {
+                        continue;
+                    }
+
+                    if (($attribute['status'] ?? null) === 'added' && in_array($attribute['value'] ?? null, [null, '', []], true)) {
+                        continue;
+                    }
+
+                    $attributes[$field] = [...$attribute, 'label' => $this->fieldLabel($field)];
+                }
+            }
+
+            if ($attributes === []) {
+                continue;
+            }
+
+            $presentedDiff = [];
+            foreach ($diff as $key => $value) {
+                if (is_string($key)) {
+                    $presentedDiff[$key] = $value;
+                }
+            }
+            $presentedDiff['label'] = $this->recordLabel($diff, $attributes);
+            $presentedDiff['attributes'] = $attributes;
+            $presented[] = $presentedDiff;
+        }
+
+        return collect($presented)->map(fn (array $diff): array => $this->normalizePresentedDiff($diff));
     }
 
     public function isInternalField(string $field): bool
@@ -72,13 +95,22 @@ final class WorkspaceDiffPresenter
     }
 
     /**
+     * @param  non-empty-array<string, mixed>  $diff
+     * @return non-empty-array<string, mixed>
+     */
+    private function normalizePresentedDiff(array $diff): array
+    {
+        return $diff;
+    }
+
+    /**
      * @param  array<string, mixed>  $diff
      * @param  array<string, array<string, mixed>>  $attributes
      */
     private function recordLabel(array $diff, array $attributes): string
     {
-        $model = $diff['model'];
-        $modelLabel = is_a($model, Model::class, true)
+        $model = $diff['model'] ?? null;
+        $modelLabel = (is_object($model) || is_string($model)) && is_a($model, Model::class, true)
             ? Str::headline(class_basename($model))
             : __('capell-publishing-studio::compare.content_record');
 

@@ -18,6 +18,7 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\RebaseReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Container\Container;
+use Illuminate\Events\Dispatcher;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -43,6 +44,7 @@ final class PublishingStudioReportDataTest extends TestCase
                 return $key . ':' . json_encode($replace, JSON_THROW_ON_ERROR);
             }
         });
+        Workspace::setEventDispatcher(new Dispatcher(new Container));
     }
 
     public function test_page_publish_state_reports_workspace_publication_and_label_state(): void

@@ -46,9 +46,14 @@ it('promotes only truthful live Publishing Studio evidence', function (): void {
     expect($requiredEvidenceIds)->toBe([
         'editorial-timeline-dashboard',
         'editor-responsibility',
+        'live-preview',
         'preview-link-management',
+        'compare-readiness',
+        'approval-history',
         'scheduled-publishing',
         'stale-drafts',
+        'activity-history',
+        'rollback-restore',
     ])
         ->and($marketplacePaths)->toBe([
             'docs/assets/marketplace/extension-card.jpg',

@@ -97,10 +97,6 @@ final class WorkspaceAccess
             return collect();
         }
 
-        if (! $siteIds instanceof Collection) {
-            return collect();
-        }
-
         return $siteIds;
     }
 
