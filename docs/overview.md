@@ -39,9 +39,9 @@ Open **Publishing Studio** in the admin. Start in a release workspace, then use 
 
 ## See the workflow
 
-Use the [step-by-step workflow guide](publishing-workflow.md), watch the
-[captioned 20-second workflow proof](videos/workflow/publishing-workflow.mp4),
-or inspect the [proof manifest](videos/workflow/manifest.json).
+[Watch the captioned 20-second Publishing Studio workflow proof](https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.mp4),
+then use the detailed workflow guide for the responsibilities and controls at
+each stage.
 
 ---
 
