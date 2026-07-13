@@ -4,7 +4,7 @@
 
 ## What This Plugin Adds
 
-Publishing Studio is an **Available**, **Schema-owning** Capell package in the **Capell Publishing Pro** product group. It ships as `capell-app/publishing-studio` and extends these surfaces: admin, console.
+Publishing Studio is an **Available**, **Schema-owning** Capell package in the **Capell Publishing** product group. It ships as `capell-app/publishing-studio` and extends these surfaces: admin, console.
 
 Publishing Studio is Capell's premium editorial workflow. Every change happens in a copy-on-write workspace that stays invisible to visitors until it's approved and published as a single atomic, versioned release - so the live site is never half-edited. Built-in publish-readiness checks (accessibility, SEO meta, alt text, internal links, URL collisions, stale-draft and release-window guards) stop risky publishes before they ship, while signed, revocable preview links let stakeholders review the exact pending state. When a publish goes wrong, roll back to any prior version or restore individual entities in seconds.
 
@@ -14,7 +14,7 @@ Status details:
 
 - Status: Available
 - Tier: premium
-- Bundle: publishing-pro
+- Bundle: publishing
 - Composer package: `capell-app/publishing-studio`
 - Namespace: `Capell\PublishingStudio`
 - Theme key: not applicable
@@ -29,7 +29,9 @@ Status details:
 
 Screenshot contract: `docs/screenshots.json`.
 
-[Watch the captioned 20-second workflow proof](https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.mp4), read its [captions](https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.srt), or inspect the [proof manifest](https://docs.capell.app/packages/publishing-studio/videos/workflow/manifest.json).
+![Editorial timeline dashboard](docs/screenshots/editorial-timeline-dashboard.png)
+
+![Editor responsibility](docs/screenshots/editor-responsibility.png)
 
 - Editorial timeline dashboard (admin, required).
 - Editor responsibility (admin, required).
