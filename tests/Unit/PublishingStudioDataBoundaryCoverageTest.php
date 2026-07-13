@@ -129,5 +129,5 @@ it('covers scheduler token, media diff, delivery labels, and health boundaries',
         ->and(SchedulerDeliveryStateEnum::Failed->getColor())->toBe('danger')
         ->and(SchedulerDeliveryStateEnum::Completed->getColor())->toBe('success')
         ->and(SchedulerDeliveryStateEnum::Snoozed->getLabel())->toBeString()
-        ->and(PublishingStudioHealthCheck::compatibleCapellApiVersion())->toBe('^4.0');
+        ->and(PublishingStudioHealthCheck::compatibleCapellApiVersion())->toBe('^1.0');
 });
