@@ -15,7 +15,9 @@ use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\DB;
 
 use function Pest\Livewire\livewire;
 
@@ -151,10 +153,18 @@ test('scheduler retry and cancel actions require publish permission', function (
     Permission::findOrCreate(PublishingStudioPermission::ViewScheduledPublishingPage->value);
     Permission::findOrCreate(InstallWorkspaceRolesAction::PERMISSION_PUBLISH);
 
-    $viewer = test()->createUserWithPermission(PublishingStudioPermission::ViewScheduledPublishingPage->value);
+    $viewer = publishingStudioTestInstance(
+        test()->createUserWithPermission(PublishingStudioPermission::ViewScheduledPublishingPage->value),
+        User::class,
+    );
     $site = Site::factory()->create(['name' => 'Scheduler Test Site']);
-    $role = Role::findOrCreate('scheduler-site-viewer', 'web');
+    $role = publishingStudioTestInstance(Role::findOrCreate('scheduler-site-viewer', 'web'), Role::class);
     $viewer->assignRoleForSite($site, $role);
+    DB::table('model_has_roles')
+        ->where('role_id', $role->getKey())
+        ->where('model_type', $viewer->getMorphClass())
+        ->where('model_id', $viewer->getKey())
+        ->update(['team_id' => $site->getKey()]);
     test()->actingAs($viewer);
 
     $workspace = Workspace::factory()->scheduled(now()->addDays(5))->create([

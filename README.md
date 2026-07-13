@@ -29,6 +29,8 @@ Status details:
 
 Screenshot contract: `docs/screenshots.json`.
 
+[Watch the captioned 20-second workflow proof](https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.mp4), read its [captions](https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.srt), or inspect the [proof manifest](https://docs.capell.app/packages/publishing-studio/videos/workflow/manifest.json).
+
 ![Editorial timeline dashboard](docs/screenshots/editorial-timeline-dashboard.png)
 
 ![Editor responsibility](docs/screenshots/editor-responsibility.png)

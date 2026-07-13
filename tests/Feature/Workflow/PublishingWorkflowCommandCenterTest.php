@@ -6,6 +6,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowAttentionItemsAction;
 use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowCommandCenterAction;
+use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowActionData;
 use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowPanelData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -163,9 +164,13 @@ it('shows review reminders from the active site scope in the scheduling panel', 
         ->flatMap(fn (PublishingWorkflowPanelData $panel): array => $panel->actions)
         ->firstWhere('label', 'Review reminders');
 
-    expect($reviewReminders)
-        ->not->toBeNull()
-        ->and($reviewReminders->count)->toBe(1)
+    expect($reviewReminders)->toBeInstanceOf(PublishingWorkflowActionData::class);
+
+    if (! $reviewReminders instanceof PublishingWorkflowActionData) {
+        throw new UnexpectedValueException('The review reminders workflow action was not built.');
+    }
+
+    expect($reviewReminders->count)->toBe(1)
         ->and($reviewReminders->nextActionLabel)->toBe('Review')
         ->and(urldecode($reviewReminders->url))->toContain('tableFilters[quick][value]=review_reminders_due');
 });
