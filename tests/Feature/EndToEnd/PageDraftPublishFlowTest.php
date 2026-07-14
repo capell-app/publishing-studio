@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\SaveRecordDraftAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
@@ -120,6 +122,81 @@ it('publishes a page draft as a replacement with its stable uuid and changed dat
     expect($published->name)->toBe('Published advisory page')
         ->and((int) $published->getKey())->not->toBe($liveId)
         ->and(Page::query()->withoutGlobalScopes()->whereKey($liveId)->whereNull('deleted_at')->exists())->toBeFalse();
+});
+
+it('retargets page urls across repeated page publications', function (): void {
+    $actor = $this->authenticatedUser();
+    $original = Page::factory()->withTranslations()->create(['name' => 'Repeatable advisory page']);
+    $original->load('pageUrls');
+    $pageUrlIds = $original->pageUrls->modelKeys();
+    $originalId = (int) $original->getKey();
+    $pageUuid = $original->uuid;
+
+    $firstDraft = SaveRecordDraftAction::run(
+        $original,
+        ['name' => 'First published advisory page'],
+        $actor,
+    );
+    $firstDraft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
+    resolve(Publisher::class)->publish(
+        $firstDraft->workspace->fresh(),
+        $actor,
+        bypassWindow: true,
+        bypassChecks: true,
+    );
+    $firstPublished = Page::query()
+        ->where('uuid', $pageUuid)
+        ->where('workspace_id', 0)
+        ->firstOrFail();
+    $firstPublishedId = (int) $firstPublished->getKey();
+
+    expect(PageUrl::query()
+        ->withoutGlobalScopes()
+        ->whereIn('id', $pageUrlIds)
+        ->pluck('pageable_id')
+        ->unique()
+        ->values()
+        ->all())->toBe([$firstPublishedId]);
+
+    $secondDraft = SaveRecordDraftAction::run(
+        $firstPublished,
+        ['name' => 'Second published advisory page'],
+        $actor,
+    );
+    $secondDraft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
+    resolve(Publisher::class)->publish(
+        $secondDraft->workspace->fresh(),
+        $actor,
+        bypassWindow: true,
+        bypassChecks: true,
+    );
+    $secondPublished = Page::query()
+        ->where('uuid', $pageUuid)
+        ->where('workspace_id', 0)
+        ->firstOrFail();
+    $secondPublishedId = (int) $secondPublished->getKey();
+
+    expect($secondPublished->name)->toBe('Second published advisory page')
+        ->and($secondPublishedId)->not->toBe($firstPublishedId)
+        ->and(PageUrl::query()
+            ->withoutGlobalScopes()
+            ->whereIn('id', $pageUrlIds)
+            ->pluck('pageable_id')
+            ->unique()
+            ->values()
+            ->all())->toBe([$secondPublishedId])
+        ->and(PageUrl::query()
+            ->withoutGlobalScopes()
+            ->whereIn('pageable_id', [$originalId, $firstPublishedId])
+            ->whereNull('deleted_at')
+            ->exists())->toBeFalse();
+
+    SetupPageUrlsAction::run($secondPublished);
+
+    expect(PageUrl::query()
+        ->withoutGlobalScopes()
+        ->whereIn('id', $pageUrlIds)
+        ->count())->toBe(count($pageUrlIds));
 });
 
 it('disables publish while in review and enables after approval', function (): void {

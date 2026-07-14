@@ -254,6 +254,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
                 ->withoutGlobalScopes()
                 ->where('uuid', $draftRow->uuid)
                 ->where('workspace_id', 0)
+                ->whereNull('deleted_at')
                 ->value('id');
 
             if ($oldLiveId === null) {
