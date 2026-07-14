@@ -38,6 +38,9 @@ it('renders a recently published workspace timestamp', function (): void {
 
     livewire(WorkspaceActivityWidget::class)
         ->assertOk()
+        ->assertSee('Workspace activity')
+        ->assertSee('Pending your approval')
+        ->assertSee('Recent merges')
         ->assertSee('Northstar launch')
         ->assertSee('1 minute ago');
 });
