@@ -6,9 +6,11 @@
 
 Publishing Studio is an **Available**, **Schema-owning** Capell package in the **Capell Publishing** product group. It ships as `capell-app/publishing-studio` and extends these surfaces: admin, console.
 
-Publishing Studio is Capell's premium editorial workflow. Every change happens in a copy-on-write workspace that stays invisible to visitors until it's approved and published as a single atomic, versioned release - so the live site is never half-edited. Built-in publish-readiness checks (accessibility, SEO meta, alt text, internal links, URL collisions, stale-draft and release-window guards) stop risky publishes before they ship, while signed, revocable preview links let stakeholders review the exact pending state. When a publish goes wrong, roll back to any prior version or restore individual entities in seconds.
+Publishing Studio adds copy-on-write workspaces, review and approval, scheduled publishing, signed previews, atomic releases, revisions, and rollback.
 
-After install, admins get package-owned management or reporting surfaces inside Capell.
+Editors prepare changes away from the live record, request review, preview the workspace, schedule or publish it, and inspect publishing activity.
+
+Evidence: [`src/Actions/CopyOnWriteAction.php`](src/Actions/CopyOnWriteAction.php), [`src/Actions/CreatePageDraftWorkspaceAction.php`](src/Actions/CreatePageDraftWorkspaceAction.php), [`src/Actions/ExecuteSchedulerEventAction.php`](src/Actions/ExecuteSchedulerEventAction.php), [`tests/Feature/EndToEnd/PageDraftPublishFlowTest.php`](tests/Feature/EndToEnd/PageDraftPublishFlowTest.php), [`src/Filament/Pages/PublishingWorkflowPage.php`](src/Filament/Pages/PublishingWorkflowPage.php), [`src/Filament/Pages/ScheduledPublishingPage.php`](src/Filament/Pages/ScheduledPublishingPage.php), [`src/Filament/Pages/ActivityTrailPage.php`](src/Filament/Pages/ActivityTrailPage.php), [`src/Actions/GenerateWorkspacePreviewUrlAction.php`](src/Actions/GenerateWorkspacePreviewUrlAction.php).
 
 Status details:
 
@@ -21,9 +23,11 @@ Status details:
 
 ## Why It Matters
 
-**For developers:** The package gives developers package-owned service providers, Actions, Data objects, models, Laravel routes, Filament classes, and Blade views instead of pushing this behaviour into core or application code.
+**For developers:** Draftable records and release contributors plug into shared workspace, readiness, scheduler, revision, and cache-invalidation Actions.
 
-**For teams:** Publishing Studio turns Capell into a review-first CMS: edit any content in an isolated draft workspace, get sign-off, schedule it, and publish atomically - with one-click rollback when something breaks.
+**For teams:** Teams can separate drafting from live content, require review before release, and recover a previous version when a publication needs to be reversed.
+
+Evidence: [`src/Contracts/ReleaseWorkspaceItemContributor.php`](src/Contracts/ReleaseWorkspaceItemContributor.php), [`src/Actions/BuildReleaseWorkspaceReadinessAction.php`](src/Actions/BuildReleaseWorkspaceReadinessAction.php), [`src/Actions/RecordPublishingRevisionAction.php`](src/Actions/RecordPublishingRevisionAction.php), [`src/Actions/InvalidatePublishedWorkspaceFrontendCacheAction.php`](src/Actions/InvalidatePublishedWorkspaceFrontendCacheAction.php), [`docs/overview.admin.md`](docs/overview.admin.md), [`src/Actions/RequestReviewBulkAction.php`](src/Actions/RequestReviewBulkAction.php), [`src/Actions/ComparePublishingRevisionAction.php`](src/Actions/ComparePublishingRevisionAction.php).
 
 ## Screens And Workflow
 
@@ -61,11 +65,14 @@ Screenshot contract: `docs/screenshots.json`.
 - Livewire components: `DiffPanel`, `EditorialTimeline`, `FieldCommentThread`, `PageApprovalStatus`, `PublishStatusPanel`, `ReleaseWorkspaceSummaryPanel`, `WorkspaceApprovalHistory`, `WorkspaceContextBanner`, `WorkspaceSwitcher`.
 - Route files: `packages/publishing-studio/routes/web.php`.
 - Policies: `WorkspacePolicy`.
+- Extension contracts: `CountableReleaseWorkspaceItemContributor`, `EditorialCalendarEventContributor`, `ReleaseWorkspaceItemContributor`, `WorkspaceTableActionContributor`.
 - Events: `WorkspaceEventSubscriber`, `VersionRolledBack`, `WorkspaceEventDispatcher`, `WorkspaceStateChanged`.
 - Listeners: `SendWorkspaceStateNotification`, `StampWorkspaceOnActivity`.
 - Actions: `BuildEditorialCalendarEventsAction`, `BuildEditorialTimelineAction`, `BuildPublishReadinessAction`, `BuildReleaseWorkspaceReadinessAction`, `BuildReleaseWorkspaceSummaryAction`, `BuildSchedulerIcalFeedAction`, `BuildSchedulerRecoveryStatusAction`, `CancelSchedulerEventAction`, `ComparePublishingRevisionAction`, `CopyOnWriteAction`, `CreatePageDraftWorkspaceAction`, `CreateRecordDraftWorkspaceAction`, `and 37 more`.
 - Data objects: `MergeHistoryEntryData`, `WorkspaceActivityData`, `WorkspaceMergeData`, `WorkspaceMergeHistoryData`, `EditorialCalendarEventData`, `EditorialCalendarQueryData`, `EditorialTimelineEntryData`, `PublishReadinessData`, `ReleaseWorkspaceItemData`, `ReleaseWorkspaceReadinessData`, `ReleaseWorkspaceSummaryData`, `SavedRecordDraftData`, `and 6 more`.
 - Command signatures: `capell:publishing-studio:load-test`, `capell:publishing-studio:prune`.
+- Manifest action API: `buildContentSchedulerEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction`, `buildEditorialCalendarEvents: Capell\PublishingStudio\Actions\BuildEditorialCalendarEventsAction`, `buildSchedulerIcalFeed: Capell\PublishingStudio\Actions\BuildSchedulerIcalFeedAction`, `buildVisibleContentSchedulerEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleContentSchedulerEventsAction`, `buildVisibleEditorialCalendarEvents: Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleEditorialCalendarEventsAction`, `cancelSchedulerEvent: Capell\PublishingStudio\Actions\CancelSchedulerEventAction`, `createSchedulerIcalToken: Capell\PublishingStudio\Actions\CreateSchedulerIcalTokenAction`, `executeSchedulerEvent: Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction`, `install: Capell\PublishingStudio\Actions\InstallPublishingStudioPackageAction`, `runDueSchedulerEvents: Capell\PublishingStudio\Actions\RunDueSchedulerEventsAction`, `setWorkspaceSchedulerMetadata: Capell\PublishingStudio\Actions\SetWorkspaceSchedulerMetadataAction`, `syncWorkspaceSchedulerEvents: Capell\PublishingStudio\Actions\SyncWorkspaceSchedulerEventsAction`, `and 1 more`.
+- Scheduled commands: `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute)`, `capell:publishing-studio:prune`.
 - Console command classes: `InstallCommand`, `LoadTestPublishingStudioCommand`, `PruneAbandonedPublishingStudioCommand`.
 - Manifest contributions: `admin-page: Capell\PublishingStudio\Manifest\ActivityTrailPageContribution`, `admin-page: Capell\PublishingStudio\Manifest\PublishingWorkflowPageContribution`, `admin-page: Capell\PublishingStudio\Manifest\ScheduledPublishingPageContribution`, `admin-page: Capell\PublishingStudio\Manifest\StaleDraftsPageContribution`, `admin-resource: Capell\PublishingStudio\Manifest\PublishingStudioAdminResourcesContribution`, `console-command: Capell\PublishingStudio\Manifest\PublishingStudioConsoleCommandsContribution`, `dashboard-widget: Capell\PublishingStudio\Manifest\PublishingStudioDashboardFilamentWidgetsContribution`, `health-check: Capell\PublishingStudio\Manifest\PublishingStudioHealthContribution`, `model: Capell\PublishingStudio\Manifest\PublishingStudioModelsContribution`, `overview-stat: Capell\PublishingStudio\Manifest\ContentSchedulerOverviewStatsContribution`, `route: Capell\PublishingStudio\Manifest\PublishingStudioRoutesContribution`, `scheduled-job: Capell\PublishingStudio\Manifest\PublishingStudioPruneScheduleContribution`, `scheduled-job: Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution`, `setting: Capell\PublishingStudio\Manifest\PublishingStudioSettingsContribution`, `workflow-attention: Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowAttentionItemsAction`.
 - Health checks: `Capell\PublishingStudio\Health\PublishingStudioHealthCheck`.
@@ -75,28 +82,32 @@ Screenshot contract: `docs/screenshots.json`.
 
 - Required tables: `preview_links`, `workspaces`, `versions`, `workspace_approvals`, `workspace_field_comments`, `workspace_review_assignments`, `publishing_revisions`, `publishing_scheduler_events`, `publishing_scheduler_deliveries`, `publishing_scheduler_ical_tokens`.
 - Models: `PreviewLink`, `PublishingRevision`, `SchedulerDelivery`, `SchedulerEvent`, `SchedulerIcalToken`, `Version`, `Workspace`, `WorkspaceApproval`, `WorkspaceFieldComment`, `WorkspaceReviewAssignment`.
-- Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`, `2026_07_12_000000_widen_preview_link_token_before_encryption.php`, `2026_07_12_000001_protect_preview_link_tokens.php`, `2026_07_12_000002_widen_preview_link_token_storage.php`.
+- Core record references in migrations: `sites via site_id`, `languages via language_id`.
+- Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `and 4 more`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
-- Deletion/retention behaviour: Docs gap unless the package has an explicit pruning command, retention setting, or tested cascade path.
+- Deletion/retention behaviour: migrations declare cascade-on-delete relationships and null-on-delete relationships; retention is scheduled through `capell:publishing-studio:prune`.
 
 ## Install Impact
 
-- Admin navigation: adds package-owned Filament classes when registered.
+- Required packages: `capell-app/admin`, `capell-app/core`, `capell-app/html-cache`, `capell-app/migration-assistant`, `capell-app/navigation`.
+- Admin navigation: declares `admin-page: ActivityTrailPageContribution`, `admin-page: PublishingWorkflowPageContribution`, `admin-page: ScheduledPublishingPageContribution`, `admin-page: StaleDraftsPageContribution`, `admin-resource: PublishingStudioAdminResourcesContribution`; each Filament page or resource controls its own navigation visibility.
+- Admin/editor extensions: `dashboard-widget: PublishingStudioDashboardFilamentWidgetsContribution`, `overview-stat: ContentSchedulerOverviewStatsContribution`, `workflow-attention: BuildPublishingWorkflowAttentionItemsAction`.
 - Permissions: `submit_workspace_for_approval`, `approve_workspace`, `publish_workspace`, `rollback_workspace`, `publish_outside_release_window`, `View:ActivityTrailPage`, `View:PublishingWorkflowPage`, `View:ScheduledPublishingPage`, `View:StaleDraftsPage`.
-- Public routes: route files exist and must be reviewed before public enablement.
+- Public routes: loads `routes/web.php`; registers `PublishingStudioRoutesContribution`.
 - Database changes: package migrations are declared.
+- Config: `config/publishing-studio.php`.
 - Settings: `Capell\PublishingStudio\Settings\PublishingStudioSettings`.
-- Queues or schedules: none detected in standard package paths.
+- Queues or schedules: scheduled commands `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute)`, `capell:publishing-studio:prune`.
 - Cache tags: none declared.
 - Commands: `capell:publishing-studio:load-test`, `capell:publishing-studio:prune`.
 
 ## Common Pitfalls
 
+- Keep required Capell packages on compatible v4 releases: `capell-app/admin`, `capell-app/core`, `capell-app/html-cache`, `capell-app/migration-assistant`, `capell-app/navigation`.
 - Run migrations before opening package resources or public routes.
-- Configure package settings before testing production-like workflows.
-- Review route middleware, throttling, signed URLs, and public-output safety before exposing routes.
-- Run package commands from the host app; in this repository use `vendor/bin/pest` for package tests.
-- Keep `composer.json`, `composer.local.json`, `capell.json`, docs, screenshots, and tests aligned when the package surface changes.
+- Review package configuration before production-like verification: `config/publishing-studio.php`, `Capell\PublishingStudio\Settings\PublishingStudioSettings`.
+- Review middleware, throttling, signatures, and public-output safety in `routes/web.php` before exposing routes.
+- Register the host scheduler so these declared commands run at their documented frequencies: `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute)`, `capell:publishing-studio:prune`.
 
 ## Troubleshooting
 
@@ -105,18 +116,21 @@ Screenshot contract: `docs/screenshots.json`.
 | Package surface is missing after install | Provider or manifest is not loaded | Confirm `capell.json`, package `composer.json`, and provider registration | Reinstall the package, refresh Composer autoload, and clear host caches |
 | Admin screen or command fails on missing table | Package migrations have not run | Check the tables listed in `Data Model` | Run host migrations and rerun the focused package test |
 | Route returns unexpected output | Route cache, middleware, or signed URL setup does not match the package route file | Check the route files listed in `Technical Shape` | Clear route cache and verify middleware before exposing public routes |
-| Background work does not run | Queue worker or scheduled command is not active | Check package jobs, commands, and host scheduler configuration | Start the queue or scheduler, then run the focused command or package test |
+| Background work does not run | Queue worker or declared schedule is not active | Check the jobs and scheduled commands listed in `Technical Shape` | Start the queue worker or host scheduler, then run the focused command or package test |
 
 ## Quick Start
 
 1. Install the package: `composer require capell-app/publishing-studio`.
 2. Run the required setup: `php artisan migrate`.
-3. Open the related Capell admin surface and verify Publishing Studio appears.
+3. Open the Editorial timeline dashboard and confirm the admin workflow loads.
 
 ## Next Steps
 
 - [Package docs](docs/README.md)
 - [Overview](docs/overview.md)
+- [Admin guide](docs/admin-guide.md)
+- Configuration files: [`config/publishing-studio.php`](config/publishing-studio.php).
+- [Troubleshooting](#troubleshooting)
 - [Screenshot contract](docs/screenshots.json)
 - [Marketplace assets](docs/assets/marketplace/)
 - [Capell content language plan](../../docs/CONTENT_LANGUAGE_PLAN.md)
