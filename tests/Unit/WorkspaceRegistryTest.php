@@ -53,6 +53,7 @@ it('default cloneInto replicates and stamps the workspace_id', function (): void
 
     $originalPage = new Page;
     $originalPage->setAttribute('name', 'Homepage');
+    $originalPage->setAttribute('uuid', '8c4ecafa-84cb-4e41-b36d-ec2f8b97a825');
     $originalPage->setAttribute('workspace_id', 0);
 
     $clonedPage = WorkspaceRegistry::get(Page::class)->cloneInto($originalPage, $workspace);
@@ -60,6 +61,7 @@ it('default cloneInto replicates and stamps the workspace_id', function (): void
     expect($clonedPage)->toBeInstanceOf(Page::class)
         ->and($clonedPage->getAttribute('workspace_id'))->toBe(99)
         ->and($clonedPage->getAttribute('name'))->toBe('Homepage')
+        ->and($clonedPage->getAttribute('uuid'))->toBe('8c4ecafa-84cb-4e41-b36d-ec2f8b97a825')
         ->and($clonedPage->exists)->toBeFalse();
 });
 

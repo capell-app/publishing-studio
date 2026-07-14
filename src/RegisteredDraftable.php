@@ -56,7 +56,13 @@ final readonly class RegisteredDraftable
 
     private function defaultClone(Model $source, Workspace $workspace): Model
     {
+        $sourceUuid = $source->getAttribute('uuid');
         $clone = $source->replicate();
+
+        if (is_string($sourceUuid) && $sourceUuid !== '') {
+            $clone->setAttribute('uuid', $sourceUuid);
+        }
+
         $clone->setAttribute('workspace_id', $workspace->id);
 
         return $clone;

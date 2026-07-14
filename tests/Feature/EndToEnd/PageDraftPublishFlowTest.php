@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Actions\SaveRecordDraftAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
@@ -86,6 +87,39 @@ it('runs the full live -> draft -> publish cycle', function (): void {
         ->and($version->is_live)->toBeTrue()
         ->and($version->source_workspace_id)->toBe($workspace->getKey())
         ->and($freshWorkspace->status)->toBe(WorkspaceStatusEnum::Published);
+});
+
+it('publishes a page draft as a replacement with its stable uuid and changed data', function (): void {
+    $actor = $this->authenticatedUser();
+    $live = Page::factory()->withTranslations()->create(['name' => 'Original advisory page']);
+    $liveId = (int) $live->getKey();
+    $liveUuid = $live->uuid;
+
+    $draft = SaveRecordDraftAction::run(
+        $live,
+        ['name' => 'Published advisory page'],
+        $actor,
+    );
+
+    expect($draft->record->uuid)->toBe($liveUuid)
+        ->and($draft->record->name)->toBe('Published advisory page');
+
+    $draft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
+    resolve(Publisher::class)->publish(
+        $draft->workspace->fresh(),
+        $actor,
+        bypassWindow: true,
+        bypassChecks: true,
+    );
+
+    $published = Page::query()
+        ->where('uuid', $liveUuid)
+        ->where('workspace_id', 0)
+        ->firstOrFail();
+
+    expect($published->name)->toBe('Published advisory page')
+        ->and((int) $published->getKey())->not->toBe($liveId)
+        ->and(Page::query()->withoutGlobalScopes()->whereKey($liveId)->whereNull('deleted_at')->exists())->toBeFalse();
 });
 
 it('disables publish while in review and enables after approval', function (): void {
