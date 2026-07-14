@@ -6,7 +6,6 @@ namespace Capell\PublishingStudio\Filament\Widgets;
 
 use Capell\Admin\Data\MessageData;
 use Capell\Admin\Enums\AlertTypeEnum;
-use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Widgets\ResourceAlertsFilamentWidget;
@@ -322,7 +321,6 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
     {
         $record = $this->pageRecord();
         $resource = GetResourceFromBlueprintAction::run(
-            ResourceEnum::Page,
             $record instanceof Blueprintable ? $record->getBlueprint() : null,
         );
 
