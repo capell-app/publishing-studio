@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityFilamentWidget as WorkspaceActivityWidget;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 
 use function Pest\Livewire\livewire;
@@ -23,4 +24,20 @@ it('renders for an admin', function (): void {
     $this->actingAs($user);
 
     livewire(WorkspaceActivityWidget::class)->assertOk();
+});
+
+it('renders a recently published workspace timestamp', function (): void {
+    $user = $this->createUser();
+    $user->assignRole('super_admin');
+    Workspace::factory()->published()->create([
+        'name' => 'Northstar launch',
+        'published_at' => now()->subMinute(),
+    ]);
+
+    $this->actingAs($user);
+
+    livewire(WorkspaceActivityWidget::class)
+        ->assertOk()
+        ->assertSee('Northstar launch')
+        ->assertSee('1 minute ago');
 });

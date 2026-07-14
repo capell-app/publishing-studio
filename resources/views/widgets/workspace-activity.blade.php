@@ -64,7 +64,7 @@
                                     datetime="{{ $merge->publishedAt }}"
                                     class="shrink-0 text-xs text-gray-400"
                                 >
-                                    {{ Carbon::parse($merge->publishedAt)->diffForHumans() }}
+                                    {{ \Illuminate\Support\Carbon::parse($merge->publishedAt)->diffForHumans() }}
                                 </time>
                             </div>
                         @endforeach
