@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Filament\Widgets;
 
 use Capell\Admin\Data\MessageData;
 use Capell\Admin\Enums\AlertTypeEnum;
+use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Widgets\ResourceAlertsFilamentWidget;
@@ -13,6 +14,7 @@ use Capell\Core\Actions\GetResourceFromBlueprintAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\PublishStatusEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Contracts\Blueprintable;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\HtmlCache\Actions\ClearCachedUrlsForModelAction;
@@ -318,7 +320,11 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
      */
     private function getResource(): string
     {
-        $resource = GetResourceFromBlueprintAction::run($this->pageRecord()?->type);
+        $record = $this->pageRecord();
+        $resource = GetResourceFromBlueprintAction::run(
+            ResourceEnum::Page,
+            $record instanceof Blueprintable ? $record->getBlueprint() : null,
+        );
 
         return is_string($resource) && is_a($resource, PageResource::class, true) ? $resource : PageResource::class;
     }
