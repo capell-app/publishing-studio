@@ -1,0 +1,39 @@
+{
+    "whatThisPluginAdds": {
+        "text": "Publishing Studio adds copy-on-write workspaces, review and approval, scheduled publishing, signed previews, atomic releases, revisions, and rollback.",
+        "evidence": [
+            "src/Actions/CopyOnWriteAction.php",
+            "src/Actions/CreatePageDraftWorkspaceAction.php",
+            "src/Actions/ExecuteSchedulerEventAction.php",
+            "tests/Feature/EndToEnd/PageDraftPublishFlowTest.php"
+        ]
+    },
+    "surfaceOutcome": {
+        "text": "Editors prepare changes away from the live record, request review, preview the workspace, schedule or publish it, and inspect publishing activity.",
+        "evidence": [
+            "src/Filament/Pages/PublishingWorkflowPage.php",
+            "src/Filament/Pages/ScheduledPublishingPage.php",
+            "src/Filament/Pages/ActivityTrailPage.php",
+            "src/Actions/GenerateWorkspacePreviewUrlAction.php"
+        ]
+    },
+    "whyItMatters": {
+        "developers": {
+            "text": "Draftable records and release contributors plug into shared workspace, readiness, scheduler, revision, and cache-invalidation Actions.",
+            "evidence": [
+                "src/Contracts/ReleaseWorkspaceItemContributor.php",
+                "src/Actions/BuildReleaseWorkspaceReadinessAction.php",
+                "src/Actions/RecordPublishingRevisionAction.php",
+                "src/Actions/InvalidatePublishedWorkspaceFrontendCacheAction.php"
+            ]
+        },
+        "teams": {
+            "text": "Teams can separate drafting from live content, require review before release, and recover a previous version when a publication needs to be reversed.",
+            "evidence": [
+                "docs/overview.admin.md",
+                "src/Actions/RequestReviewBulkAction.php",
+                "src/Actions/ComparePublishingRevisionAction.php"
+            ]
+        }
+    }
+}

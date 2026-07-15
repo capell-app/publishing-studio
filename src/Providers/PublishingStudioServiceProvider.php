@@ -73,6 +73,14 @@ use Spatie\Activitylog\Models\Activity;
 
 final class PublishingStudioServiceProvider extends ServiceProvider
 {
+    /** @var list<class-string<Model>> */
+    public const array ADVANCED_EDITORIAL_MODELS = [
+        Workspace::class,
+        WorkspaceApproval::class,
+        WorkspaceFieldComment::class,
+        WorkspaceReviewAssignment::class,
+    ];
+
     public static string $packageName = 'capell-app/publishing-studio';
 
     /** @var array<class-string<Model>, true> */
@@ -141,10 +149,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
             SchedulerEvent::class,
             SchedulerIcalToken::class,
             Version::class,
-            Workspace::class,
-            WorkspaceApproval::class,
-            WorkspaceFieldComment::class,
-            WorkspaceReviewAssignment::class,
+            ...self::ADVANCED_EDITORIAL_MODELS,
         ]);
 
         return $this;
