@@ -14,14 +14,16 @@ use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * @method static Collection<int, EditorialCalendarEventData> run(?CarbonInterface $startsAt = null, ?CarbonInterface $endsAt = null, list<string>|null $sourceTypes = null, list<string>|null $eventTypes = null, ?int $siteId = null, list<int>|null $siteIds = null, ?int $ownerId = null, ?string $ownerType = null, ?string $state = null, int $limit = 250)
  */
 final class BuildEditorialCalendarEventsAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     /**
      * @param  list<string>|null  $sourceTypes

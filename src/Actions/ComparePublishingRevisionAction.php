@@ -6,11 +6,13 @@ namespace Capell\PublishingStudio\Actions;
 
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Illuminate\Database\Eloquent\Model;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class ComparePublishingRevisionAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     /**
      * @return array{

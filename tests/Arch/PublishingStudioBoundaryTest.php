@@ -20,17 +20,48 @@ it('owns the advanced editorial collaboration models', function (): void {
 });
 
 it('contributes workflow attention through the foundation manifest contract', function (): void {
+    $manifestJson = file_get_contents(dirname(__DIR__, 2) . '/capell.json');
+
+    if (! is_string($manifestJson)) {
+        throw new RuntimeException('Unable to read the Publishing Studio manifest.');
+    }
+
     $manifest = json_decode(
-        file_get_contents(dirname(__DIR__, 2) . '/capell.json'),
+        $manifestJson,
         true,
         flags: JSON_THROW_ON_ERROR,
     );
-    $workflowContribution = collect($manifest['contributes'] ?? [])->firstWhere('type', 'workflow-attention');
+
+    if (! is_array($manifest)) {
+        throw new RuntimeException('Expected the Publishing Studio manifest to decode to an object.');
+    }
+
+    $contributions = $manifest['contributes'] ?? null;
+    $dependencies = $manifest['dependencies'] ?? null;
+
+    if (! is_array($contributions) || ! is_array($dependencies)) {
+        throw new RuntimeException('Expected the Publishing Studio manifest to declare contributions and dependencies.');
+    }
+
+    $workflowContribution = collect($contributions)->first(
+        static fn (mixed $contribution): bool => is_array($contribution)
+            && ($contribution['type'] ?? null) === 'workflow-attention',
+    );
+
+    if (! is_array($workflowContribution)) {
+        throw new RuntimeException('Expected a workflow-attention manifest contribution.');
+    }
+
+    $requirements = $dependencies['requires'] ?? null;
+
+    if (! is_array($requirements)) {
+        throw new RuntimeException('Expected the Publishing Studio manifest to declare required packages.');
+    }
 
     expect($workflowContribution)->toBeArray()
         ->and($workflowContribution['class'] ?? null)->toBe(BuildPublishingWorkflowAttentionItemsAction::class)
-        ->and(is_subclass_of(BuildPublishingWorkflowAttentionItemsAction::class, ContributesWorkflowAttention::class))->toBeTrue()
-        ->and($manifest['dependencies']['requires'] ?? [])->toContain('capell-app/admin', 'capell-app/core');
+        ->and((new ReflectionClass(BuildPublishingWorkflowAttentionItemsAction::class))->implementsInterface(ContributesWorkflowAttention::class))->toBeTrue()
+        ->and($requirements)->toContain('capell-app/admin', 'capell-app/core');
 });
 
 it('uses extension seams without declaring ownership of foundation publication state', function (): void {

@@ -8,12 +8,14 @@ Start at the [package README](../README.md) when deciding whether to install thi
 
 | Doc                                                             | Use it for                                                                         |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [Admin Guide](admin-guide.md)                                   | Draft, review, schedule, preview, and roll back editorial releases.               |
 | [Credits And Acknowledgements](credits-and-acknowledgements.md) | Upstream services, dependencies, and acknowledgements.                             |
+| [Extending Publishing Studio](extending-publishing-studio.md)   | Register draftable models, release workspace rows, and publish checks.             |
 | [Overview](overview.md)                                         | Package boundary, runtime surfaces, install notes, and first troubleshooting path. |
 | [Publishing Workflow](publishing-workflow.md)                   | Focused package workflow, setup, troubleshooting, or implementation details.       |
 | [Release Workspaces](release-workspaces.md)                     | Focused package workflow, setup, troubleshooting, or implementation details.       |
 
-## Read Next
+## Next
 
 | Related doc                                                     | Why                                                   |
 | --------------------------------------------------------------- | ----------------------------------------------------- |

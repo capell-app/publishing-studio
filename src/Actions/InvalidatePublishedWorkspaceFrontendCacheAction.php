@@ -7,11 +7,13 @@ namespace Capell\PublishingStudio\Actions;
 use Capell\Core\Contracts\Pageable;
 use Capell\Frontend\Support\Cache\PageCacheInvalidator;
 use Illuminate\Database\Eloquent\Model;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 class InvalidatePublishedWorkspaceFrontendCacheAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     /**
      * @param  array<class-string<Model>, array<int, int>>  $publishedModelIds

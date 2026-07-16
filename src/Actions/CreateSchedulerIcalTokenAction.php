@@ -11,11 +11,13 @@ use Capell\PublishingStudio\Models\SchedulerIcalToken;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Str;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class CreateSchedulerIcalTokenAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(Authenticatable $owner, SchedulerIcalFeedScopeEnum $scope, ?int $siteId = null): string
     {

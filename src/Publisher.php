@@ -263,7 +263,7 @@ class Publisher
         // Dispatch afterPublish event
         $dispatcher->afterPublish($workspace);
 
-        (new InvalidatePublishedWorkspaceFrontendCacheAction)->handle($publishedModelIds);
+        InvalidatePublishedWorkspaceFrontendCacheAction::run($publishedModelIds);
 
         event(new WorkspaceStateChanged($workspace, $previousStatus, $workspace->status, WorkspaceTransitionEnum::Published->value, $publishedBy, $notes));
 

@@ -12,12 +12,14 @@ use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Notifications\WorkspaceReviewReminderNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
 final class SendWorkspaceReviewReminderAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(SchedulerEvent $event): int
     {

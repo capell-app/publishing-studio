@@ -12,11 +12,13 @@ use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Schema;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class RunDueSchedulerEventsAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(int $limit = 50, bool $includePublish = true): int
     {

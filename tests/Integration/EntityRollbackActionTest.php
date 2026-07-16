@@ -58,7 +58,7 @@ it('restores the single entity row referenced by the target version', function (
 
     $target = makeVersion([WorkspaceDraftableFixture::class => [$targetRow->id]]);
 
-    $report = (new EntityRollbackAction)->handle(
+    $report = EntityRollbackAction::run(
         modelClass: WorkspaceDraftableFixture::class,
         entityUuid: $entityUuid,
         targetVersion: $target,
@@ -80,7 +80,7 @@ it('restores the single entity row referenced by the target version', function (
 it('throws when the entity is not part of the target version manifest', function (): void {
     $target = makeVersion([WorkspaceDraftableFixture::class => []]);
 
-    expect(fn (): EntityRollbackReport => (new EntityRollbackAction)->handle(
+    expect(fn (): EntityRollbackReport => EntityRollbackAction::run(
         modelClass: WorkspaceDraftableFixture::class,
         entityUuid: 'missing-uuid',
         targetVersion: $target,
@@ -98,7 +98,7 @@ it('is a no-op when the target row is already the sole live row', function (): v
 
     $target = makeVersion([WorkspaceDraftableFixture::class => [$liveRow->id]]);
 
-    $report = (new EntityRollbackAction)->handle(
+    $report = EntityRollbackAction::run(
         modelClass: WorkspaceDraftableFixture::class,
         entityUuid: $entityUuid,
         targetVersion: $target,

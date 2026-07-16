@@ -10,10 +10,12 @@ use Capell\PublishingStudio\Data\ReleaseWorkspaceItemData;
 use Capell\PublishingStudio\Data\ReleaseWorkspaceSummaryData;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\ReleaseWorkspaceItemRegistry;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 final class BuildReleaseWorkspaceSummaryAction
 {
+    use AsFake;
     use AsObject;
 
     public function handle(Workspace $workspace, int $limit = 25): ReleaseWorkspaceSummaryData

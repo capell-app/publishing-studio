@@ -7,11 +7,13 @@ namespace Capell\PublishingStudio\Actions;
 use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class SetWorkspaceSchedulerMetadataAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     /**
      * @param  array{unpublish_at?: CarbonInterface|string|null, embargo_until?: CarbonInterface|string|null, review_reminder_at?: CarbonInterface|string|null}  $metadata

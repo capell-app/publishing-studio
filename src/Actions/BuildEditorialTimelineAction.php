@@ -16,14 +16,16 @@ use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * @method static Collection<int, EditorialTimelineEntryData> run(Workspace $workspace)
  */
 final class BuildEditorialTimelineAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     /**
      * @return Collection<int, EditorialTimelineEntryData>

@@ -39,7 +39,7 @@ class PreviewLinksTable implements TableConfigurator
                             return;
                         }
 
-                        (new RevokePreviewLinkAction)->handle($record, $actor);
+                        RevokePreviewLinkAction::run($record, $actor);
 
                         Notification::make()
                             ->title(__('capell-admin::workspace.preview_link.notifications.revoked'))
@@ -62,7 +62,7 @@ class PreviewLinksTable implements TableConfigurator
                             return;
                         }
 
-                        (new ExtendPreviewLinkAction)->handle($record, 1440, $actor);
+                        ExtendPreviewLinkAction::run($record, 1440, $actor);
 
                         Notification::make()
                             ->title(__('capell-admin::workspace.preview_link.notifications.extended'))

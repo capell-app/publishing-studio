@@ -9,6 +9,7 @@ use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
@@ -18,6 +19,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  */
 class ExtendPreviewLinkAction
 {
+    use AsFake;
     use AsObject;
 
     public function handle(PreviewLink $link, int $extraMinutes, Authenticatable $actor): PreviewLink

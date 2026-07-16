@@ -35,7 +35,7 @@ beforeEach(function (): void {
 it('builds a temporary signed URL containing the workspace uuid for the home page', function (): void {
     $workspace = Workspace::factory()->create();
 
-    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
+    $url = GenerateWorkspacePreviewUrlAction::run($workspace);
 
     expect($url)
         ->toContain(ResolveWorkspaceContext::QUERY_PARAM . '=' . $workspace->uuid)
@@ -48,7 +48,7 @@ it('uses the current frontend home route when it is registered', function (): vo
 
     $workspace = Workspace::factory()->create();
 
-    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
+    $url = GenerateWorkspacePreviewUrlAction::run($workspace);
 
     expect(parse_url($url, PHP_URL_PATH))->toBe('/home-route-preview');
 });
@@ -59,7 +59,7 @@ it('uses the configured preview home route when it is registered', function (): 
 
     $workspace = Workspace::factory()->create();
 
-    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
+    $url = GenerateWorkspacePreviewUrlAction::run($workspace);
 
     expect(parse_url($url, PHP_URL_PATH))->toBe('/custom-home-route-preview');
 });
@@ -67,7 +67,7 @@ it('uses the configured preview home route when it is registered', function (): 
 it('returns a signed URL using the page route for non-root paths', function (): void {
     $workspace = Workspace::factory()->create();
 
-    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace, '/about/team');
+    $url = GenerateWorkspacePreviewUrlAction::run($workspace, '/about/team');
 
     expect($url)
         ->toContain('about/team')
@@ -78,7 +78,7 @@ it('returns a signed URL using the page route for non-root paths', function (): 
 it('resolves the signed URL through the middleware and sets the workspace context', function (): void {
     $workspace = Workspace::factory()->create();
 
-    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
+    $url = GenerateWorkspacePreviewUrlAction::run($workspace);
 
     $request = Request::create($url);
 
@@ -91,7 +91,7 @@ it('resolves the signed URL through the middleware and sets the workspace contex
 
 it('issues and resolves a workspace cookie only when it has a valid session-bound signature', function (): void {
     $workspace = Workspace::factory()->create();
-    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
+    $url = GenerateWorkspacePreviewUrlAction::run($workspace);
     $session = new Store('testing', new ArraySessionHandler(120));
     $session->setId('session-one');
 
@@ -131,7 +131,7 @@ it('issues and resolves a workspace cookie only when it has a valid session-boun
 it('persists a PreviewLink row and embeds its token in the signed URL', function (): void {
     $workspace = Workspace::factory()->create();
 
-    $url = (new GenerateWorkspacePreviewUrlAction)->handle($workspace);
+    $url = GenerateWorkspacePreviewUrlAction::run($workspace);
 
     $link = PreviewLink::query()->where('workspace_id', $workspace->id)->firstOrFail();
     $rawLink = DB::table('preview_links')->where('id', $link->id)->first();
@@ -176,7 +176,7 @@ it('requires preview authorization before issuing a signed preview URL', functio
         'site_id' => $blockedSite->getKey(),
     ]);
 
-    expect(fn (): string => (new GenerateWorkspacePreviewUrlAction)->handle($workspace))
+    expect(fn (): string => GenerateWorkspacePreviewUrlAction::run($workspace))
         ->toThrow(AuthorizationException::class);
 
     expect(PreviewLink::query()->where('workspace_id', $workspace->getKey())->exists())->toBeFalse();

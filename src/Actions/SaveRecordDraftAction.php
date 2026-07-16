@@ -10,11 +10,14 @@ use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Facades\DB;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
+/** @method static SavedRecordDraftData run(Model $record, array<string, mixed> $data, AuthenticatedUser $user, ?Workspace $workspace = null, ?callable $saveRelationships = null) */
 final class SaveRecordDraftAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     /**
      * @param  array<string, mixed>  $data

@@ -23,7 +23,7 @@ class PreviewAction extends Action
             ->color('gray')
             ->authorize('preview')
             ->visible(fn (): bool => CapellCore::isPackageInstalled('capell-app/frontend'))
-            ->url(fn (Workspace $record): string => (new GenerateWorkspacePreviewUrlAction)->handle($record))
+            ->url(fn (Workspace $record): string => GenerateWorkspacePreviewUrlAction::run($record))
             ->openUrlInNewTab();
     }
 

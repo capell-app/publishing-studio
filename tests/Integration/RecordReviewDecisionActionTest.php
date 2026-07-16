@@ -24,7 +24,7 @@ it('leaves workspace submitted while any assignment is outstanding', function ()
     $firstAssignment = makeAssignment($workspace);
     makeAssignment($workspace);
 
-    $result = (new RecordReviewDecisionAction)->handle($firstAssignment, ReviewDecisionEnum::Approved);
+    $result = RecordReviewDecisionAction::run($firstAssignment, ReviewDecisionEnum::Approved);
 
     expect($result->status)->toBe(WorkspaceStatusEnum::InReview);
 });
@@ -36,8 +36,8 @@ it('promotes workspace to Approved when the final outstanding decision is Approv
     $firstAssignment = makeAssignment($workspace);
     $secondAssignment = makeAssignment($workspace);
 
-    (new RecordReviewDecisionAction)->handle($firstAssignment, ReviewDecisionEnum::Approved);
-    $result = (new RecordReviewDecisionAction)->handle($secondAssignment, ReviewDecisionEnum::Approved);
+    RecordReviewDecisionAction::run($firstAssignment, ReviewDecisionEnum::Approved);
+    $result = RecordReviewDecisionAction::run($secondAssignment, ReviewDecisionEnum::Approved);
 
     expect($result->status)->toBe(WorkspaceStatusEnum::Approved)
         ->and($result->approved_at)->not->toBeNull();
@@ -49,7 +49,7 @@ it('rejects workspace back to Open on a single Rejected decision', function (): 
     $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::InReview]);
     $assignment = makeAssignment($workspace);
 
-    $result = (new RecordReviewDecisionAction)->handle($assignment, ReviewDecisionEnum::Rejected, null, 'blocking issue');
+    $result = RecordReviewDecisionAction::run($assignment, ReviewDecisionEnum::Rejected, null, 'blocking issue');
 
     expect($result->status)->toBe(WorkspaceStatusEnum::Open)
         ->and($result->submitted_at)->toBeNull();
@@ -58,9 +58,9 @@ it('rejects workspace back to Open on a single Rejected decision', function (): 
 it('refuses to record a decision twice on the same assignment', function (): void {
     $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::InReview]);
     $assignment = makeAssignment($workspace);
-    (new RecordReviewDecisionAction)->handle($assignment, ReviewDecisionEnum::Approved);
+    RecordReviewDecisionAction::run($assignment, ReviewDecisionEnum::Approved);
     $freshAssignment = publishingStudioTestInstance($assignment->fresh(), WorkspaceReviewAssignment::class);
 
-    expect(fn (): Workspace => (new RecordReviewDecisionAction)->handle($freshAssignment, ReviewDecisionEnum::Approved))
+    expect(fn (): Workspace => RecordReviewDecisionAction::run($freshAssignment, ReviewDecisionEnum::Approved))
         ->toThrow(InvalidReviewDecisionException::class);
 });

@@ -9,6 +9,7 @@ use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
@@ -18,6 +19,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  */
 class DiscardPublishingStudioAction
 {
+    use AsFake;
     use AsObject;
 
     /**

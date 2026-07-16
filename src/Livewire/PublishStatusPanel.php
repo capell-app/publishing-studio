@@ -57,7 +57,7 @@ class PublishStatusPanel extends Component
 
             $pageUrl = $page->pageUrl;
             $path = is_string($pageUrl?->url) ? $pageUrl->url : '/';
-            $previewUrl = (new GenerateWorkspacePreviewUrlAction)->handle($workspace, $path);
+            $previewUrl = GenerateWorkspacePreviewUrlAction::run($workspace, $path);
         }
 
         return new PagePublishStateData(

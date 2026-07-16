@@ -11,11 +11,13 @@ use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Str;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class CreateRecordDraftWorkspaceAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(Model $record, AuthenticatedUser $user): Workspace
     {

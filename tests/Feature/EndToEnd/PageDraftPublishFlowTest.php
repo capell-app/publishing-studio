@@ -94,7 +94,7 @@ it('runs the full live -> draft -> publish cycle', function (): void {
 it('publishes a page draft as a replacement with its stable uuid and changed data', function (): void {
     $actor = $this->authenticatedUser();
     $live = Page::factory()->withTranslations()->create(['name' => 'Original advisory page']);
-    $liveId = (int) $live->getKey();
+    $liveId = publishingStudioPageDraftIntegerKey($live);
     $liveUuid = $live->uuid;
 
     $draft = SaveRecordDraftAction::run(
@@ -102,13 +102,14 @@ it('publishes a page draft as a replacement with its stable uuid and changed dat
         ['name' => 'Published advisory page'],
         $actor,
     );
+    $draftPage = publishingStudioTestInstance($draft->record, Page::class);
 
-    expect($draft->record->uuid)->toBe($liveUuid)
-        ->and($draft->record->name)->toBe('Published advisory page');
+    expect($draftPage->uuid)->toBe($liveUuid)
+        ->and($draftPage->name)->toBe('Published advisory page');
 
     $draft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
     resolve(Publisher::class)->publish(
-        $draft->workspace->fresh(),
+        publishingStudioTestInstance($draft->workspace->fresh(), Workspace::class),
         $actor,
         bypassWindow: true,
         bypassChecks: true,
@@ -120,7 +121,7 @@ it('publishes a page draft as a replacement with its stable uuid and changed dat
         ->firstOrFail();
 
     expect($published->name)->toBe('Published advisory page')
-        ->and((int) $published->getKey())->not->toBe($liveId)
+        ->and(publishingStudioPageDraftIntegerKey($published))->not->toBe($liveId)
         ->and(Page::query()->withoutGlobalScopes()->whereKey($liveId)->whereNull('deleted_at')->exists())->toBeFalse();
 });
 
@@ -129,7 +130,7 @@ it('retargets page urls across repeated page publications', function (): void {
     $original = Page::factory()->withTranslations()->create(['name' => 'Repeatable advisory page']);
     $original->load('pageUrls');
     $pageUrlIds = $original->pageUrls->modelKeys();
-    $originalId = (int) $original->getKey();
+    $originalId = publishingStudioPageDraftIntegerKey($original);
     $pageUuid = $original->uuid;
 
     $firstDraft = SaveRecordDraftAction::run(
@@ -139,7 +140,7 @@ it('retargets page urls across repeated page publications', function (): void {
     );
     $firstDraft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
     resolve(Publisher::class)->publish(
-        $firstDraft->workspace->fresh(),
+        publishingStudioTestInstance($firstDraft->workspace->fresh(), Workspace::class),
         $actor,
         bypassWindow: true,
         bypassChecks: true,
@@ -148,7 +149,7 @@ it('retargets page urls across repeated page publications', function (): void {
         ->where('uuid', $pageUuid)
         ->where('workspace_id', 0)
         ->firstOrFail();
-    $firstPublishedId = (int) $firstPublished->getKey();
+    $firstPublishedId = publishingStudioPageDraftIntegerKey($firstPublished);
 
     expect(PageUrl::query()
         ->withoutGlobalScopes()
@@ -165,7 +166,7 @@ it('retargets page urls across repeated page publications', function (): void {
     );
     $secondDraft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
     resolve(Publisher::class)->publish(
-        $secondDraft->workspace->fresh(),
+        publishingStudioTestInstance($secondDraft->workspace->fresh(), Workspace::class),
         $actor,
         bypassWindow: true,
         bypassChecks: true,
@@ -174,7 +175,7 @@ it('retargets page urls across repeated page publications', function (): void {
         ->where('uuid', $pageUuid)
         ->where('workspace_id', 0)
         ->firstOrFail();
-    $secondPublishedId = (int) $secondPublished->getKey();
+    $secondPublishedId = publishingStudioPageDraftIntegerKey($secondPublished);
 
     expect($secondPublished->name)->toBe('Second published advisory page')
         ->and($secondPublishedId)->not->toBe($firstPublishedId)
@@ -198,6 +199,17 @@ it('retargets page urls across repeated page publications', function (): void {
         ->whereIn('id', $pageUrlIds)
         ->count())->toBe(count($pageUrlIds));
 });
+
+function publishingStudioPageDraftIntegerKey(Page $page): int
+{
+    $key = $page->getKey();
+
+    if (! is_int($key)) {
+        throw new RuntimeException('Expected the publishing page to have an integer key.');
+    }
+
+    return $key;
+}
 
 it('disables publish while in review and enables after approval', function (): void {
     $live = Page::factory()->withTranslations()->create();

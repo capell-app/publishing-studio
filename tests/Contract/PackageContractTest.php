@@ -12,7 +12,9 @@ it('passes the shared workflow package contract suite', function (): void {
         ->map(static fn (string $path): string => 'database/migrations/' . basename($path))
         ->first();
 
-    expect($migration)->toBeString();
+    if (! is_string($migration)) {
+        throw new RuntimeException('Expected Publishing Studio to contain at least one migration.');
+    }
 
     ExtensionTestHarness::assertCompanionPackageContract(new CompanionPackageContractData(
         packageRoot: $root,

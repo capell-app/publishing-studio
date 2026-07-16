@@ -13,11 +13,13 @@ use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class SyncWorkspaceSchedulerEventsAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(
         Workspace $workspace,

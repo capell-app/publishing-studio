@@ -8,7 +8,8 @@ use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use LogicException;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * Delete a single workspace-scoped draft row.
@@ -21,7 +22,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 class DeletePageDraftAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(Page $draft): void
     {

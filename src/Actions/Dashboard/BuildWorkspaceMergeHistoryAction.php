@@ -10,7 +10,8 @@ use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeHistoryData;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\LaravelData\DataCollection;
 
 /**
@@ -18,7 +19,8 @@ use Spatie\LaravelData\DataCollection;
  */
 final class BuildWorkspaceMergeHistoryAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(int $limit = 30): WorkspaceMergeHistoryData
     {

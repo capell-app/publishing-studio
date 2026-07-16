@@ -33,7 +33,7 @@ final class WorkspacePeekPreviewAction extends Action
                 'open-preview-modal',
                 fn (Workspace $record): array => [
                     'modalTitle' => __('capell-publishing-studio::workspace.actions.preview_modal_title'),
-                    'iframeUrl' => (new GenerateWorkspacePreviewUrlAction)->handle($record),
+                    'iframeUrl' => GenerateWorkspacePreviewUrlAction::run($record),
                     'iframeContent' => null,
                 ],
             );

@@ -10,14 +10,16 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * @method static SiteStatsData run(string $period = 'last_30_days')
  */
 final class BuildSiteStatsAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(string $period = 'last_30_days'): SiteStatsData
     {

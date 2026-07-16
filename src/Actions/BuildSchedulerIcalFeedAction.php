@@ -8,11 +8,13 @@ use Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEvents
 use Capell\PublishingStudio\Enums\SchedulerIcalFeedScopeEnum;
 use Capell\PublishingStudio\Models\SchedulerIcalToken;
 use Carbon\CarbonImmutable;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class BuildSchedulerIcalFeedAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(SchedulerIcalToken $token): string
     {

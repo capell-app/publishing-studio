@@ -13,12 +13,14 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\LaravelData\DataCollection;
 
 final class BuildMyWorkQueueAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(Authenticatable $user, int $limit = 15, int $scheduledDays = 7): MyWorkQueueData
     {

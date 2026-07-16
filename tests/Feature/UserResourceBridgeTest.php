@@ -58,11 +58,13 @@ if (! class_exists(ShouldLoadUserResourceBridgeAction::class)) {
         namespace Capell\Admin\Actions\Users;
 
         use Capell\Admin\Settings\AdminSettings;
-        use Lorisleiva\Actions\Concerns\AsAction;
+        use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
         final class ShouldLoadUserResourceBridgeAction
         {
-            use AsAction;
+            use AsFake;
+            use AsObject;
 
             public function handle(string $adminSettingName, bool $packageEnabled): bool
             {

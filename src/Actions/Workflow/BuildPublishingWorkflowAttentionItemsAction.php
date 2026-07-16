@@ -9,11 +9,13 @@ use Capell\Core\Data\Workflow\WorkflowAttentionItemData;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class BuildPublishingWorkflowAttentionItemsAction implements ContributesWorkflowAttention
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public static function compatibleCapellApiVersion(): string
     {

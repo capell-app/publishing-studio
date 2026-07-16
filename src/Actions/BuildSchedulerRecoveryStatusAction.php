@@ -7,11 +7,13 @@ namespace Capell\PublishingStudio\Actions;
 use Capell\PublishingStudio\Data\SchedulerRecoveryStatusData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Models\SchedulerEvent;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /** @method static SchedulerRecoveryStatusData run() */
 final class BuildSchedulerRecoveryStatusAction
 {
+    use AsFake;
     use AsObject;
 
     public function handle(): SchedulerRecoveryStatusData

@@ -293,7 +293,7 @@ it('captures restored revisions when rolling back a single entity', function ():
         'published_at' => now(),
     ]);
 
-    (new EntityRollbackAction)->handle(
+    EntityRollbackAction::run(
         modelClass: WorkspaceDraftableFixture::class,
         entityUuid: $entityUuid,
         targetVersion: $targetVersion,

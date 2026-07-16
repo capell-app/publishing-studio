@@ -11,12 +11,14 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\LaravelData\DataCollection;
 
 final class BuildRecentlyPublishedAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(int $limit = 10, ?Site $site = null): RecentlyPublishedData
     {

@@ -10,11 +10,13 @@ use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\SchedulePublishAction;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class CancelSchedulerEventAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(SchedulerEvent $event, ?Authenticatable $actor = null): void
     {

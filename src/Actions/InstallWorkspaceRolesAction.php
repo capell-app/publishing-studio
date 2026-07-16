@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions;
 
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -31,7 +32,8 @@ use Spatie\Permission\Models\Role;
  */
 class InstallWorkspaceRolesAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public const string ROLE_EDITOR = 'workspace_editor';
 

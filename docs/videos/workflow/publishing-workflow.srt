@@ -1,19 +1,23 @@
 1
 00:00:00,000 --> 00:00:04,000
-Draft: update the page inside an isolated workspace.
+Draft: update a page inside an isolated workspace.
 
 2
 00:00:04,000 --> 00:00:08,000
-Review: submit the real change with notes for reviewers.
+Review: submit the isolated change
+with notes for reviewers.
 
 3
 00:00:08,000 --> 00:00:12,000
-Schedule: approve the release and choose its publishing time.
+Schedule: approve the release
+and choose its publishing time.
 
 4
 00:00:12,000 --> 00:00:16,000
-Publish: release the approved workspace as one live version.
+Publish: release the approved workspace
+as one live version.
 
 5
 00:00:16,000 --> 00:00:20,000
-Rollback: restore the previous version without erasing history.
+Rollback: restore the previous version
+without erasing history.

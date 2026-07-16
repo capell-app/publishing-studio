@@ -6,11 +6,13 @@ namespace Capell\PublishingStudio\Actions\DashboardReports;
 
 use Capell\Core\Models\Page;
 use Illuminate\Database\Eloquent\Builder;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 final class BuildScheduledPublishingQueryAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     /**
      * @return Builder<Page>

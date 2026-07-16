@@ -16,12 +16,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
 final class ExecuteSchedulerEventAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(SchedulerEvent $event): void
     {

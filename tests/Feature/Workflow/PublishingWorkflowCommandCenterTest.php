@@ -125,6 +125,8 @@ it('hides zero-count and unauthorized workflow actions', function (): void {
 });
 
 it('shows review reminders from the active site scope in the scheduling panel', function (): void {
+    SchedulerEvent::query()->delete();
+
     $allowedSite = Site::factory()->create();
     $blockedSite = Site::factory()->create();
     $user = new PackagePolicyCoverageUser(assignedSiteIds: [(int) $allowedSite->getKey()]);

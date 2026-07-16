@@ -11,6 +11,7 @@ use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Exceptions\UrlCollisionException;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
@@ -18,6 +19,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  */
 final class BuildPublishReadinessAction
 {
+    use AsFake;
     use AsObject;
 
     public function handle(Workspace $workspace, bool $canBypassReleaseWindow = false): PublishReadinessData

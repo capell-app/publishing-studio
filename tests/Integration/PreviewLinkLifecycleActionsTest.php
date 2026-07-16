@@ -30,7 +30,7 @@ it('revoke action sets revoked_at and makes the link unusable', function (): voi
     expect($link->isRevoked())->toBeFalse()
         ->and($link->isUsable())->toBeTrue();
 
-    $revoked = (new RevokePreviewLinkAction)->handle($link, $actor);
+    $revoked = RevokePreviewLinkAction::run($link, $actor);
 
     expect($revoked->revoked_at)->not->toBeNull()
         ->and($revoked->isRevoked())->toBeTrue()
@@ -57,7 +57,7 @@ it('extend action adds minutes to the existing expires_at and leaves the token u
         'expires_at' => $originalExpiresAt,
     ]);
 
-    $extended = (new ExtendPreviewLinkAction)->handle($link, 30, $actor);
+    $extended = ExtendPreviewLinkAction::run($link, 30, $actor);
 
     $expectedExpiresAt = $originalExpiresAt->addMinutes(30);
 
@@ -85,7 +85,7 @@ it('extend action bases the new expiry on the current expires_at, not on now', f
         'expires_at' => $originalExpiresAt,
     ]);
 
-    (new ExtendPreviewLinkAction)->handle($link, 60, $actor);
+    ExtendPreviewLinkAction::run($link, 60, $actor);
 
     $fresh = publishingStudioTestInstance(PreviewLink::query()->find($link->id), PreviewLink::class);
 

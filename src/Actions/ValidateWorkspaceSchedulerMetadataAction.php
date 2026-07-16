@@ -10,12 +10,14 @@ use Capell\PublishingStudio\Exceptions\InvalidSchedulerMetadataException;
 use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
 final class ValidateWorkspaceSchedulerMetadataAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     /**
      * @param  array{publish_at?: CarbonInterface|string|null, unpublish_at?: CarbonInterface|string|null, embargo_until?: CarbonInterface|string|null, review_reminder_at?: CarbonInterface|string|null, display_timezone?: string|null}  $metadata

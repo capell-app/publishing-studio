@@ -73,7 +73,8 @@ it('keeps revision history empty until the draft workspace is published', functi
     $result = SaveRecordDraftAction::run($live, ['name' => 'Published name'], $user);
     $result->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
 
-    resolve(Publisher::class)->publish($result->workspace->fresh(), $user, bypassWindow: true);
+    $freshWorkspace = publishingStudioTestInstance($result->workspace->fresh(), Workspace::class);
+    resolve(Publisher::class)->publish($freshWorkspace, $user, bypassWindow: true);
 
     $published = WorkspaceDraftableFixture::query()
         ->withoutGlobalScopes()

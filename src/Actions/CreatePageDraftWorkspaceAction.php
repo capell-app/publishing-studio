@@ -10,11 +10,13 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Str;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 class CreatePageDraftWorkspaceAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(Page $page, AuthenticatedUser $user): Workspace
     {
