@@ -60,7 +60,7 @@ final class ContentSchedulerOverviewFilamentWidget extends StatsOverviewWidget i
     }
 
     /**
-     * @param  Collection<int, mixed>  $events
+     * @param  Collection<int, SchedulerEventData>  $events
      */
     private function stat(Collection $events, SchedulerEventTypeEnum $eventType): Stat
     {

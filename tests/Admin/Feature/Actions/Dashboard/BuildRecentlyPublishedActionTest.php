@@ -80,7 +80,7 @@ it('includes site name in each item', function (): void {
 
     $result = BuildRecentlyPublishedAction::run(10);
 
-    expect($result->items->toCollection()->first()->siteName)->toBe('Acme Corp');
+    expect($result->items->toCollection()->firstOrFail()->siteName)->toBe('Acme Corp');
 });
 
 it('binds the workspace recently published provider to the admin dashboard contract', function (): void {

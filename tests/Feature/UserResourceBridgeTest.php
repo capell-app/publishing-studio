@@ -59,7 +59,7 @@ if (! class_exists(ShouldLoadUserResourceBridgeAction::class)) {
 
         use Capell\Admin\Settings\AdminSettings;
         use Lorisleiva\Actions\Concerns\AsFake;
-use Lorisleiva\Actions\Concerns\AsObject;
+        use Lorisleiva\Actions\Concerns\AsObject;
 
         final class ShouldLoadUserResourceBridgeAction
         {

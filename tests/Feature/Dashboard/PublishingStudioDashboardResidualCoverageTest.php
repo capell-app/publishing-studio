@@ -6,6 +6,7 @@ use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
 use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
 use Capell\Admin\Contracts\Dashboard\RecentlyPublishedDataProvider;
 use Capell\Admin\Contracts\Dashboard\SiteStatsDataProvider;
+use Capell\Admin\Data\Dashboard\ContentHealthIssueData;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
@@ -71,13 +72,19 @@ it('covers publishing dashboard data providers and their action branches', funct
     $reviewQueue = BuildMyWorkQueueAction::run($reviewer, limit: 10, scheduledDays: 7);
     $recent = BuildRecentlyPublishedAction::run(limit: 5, site: $site);
     $stats = BuildSiteStatsAction::run('this_month');
+    $missingMeta = $contentHealth->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'missing_meta',
+    );
+    $stale = $contentHealth->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'stale',
+    );
 
     expect(resolve(ContentHealthDataProvider::class))->toBeInstanceOf(WorkspaceContentHealthDataProvider::class)
         ->and(resolve(MyWorkQueueDataProvider::class))->toBeInstanceOf(WorkspaceMyWorkQueueDataProvider::class)
         ->and(resolve(RecentlyPublishedDataProvider::class))->toBeInstanceOf(WorkspaceRecentlyPublishedDataProvider::class)
         ->and(resolve(SiteStatsDataProvider::class))->toBeInstanceOf(WorkspaceSiteStatsDataProvider::class)
-        ->and($contentHealth->issues->toCollection()->firstWhere('id', 'missing_meta')->count)->toBe(1)
-        ->and($contentHealth->issues->toCollection()->firstWhere('id', 'stale')->count)->toBe(1)
+        ->and($missingMeta->count)->toBe(1)
+        ->and($stale->count)->toBe(1)
         ->and($workQueue->items->toCollection()->pluck('pageId'))->toContain($draftPage->id, $scheduledPage->id)
         ->and($reviewQueue->items->toCollection()->pluck('pageId'))->toContain($reviewPage->id)
         ->and($recent->items->toCollection()->pluck('pageId'))->toContain($publishedPage->id)

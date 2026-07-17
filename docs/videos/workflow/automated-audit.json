@@ -1,0 +1,53 @@
+{
+    "schema_version": 1,
+    "audited_at": "2026-07-16T19:26:15Z",
+    "tool": {
+        "name": "FFmpeg",
+        "version": "8.1.1"
+    },
+    "artifacts": {
+        "publishing-workflow.mp4": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
+        "publishing-workflow.srt": "2755adf28f97bb73300dbd3771f735f6ea1a6a06c67ad81e8a094c917322d889",
+        "captioned/01.png": "a763fc68a674de264b951fc590b0d68641b7e983147e21f41c9c33a7a394a09c",
+        "captioned/02.png": "009caeaf482cb1a00e1e2628aca97e1733df2bfcf60bbc1e683f1d64ac132c0c",
+        "captioned/03.png": "fd6d02aa6c70b3bc10aa3aab43cf96fa170e2b7abe980c0eecd0fa16713c908a",
+        "captioned/04.png": "c3aff62dd3a5d4b83371663ec9efee14b6fccdac8f88d2e829b2785f478a5b26",
+        "captioned/05.png": "99bd9d6aebddec5b3a44b32e5b92e3405a5dabccd3fe195213602e143f7ed50e"
+    },
+    "checks": {
+        "video_stream": {
+            "status": "passed",
+            "codec": "h264",
+            "width": 1920,
+            "height": 1080,
+            "pixel_format": "yuv420p",
+            "color_space": "bt709",
+            "frame_rate": "30/1",
+            "duration_seconds": "20.000000",
+            "size_bytes": 4222476
+        },
+        "audio_stream": {
+            "status": "passed",
+            "stream_count": 0
+        },
+        "black_frame_scan": {
+            "status": "passed_with_observation",
+            "filter": "blackdetect=d=0.1:pic_th=0.98",
+            "intervals": [
+                {
+                    "start_seconds": 8.0,
+                    "end_seconds": 8.1,
+                    "duration_seconds": 0.1,
+                    "disposition": "Expected scene transition between Review and Schedule; adjacent frames were inspected."
+                }
+            ]
+        },
+        "caption_artifacts": {
+            "status": "passed",
+            "burned_caption_frames": 5,
+            "sidecar_captions_present": true
+        }
+    },
+    "result": "approved_with_observation",
+    "scope": "Technical media integrity only. Privacy and visual suitability remain covered by their separately hash-bound human approvals."
+}

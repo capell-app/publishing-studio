@@ -264,12 +264,15 @@
             "throttledRoutes": []
         },
         "sensitiveData": {
-            "encryptedFields": [],
-            "hashedTokenFields": ["publishing_scheduler_events.token_hash"],
+            "encryptedFields": [
+                "Capell\\PublishingStudio\\Models\\PreviewLink::$token"
+            ],
+            "hashedTokenFields": [
+                "preview_links.token_hash",
+                "publishing_scheduler_events.token_hash"
+            ],
             "redactedOutputClasses": [],
-            "plaintextJustifications": [
-                "preview_links.token: Reviewed package field; not stored as a reusable secret by this package contract."
-            ]
+            "plaintextJustifications": []
         },
         "publicOutput": {
             "cacheSafe": true,

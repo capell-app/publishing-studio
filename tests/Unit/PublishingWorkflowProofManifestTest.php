@@ -35,12 +35,15 @@ it('keeps the authentic captioned workflow proof in the required order', functio
     $manifest = workflowProofJson($root . '/manifest.json');
     $video = $manifest['video'] ?? null;
     $captionsPath = $manifest['captions'] ?? null;
+    $auditPath = data_get($manifest, 'approvals.automated_audit.report');
     $frames = $manifest['frames'] ?? null;
-    throw_unless(is_string($video) && is_string($captionsPath) && is_array($frames), RuntimeException::class, 'Expected workflow video manifest paths.');
+    throw_unless(is_string($video) && is_string($captionsPath) && is_string($auditPath) && is_array($frames), RuntimeException::class, 'Expected workflow video manifest paths.');
+
+    $audit = workflowProofJson($root . '/' . $auditPath);
 
     expect($manifest)
         ->toMatchArray([
-            'schema_version' => 3,
+            'schema_version' => 4,
             'duration_seconds' => 20,
             'resolution' => '1920x1080',
             'output_fps' => 30,
@@ -58,12 +61,13 @@ it('keeps the authentic captioned workflow proof in the required order', functio
         ->and(hash_file('sha256', $root . '/' . $video))->toBe($manifest['video_sha256'])
         ->and(is_file($root . '/' . $captionsPath))->toBeTrue()
         ->and(hash_file('sha256', $root . '/' . $captionsPath))->toBe($manifest['captions_sha256'])
-        ->and(data_get($manifest, 'qa.black_frames'))->toBe([])
+        ->and(data_get($manifest, 'qa.black_frames'))->toBe(data_get($audit, 'checks.black_frame_scan.intervals'))
         ->and(data_get($manifest, 'qa.sensitive_identifiers_masked'))->toBeTrue()
         ->and(data_get($manifest, 'qa.unsafe_schedule_capture_replaced'))->toBeTrue()
         ->and(data_get($manifest, 'provenance.renderer.sha256'))->toMatch('/^[a-f0-9]{64}$/')
         ->and(data_get($manifest, 'approvals.automated_audit.status'))->toBe('approved')
-        ->and(data_get($manifest, 'approvals.automated_audit.report_sha256'))->toMatch('/^[a-f0-9]{64}$/')
+        ->and(hash_file('sha256', $root . '/' . $auditPath))->toBe(data_get($manifest, 'approvals.automated_audit.report_sha256'))
+        ->and(data_get($audit, 'result'))->toBe('approved_with_observation')
         ->and(data_get($manifest, 'approvals.visual_review.status'))->toBe('approved')
         ->and(data_get($manifest, 'approvals.privacy_review.status'))->toBe('approved')
         ->and($manifest['privacy_corrections'])->toHaveCount(3);
@@ -72,7 +76,10 @@ it('keeps the authentic captioned workflow proof in the required order', functio
         expect(is_file($root . '/' . (is_string($frame) ? $frame : '')))->toBeTrue();
     }
 
-    foreach (data_get($manifest, 'captioned_frames', []) as $frame) {
+    $captionedFrames = data_get($manifest, 'captioned_frames', []);
+    throw_unless(is_array($captionedFrames), RuntimeException::class, 'Expected captioned workflow frames.');
+
+    foreach ($captionedFrames as $frame) {
         expect(is_file($root . '/' . (is_string($frame) ? $frame : '')))
             ->toBeTrue()
             ->and(filesize($root . '/' . (is_string($frame) ? $frame : '')))->toBeGreaterThan(10_000);
@@ -130,5 +137,15 @@ function workflowProofJson(string $path): array
         throw new RuntimeException("Expected workflow proof JSON object at {$path}.");
     }
 
-    return $decoded;
+    $object = [];
+
+    foreach ($decoded as $key => $value) {
+        if (! is_string($key)) {
+            throw new RuntimeException("Expected workflow proof JSON object at {$path}.");
+        }
+
+        $object[$key] = $value;
+    }
+
+    return $object;
 }

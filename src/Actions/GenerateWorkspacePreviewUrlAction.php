@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * Builds a temporary signed URL into the frontend that carries the workspace
@@ -24,6 +26,9 @@ use Illuminate\Support\Facades\URL;
  */
 class GenerateWorkspacePreviewUrlAction
 {
+    use AsFake;
+    use AsObject;
+
     public function handle(Workspace $workspace, string $path = '/', ?int $ttlMinutes = null): string
     {
         Gate::authorize('preview', $workspace);

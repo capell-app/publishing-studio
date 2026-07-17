@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** @contract-migration-approved Expands token storage for encrypted values. */
     public function up(): void
     {
         Schema::table('preview_links', function (Blueprint $table): void {

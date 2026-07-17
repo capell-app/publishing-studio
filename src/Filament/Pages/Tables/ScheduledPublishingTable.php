@@ -199,7 +199,7 @@ class ScheduledPublishingTable implements TableConfigurator
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return Collection<int, array<string, mixed>>
+     * @return Collection<int, non-empty-array<string, mixed>>
      */
     private static function records(
         array $filters,
@@ -255,11 +255,11 @@ class ScheduledPublishingTable implements TableConfigurator
             $needle = mb_strtolower($search);
 
             $records = $records->filter(
-                fn (array $record): bool => str_contains(mb_strtolower((string) $record['title']), $needle)
-                    || str_contains(mb_strtolower((string) $record['event_type_label']), $needle)
-                    || str_contains(mb_strtolower((string) $record['source_type']), $needle)
-                    || str_contains(mb_strtolower((string) $record['status']), $needle)
-                    || str_contains(mb_strtolower((string) ($record['description'] ?? '')), $needle),
+                fn (array $record): bool => str_contains(mb_strtolower(self::stringValue($record, 'title')), $needle)
+                    || str_contains(mb_strtolower(self::stringValue($record, 'event_type_label')), $needle)
+                    || str_contains(mb_strtolower(self::stringValue($record, 'source_type')), $needle)
+                    || str_contains(mb_strtolower(self::stringValue($record, 'status')), $needle)
+                    || str_contains(mb_strtolower(self::stringValue($record, 'description')), $needle),
             );
         }
 
@@ -271,7 +271,7 @@ class ScheduledPublishingTable implements TableConfigurator
             descending: $sortDirection === 'desc',
         );
 
-        return $records->values();
+        return $records->values()->map(static fn (array $record): array => $record);
     }
 
     /**
@@ -286,10 +286,20 @@ class ScheduledPublishingTable implements TableConfigurator
             'status',
             'state_label',
             'failure',
-            'description' => mb_strtolower((string) ($record[$sortColumn] ?? '')),
+            'description' => mb_strtolower(self::stringValue($record, $sortColumn)),
             'scheduled_for' => $record['scheduled_for'],
             default => $record['scheduled_for'],
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     */
+    private static function stringValue(array $record, string $key): string
+    {
+        $value = $record[$key] ?? null;
+
+        return is_string($value) ? $value : '';
     }
 
     /**
@@ -311,7 +321,7 @@ class ScheduledPublishingTable implements TableConfigurator
      */
     private static function eventFromRecord(array $record): ?SchedulerEvent
     {
-        $id = (string) ($record['id'] ?? '');
+        $id = self::stringValue($record, 'id');
 
         if (! str_starts_with($id, 'scheduler-event-')) {
             return null;

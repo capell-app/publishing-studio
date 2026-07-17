@@ -1,120 +1,122 @@
 {
-  "schema_version": 3,
-  "id": "publishing-workflow-draft-to-rollback",
-  "title": "Draft to rollback workflow",
-  "duration_seconds": 20,
-  "resolution": "1920x1080",
-  "output_fps": 30,
-  "authentic_capture": true,
-  "generated_ui": false,
-  "generated_composition": true,
-  "burned_captions": true,
-  "has_audio": false,
-  "no_music_or_sound_effects": true,
-  "public_safe": true,
-  "video": "publishing-workflow.mp4",
-  "video_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
-  "captions": "publishing-workflow.srt",
-  "captions_sha256": "2755adf28f97bb73300dbd3771f735f6ea1a6a06c67ad81e8a094c917322d889",
-  "provenance": {
-    "application_git_commit": "b4e8511a94705624db4f77183de2f8525a3bd447",
-    "source_artifact": "sibling-package:packages/publishing-studio/docs/videos/workflow",
-    "renderer": {
-      "path": "scripts/marketing/render-capell-publishing-workflow-video.mjs",
-      "sha256": "d71b859d1841da3f88d6096733b3f7cc9e6f41a8b4ca996c533597d246572f9a"
+    "schema_version": 4,
+    "id": "publishing-workflow-draft-to-rollback",
+    "title": "Draft to rollback workflow",
+    "duration_seconds": 20,
+    "resolution": "1920x1080",
+    "output_fps": 30,
+    "authentic_capture": true,
+    "generated_ui": false,
+    "generated_composition": true,
+    "burned_captions": true,
+    "has_audio": false,
+    "no_music_or_sound_effects": true,
+    "public_safe": true,
+    "video": "publishing-workflow.mp4",
+    "video_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
+    "captions": "publishing-workflow.srt",
+    "captions_sha256": "2755adf28f97bb73300dbd3771f735f6ea1a6a06c67ad81e8a094c917322d889",
+    "provenance": {
+        "application_git_commit": "b4e8511a94705624db4f77183de2f8525a3bd447",
+        "source_artifact": "sibling-package:packages/publishing-studio/docs/videos/workflow",
+        "renderer": {
+            "path": "scripts/marketing/render-capell-publishing-workflow-video.mjs",
+            "sha256": "d71b859d1841da3f88d6096733b3f7cc9e6f41a8b4ca996c533597d246572f9a"
+        },
+        "output_artifacts": {
+            "docs/videos/workflow/publishing-workflow.mp4": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
+            "docs/videos/workflow/publishing-workflow.srt": "2755adf28f97bb73300dbd3771f735f6ea1a6a06c67ad81e8a094c917322d889",
+            "docs/videos/workflow/captioned/01.png": "a763fc68a674de264b951fc590b0d68641b7e983147e21f41c9c33a7a394a09c",
+            "docs/videos/workflow/captioned/02.png": "009caeaf482cb1a00e1e2628aca97e1733df2bfcf60bbc1e683f1d64ac132c0c",
+            "docs/videos/workflow/captioned/03.png": "fd6d02aa6c70b3bc10aa3aab43cf96fa170e2b7abe980c0eecd0fa16713c908a",
+            "docs/videos/workflow/captioned/04.png": "c3aff62dd3a5d4b83371663ec9efee14b6fccdac8f88d2e829b2785f478a5b26",
+            "docs/videos/workflow/captioned/05.png": "99bd9d6aebddec5b3a44b32e5b92e3405a5dabccd3fe195213602e143f7ed50e"
+        }
     },
-    "output_artifacts": {
-      "docs/videos/workflow/publishing-workflow.mp4": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
-      "docs/videos/workflow/publishing-workflow.srt": "2755adf28f97bb73300dbd3771f735f6ea1a6a06c67ad81e8a094c917322d889",
-      "docs/videos/workflow/captioned/01.png": "a763fc68a674de264b951fc590b0d68641b7e983147e21f41c9c33a7a394a09c",
-      "docs/videos/workflow/captioned/02.png": "009caeaf482cb1a00e1e2628aca97e1733df2bfcf60bbc1e683f1d64ac132c0c",
-      "docs/videos/workflow/captioned/03.png": "fd6d02aa6c70b3bc10aa3aab43cf96fa170e2b7abe980c0eecd0fa16713c908a",
-      "docs/videos/workflow/captioned/04.png": "c3aff62dd3a5d4b83371663ec9efee14b6fccdac8f88d2e829b2785f478a5b26",
-      "docs/videos/workflow/captioned/05.png": "99bd9d6aebddec5b3a44b32e5b92e3405a5dabccd3fe195213602e143f7ed50e"
-    }
-  },
-  "approvals": {
-    "automated_audit": {
-      "status": "approved",
-      "report_sha256": "bdf6a675554144d8c0ade65068f45a54c1829ed597404ed064d92fcfb67921ec"
+    "approvals": {
+        "automated_audit": {
+            "status": "approved",
+            "report": "automated-audit.json",
+            "report_sha256": "a7e642d2a4b58a039cec723e9828e91c0b33875002edfe5dc41f2f5349198a9b"
+        },
+        "visual_review": {
+            "status": "approved",
+            "reviewer": "Ben Johnson",
+            "reviewed_at": "2026-07-16T10:16:19Z",
+            "media_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
+            "review_frame_sha256": {
+                "docs/videos/workflow/captioned/01.png": "a763fc68a674de264b951fc590b0d68641b7e983147e21f41c9c33a7a394a09c",
+                "docs/videos/workflow/captioned/02.png": "009caeaf482cb1a00e1e2628aca97e1733df2bfcf60bbc1e683f1d64ac132c0c",
+                "docs/videos/workflow/captioned/03.png": "fd6d02aa6c70b3bc10aa3aab43cf96fa170e2b7abe980c0eecd0fa16713c908a",
+                "docs/videos/workflow/captioned/04.png": "c3aff62dd3a5d4b83371663ec9efee14b6fccdac8f88d2e829b2785f478a5b26",
+                "docs/videos/workflow/captioned/05.png": "99bd9d6aebddec5b3a44b32e5b92e3405a5dabccd3fe195213602e143f7ed50e"
+            }
+        },
+        "privacy_review": {
+            "status": "approved",
+            "reviewer": "Ben Johnson",
+            "reviewed_at": "2026-07-16T10:16:19Z",
+            "media_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2"
+        }
     },
-    "visual_review": {
-      "status": "approved",
-      "reviewer": "Ben Johnson",
-      "reviewed_at": "2026-07-16T10:16:19Z",
-      "media_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
-      "review_frame_sha256": {
-        "docs/videos/workflow/captioned/01.png": "a763fc68a674de264b951fc590b0d68641b7e983147e21f41c9c33a7a394a09c",
-        "docs/videos/workflow/captioned/02.png": "009caeaf482cb1a00e1e2628aca97e1733df2bfcf60bbc1e683f1d64ac132c0c",
-        "docs/videos/workflow/captioned/03.png": "fd6d02aa6c70b3bc10aa3aab43cf96fa170e2b7abe980c0eecd0fa16713c908a",
-        "docs/videos/workflow/captioned/04.png": "c3aff62dd3a5d4b83371663ec9efee14b6fccdac8f88d2e829b2785f478a5b26",
-        "docs/videos/workflow/captioned/05.png": "99bd9d6aebddec5b3a44b32e5b92e3405a5dabccd3fe195213602e143f7ed50e"
-      }
+    "steps": ["draft", "review", "schedule", "publish", "rollback"],
+    "frames": [
+        "frames/01-draft.png",
+        "frames/02-review.png",
+        "frames/03-schedule.png",
+        "frames/04-publish.png",
+        "frames/05-rollback.png"
+    ],
+    "captioned_frames": [
+        "captioned/01.png",
+        "captioned/02.png",
+        "captioned/03.png",
+        "captioned/04.png",
+        "captioned/05.png"
+    ],
+    "privacy_corrections": [
+        "Replaced the failed schedule capture with the successful scheduled-publishing proof.",
+        "Masked profile initials in every source frame.",
+        "Replaced the rollback model UUID with a semantic page label."
+    ],
+    "brand": {
+        "logo": "Capell wordmark",
+        "display_font": "public/fonts/capell/bricolage-grotesque/bricolage-grotesque-latin-800-normal.woff2",
+        "body_font": "public/fonts/capell/archivo/archivo-latin-600-normal.woff2",
+        "colors": {
+            "surface": "#16130b",
+            "surfaceLow": "#1a160f",
+            "surfaceLowest": "#110e07",
+            "surfaceRaised": "#231f17",
+            "surfaceWell": "#211d14",
+            "text": "#f5efe5",
+            "textMuted": "#cec6b7",
+            "textQuiet": "#a99f8a",
+            "outline": "#3a3326",
+            "outlineStrong": "#8f805c",
+            "primary": "#34d399",
+            "primaryDeep": "#1f9d74",
+            "primaryOn": "#0b1f16",
+            "cyan": "#00d2fd",
+            "cyanDeep": "#082c35",
+            "danger": "#f2b8b5",
+            "black": "#050507"
+        }
     },
-    "privacy_review": {
-      "status": "approved",
-      "reviewer": "Ben Johnson",
-      "reviewed_at": "2026-07-16T10:16:19Z",
-      "media_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2"
+    "qa": {
+        "video_codec": "h264",
+        "pixel_format": "yuv420p",
+        "color_space": "bt709",
+        "size_bytes": 4222476,
+        "black_frames": [
+            {
+                "start_seconds": 8.0,
+                "end_seconds": 8.1,
+                "duration_seconds": 0.1,
+                "disposition": "Expected scene transition between Review and Schedule; adjacent frames were inspected."
+            }
+        ],
+        "sensitive_identifiers_masked": true,
+        "unsafe_schedule_capture_replaced": true
     }
-  },
-  "steps": [
-    "draft",
-    "review",
-    "schedule",
-    "publish",
-    "rollback"
-  ],
-  "frames": [
-    "frames/01-draft.png",
-    "frames/02-review.png",
-    "frames/03-schedule.png",
-    "frames/04-publish.png",
-    "frames/05-rollback.png"
-  ],
-  "captioned_frames": [
-    "captioned/01.png",
-    "captioned/02.png",
-    "captioned/03.png",
-    "captioned/04.png",
-    "captioned/05.png"
-  ],
-  "privacy_corrections": [
-    "Replaced the failed schedule capture with the successful scheduled-publishing proof.",
-    "Masked profile initials in every source frame.",
-    "Replaced the rollback model UUID with a semantic page label."
-  ],
-  "brand": {
-    "logo": "Capell wordmark",
-    "display_font": "public/fonts/capell/bricolage-grotesque/bricolage-grotesque-latin-800-normal.woff2",
-    "body_font": "public/fonts/capell/archivo/archivo-latin-600-normal.woff2",
-    "colors": {
-      "surface": "#16130b",
-      "surfaceLow": "#1a160f",
-      "surfaceLowest": "#110e07",
-      "surfaceRaised": "#231f17",
-      "surfaceWell": "#211d14",
-      "text": "#f5efe5",
-      "textMuted": "#cec6b7",
-      "textQuiet": "#a99f8a",
-      "outline": "#3a3326",
-      "outlineStrong": "#8f805c",
-      "primary": "#34d399",
-      "primaryDeep": "#1f9d74",
-      "primaryOn": "#0b1f16",
-      "cyan": "#00d2fd",
-      "cyanDeep": "#082c35",
-      "danger": "#f2b8b5",
-      "black": "#050507"
-    }
-  },
-  "qa": {
-    "video_codec": "h264",
-    "pixel_format": "yuv420p",
-    "color_space": "bt709",
-    "size_bytes": 4222476,
-    "black_frames": [],
-    "sensitive_identifiers_masked": true,
-    "unsafe_schedule_capture_replaced": true
-  }
 }

@@ -324,7 +324,7 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
             $record instanceof Blueprintable ? $record->getBlueprint() : null,
         );
 
-        return is_string($resource) && is_a($resource, PageResource::class, true) ? $resource : PageResource::class;
+        return is_a($resource, PageResource::class, true) ? $resource : PageResource::class;
     }
 
     private function initialRecordKey(): ?int

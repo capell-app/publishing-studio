@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
+use Capell\Admin\Data\Dashboard\ContentHealthIssueData;
 use Capell\Core\Enums\TranslatableType;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -41,7 +42,9 @@ it('counts pages with missing meta description', function (): void {
     }
 
     $result = BuildContentHealthAction::run();
-    $issue = $result->issues->toCollection()->firstWhere('id', 'missing_meta');
+    $issue = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'missing_meta',
+    );
 
     expect($issue->count)->toBe(3);
 });
@@ -71,7 +74,9 @@ it('counts all pages sharing a duplicate title within the same site', function (
     ]);
 
     $result = BuildContentHealthAction::run();
-    $issue = $result->issues->toCollection()->firstWhere('id', 'duplicate_titles');
+    $issue = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'duplicate_titles',
+    );
 
     // Only the 3 site A pages are in a duplicate group
     expect($issue->count)->toBe(3);
@@ -99,7 +104,9 @@ it('only counts duplicates within the same site', function (): void {
     ]);
 
     $result = BuildContentHealthAction::run();
-    $issue = $result->issues->toCollection()->firstWhere('id', 'duplicate_titles');
+    $issue = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'duplicate_titles',
+    );
 
     expect($issue->count)->toBe(0);
 });
@@ -120,7 +127,9 @@ it('counts stale pages older than the threshold', function (): void {
     ]);
 
     $result = BuildContentHealthAction::run(staleDays: 90);
-    $issue = $result->issues->toCollection()->firstWhere('id', 'stale');
+    $issue = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'stale',
+    );
 
     expect($issue->count)->toBe(2);
 });
@@ -136,8 +145,12 @@ it('excludes draft workspace pages from every count', function (): void {
     ]);
 
     $result = BuildContentHealthAction::run();
-    $missingMeta = $result->issues->toCollection()->firstWhere('id', 'missing_meta');
-    $stale = $result->issues->toCollection()->firstWhere('id', 'stale');
+    $missingMeta = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'missing_meta',
+    );
+    $stale = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'stale',
+    );
 
     expect($missingMeta->count)->toBe(0)
         ->and($stale->count)->toBe(0);
@@ -172,8 +185,12 @@ it('filters by site when provided', function (): void {
     ]);
 
     $result = BuildContentHealthAction::run(site: $siteA);
-    $missingMeta = $result->issues->toCollection()->firstWhere('id', 'missing_meta');
-    $stale = $result->issues->toCollection()->firstWhere('id', 'stale');
+    $missingMeta = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'missing_meta',
+    );
+    $stale = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'stale',
+    );
 
     expect($missingMeta->count)->toBe(1)
         ->and($stale->count)->toBe(1);
@@ -193,7 +210,9 @@ it('skips empty_content check when no language is given', function (): void {
 
     // No language passed — empty_content should always be 0
     $result = BuildContentHealthAction::run();
-    $issue = $result->issues->toCollection()->firstWhere('id', 'empty_content');
+    $issue = $result->issues->toCollection()->firstOrFail(
+        fn (ContentHealthIssueData $issue): bool => $issue->id === 'empty_content',
+    );
 
     expect($issue->count)->toBe(0);
 });

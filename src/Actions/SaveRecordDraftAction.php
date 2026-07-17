@@ -12,6 +12,7 @@ use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use UnexpectedValueException;
 
 /** @method static SavedRecordDraftData run(Model $record, array<string, mixed> $data, AuthenticatedUser $user, ?Workspace $workspace = null, ?callable $saveRelationships = null) */
 final class SaveRecordDraftAction
@@ -50,7 +51,13 @@ final class SaveRecordDraftAction
             return $draft;
         });
 
-        $workspace->updated_by = $user->getKey();
+        $userId = $user->getKey();
+
+        if (! is_int($userId)) {
+            throw new UnexpectedValueException('Publishing workspace authors must have an integer key.');
+        }
+
+        $workspace->updated_by = $userId;
         $workspace->save();
 
         return new SavedRecordDraftData($draft, $workspace);

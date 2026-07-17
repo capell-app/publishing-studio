@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * Rolls back a single entity (identified by uuid) to the row that was live
@@ -30,6 +32,9 @@ use LogicException;
  */
 class EntityRollbackAction
 {
+    use AsFake;
+    use AsObject;
+
     /**
      * @param  class-string<Model>  $modelClass
      */

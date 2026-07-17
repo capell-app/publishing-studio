@@ -15,6 +15,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * Records a reviewer's decision on a {@see WorkspaceReviewAssignment}. When
@@ -24,6 +26,9 @@ use Illuminate\Support\Facades\DB;
  */
 class RecordReviewDecisionAction
 {
+    use AsFake;
+    use AsObject;
+
     public function handle(
         WorkspaceReviewAssignment $assignment,
         ReviewDecisionEnum $decision,

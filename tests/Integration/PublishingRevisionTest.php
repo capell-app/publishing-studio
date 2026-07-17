@@ -161,9 +161,12 @@ it('lists, compares, and resolves latest revisions for a content entity', functi
 
     $revisions = ListPublishingRevisionsAction::run($record);
     $comparison = ComparePublishingRevisionAction::run($first);
+    $latestRevision = ResolveLatestPublishingRevisionAction::run($record);
+
+    throw_unless($latestRevision instanceof PublishingRevision, RuntimeException::class, 'Expected a latest publishing revision.');
 
     expect($revisions->pluck('id')->all())->toBe([$second->id, $first->id])
-        ->and(ResolveLatestPublishingRevisionAction::run($record)->is($second))->toBeTrue()
+        ->and($latestRevision->is($second))->toBeTrue()
         ->and($comparison['changes'])->toHaveKey('name')
         ->and($comparison['changes'])->not->toHaveKey('updated_at')
         ->and($comparison['changes']['name'])->toBe([
