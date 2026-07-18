@@ -31,6 +31,7 @@ use Capell\MigrationAssistant\Contracts\PageImportTargetResolver;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\EnsurePublishingStudioPermissionsAction;
 use Capell\PublishingStudio\BelongsToWorkspace;
+use Capell\PublishingStudio\Bridges\PublishingStudioEditableRegionApprovalWorkflow;
 use Capell\PublishingStudio\Contributors\DraftableReleaseWorkspaceItemContributor;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageEditExtender;
@@ -81,6 +82,8 @@ final class PublishingStudioServiceProvider extends ServiceProvider
         WorkspaceReviewAssignment::class,
     ];
 
+    private const string EDITABLE_REGION_APPROVAL_WORKFLOW = 'Capell\\FrontendAuthoring\\Contracts\\EditableRegionApprovalWorkflow';
+
     public static string $packageName = 'capell-app/publishing-studio';
 
     /** @var array<class-string<Model>, true> */
@@ -93,6 +96,9 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
         $this->app->register(AdminServiceProvider::class);
         $this->app->singleton(ReleaseWorkspaceItemRegistry::class);
+        if (interface_exists(self::EDITABLE_REGION_APPROVAL_WORKFLOW)) {
+            $this->app->singleton(self::EDITABLE_REGION_APPROVAL_WORKFLOW, PublishingStudioEditableRegionApprovalWorkflow::class);
+        }
         Event::listen(DatabaseSchemaChanged::class, static function (): void {
             WorkspaceContextScope::flushWorkspaceColumnCache();
         });

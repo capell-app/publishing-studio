@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Extenders;
 
-use Capell\Admin\Actions\Users\ShouldLoadUserResourceBridgeAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
-use Capell\Admin\Support\Schemas\AbstractUserSchemaExtender;
+use Capell\Admin\Support\Bridges\AbstractUserResourceBridge;
+use Capell\Core\Facades\CapellCore;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\PreviewLinksRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\VersionsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceApprovalsRelationManager;
@@ -32,7 +32,7 @@ use Illuminate\Support\Number;
 use Override;
 use Throwable;
 
-class PublishingStudioUserSchemaExtender extends AbstractUserSchemaExtender
+class PublishingStudioUserSchemaExtender extends AbstractUserResourceBridge
 {
     #[Override]
     public function supports(UserSchemaContextData $context): bool
@@ -94,21 +94,8 @@ class PublishingStudioUserSchemaExtender extends AbstractUserSchemaExtender
             $packageSettingEnabled = true;
         }
 
-        $actionClass = ShouldLoadUserResourceBridgeAction::class;
-
-        if (class_exists($actionClass)) {
-            if ($actionClass::run('enable_content_ownership_user_bridge', true) !== true) {
-                return false;
-            }
-
-            return $actionClass::run(
-                'enable_publishing_studio_user_bridge',
-                $packageSettingEnabled,
-                PublishingStudioServiceProvider::$packageName,
-            ) === true;
-        }
-
-        return $packageSettingEnabled;
+        return $packageSettingEnabled
+            && CapellCore::isPackageInstalled(PublishingStudioServiceProvider::$packageName);
     }
 
     private function summaryText(string $translationKey, callable $count): Text

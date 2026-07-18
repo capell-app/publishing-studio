@@ -29,15 +29,24 @@ class GenerateWorkspacePreviewUrlAction
     use AsFake;
     use AsObject;
 
-    public function handle(Workspace $workspace, string $path = '/', ?int $ttlMinutes = null): string
-    {
-        Gate::authorize('preview', $workspace);
+    public function handle(
+        Workspace $workspace,
+        string $path = '/',
+        ?int $ttlMinutes = null,
+        ?Authenticatable $actor = null,
+    ): string {
+        $actor ??= Auth::user();
+
+        if ($actor instanceof Authenticatable) {
+            Gate::forUser($actor)->authorize('preview', $workspace);
+        } else {
+            Gate::authorize('preview', $workspace);
+        }
 
         $ttl = $ttlMinutes ?? ResolveWorkspaceContext::COOKIE_TTL_MINUTES;
         $now = Date::now();
         $expiresAt = $now->addMinutes($ttl);
 
-        $actor = Auth::user();
         $plainToken = PreviewLink::generateToken();
         PreviewLink::query()->create([
             'workspace_id' => $workspace->id,

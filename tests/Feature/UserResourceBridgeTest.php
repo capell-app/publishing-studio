@@ -2,15 +2,13 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Actions\Users\ShouldLoadUserResourceBridgeAction;
-use Capell\Admin\Contracts\Extenders\UserSchemaExtender;
+use Capell\Admin\Contracts\Bridges\UserResourceBridge;
 use Capell\Admin\Data\Bridges\AdminBridgeContextData;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedFilamentWidget;
-use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\Admin\Support\CapellAdminManager;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
@@ -53,27 +51,6 @@ use Filament\Tables\Table;
 use Spatie\LaravelSettings\Migrations\SettingsMigration;
 use Spatie\LaravelSettings\Migrations\SettingsMigrator;
 
-if (! class_exists(ShouldLoadUserResourceBridgeAction::class)) {
-    eval(<<<'PHP'
-        namespace Capell\Admin\Actions\Users;
-
-        use Capell\Admin\Settings\AdminSettings;
-        use Lorisleiva\Actions\Concerns\AsFake;
-        use Lorisleiva\Actions\Concerns\AsObject;
-
-        final class ShouldLoadUserResourceBridgeAction
-        {
-            use AsFake;
-            use AsObject;
-
-            public function handle(string $adminSettingName, bool $packageEnabled): bool
-            {
-                return $packageEnabled && (bool) resolve(AdminSettings::class)->{$adminSettingName};
-            }
-        }
-        PHP);
-}
-
 function seedPublishingStudioBridgeSetting(string $settingKey, mixed $value): void
 {
     /** @var SettingsMigrator $settingsMigrator */
@@ -88,13 +65,10 @@ function seedPublishingStudioBridgeSetting(string $settingKey, mixed $value): vo
     $settingsMigrator->add($settingKey, $value);
 }
 
-function seedPublishingStudioBridgeSettings(bool $adminEnabled = true, bool $packageEnabled = true, bool $contentOwnershipEnabled = true): void
+function seedPublishingStudioBridgeSettings(bool $packageEnabled = true): void
 {
-    seedPublishingStudioBridgeSetting('admin.enable_content_ownership_user_bridge', $contentOwnershipEnabled);
-    seedPublishingStudioBridgeSetting('admin.enable_publishing_studio_user_bridge', $adminEnabled);
     seedPublishingStudioBridgeSetting('publishing_studio.enable_user_resource_bridge', $packageEnabled);
 
-    app()->forgetInstance(AdminSettings::class);
     app()->forgetInstance(PublishingStudioSettings::class);
 }
 
@@ -177,7 +151,9 @@ it('registers the current publishing studio admin bridge surface', function (): 
     $surfaceRegistry = CapellAdmin::getAdminSurfaceRegistry();
     $extensionPages = resolve(ExtensionPageRegistry::class)->entries();
 
-    expect($surfaceRegistry->schemaExtendersForTag(UserSchemaExtender::TAG))->toContain(PublishingStudioUserSchemaExtender::class)
+    expect(collect(app()->tagged(UserResourceBridge::TAG))->contains(
+        fn (object $bridge): bool => $bridge instanceof PublishingStudioUserSchemaExtender,
+    ))->toBeTrue()
         ->and(CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main))->toContain(MyWorkQueueFilamentWidget::class)
         ->and(CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main))->toContain(RecentlyPublishedFilamentWidget::class)
         ->and(CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main))->toContain(WorkspaceActivityFilamentWidget::class)
@@ -204,11 +180,11 @@ it('keeps the legacy admin fallback when the bridge host is unavailable', functi
     try {
         invokePublishingStudioProviderMethod(new AdminServiceProvider(app()), 'registerFilamentExtensions');
 
-        $taggedExtenders = collect(app()->tagged(UserSchemaExtender::TAG))
-            ->map(fn (object $extender): string => $extender::class);
+        $taggedBridges = collect(app()->tagged(UserResourceBridge::TAG))
+            ->map(fn (object $bridge): string => $bridge::class);
         $registeredSurfaceClasses = collect($host->surfaceContributions)->pluck('class');
 
-        expect($taggedExtenders)->toContain(PublishingStudioUserSchemaExtender::class)
+        expect($taggedBridges)->toContain(PublishingStudioUserSchemaExtender::class)
             ->and(array_keys($host->dashboardFilamentWidgets))->toContain(MyWorkQueueFilamentWidget::class)
             ->and(array_keys($host->dashboardFilamentWidgets))->toContain(RecentlyPublishedFilamentWidget::class)
             ->and(array_keys($host->dashboardFilamentWidgets))->toContain(WorkspaceActivityFilamentWidget::class)
@@ -323,22 +299,24 @@ it('builds publishing studio user relation manager tables for the bridge surface
     }
 });
 
-it('does not support the bridge when admin disables publishing studio user bridge', function (): void {
-    seedPublishingStudioBridgeSettings(adminEnabled: false);
+it('uses the package setting independently of the retired publishing studio admin flag', function (): void {
+    seedPublishingStudioBridgeSettings();
+    seedPublishingStudioBridgeSetting('admin.enable_publishing_studio_user_bridge', false);
 
     $user = User::factory()->create();
     $context = UserSchemaContextData::forEdit($user, [], 'default');
 
-    expect(resolve(PublishingStudioUserSchemaExtender::class)->supports($context))->toBeFalse();
+    expect(resolve(PublishingStudioUserSchemaExtender::class)->supports($context))->toBeTrue();
 });
 
-it('does not support the bridge when admin disables content ownership user bridge', function (): void {
-    seedPublishingStudioBridgeSettings(contentOwnershipEnabled: false);
+it('uses the package setting independently of the retired content ownership flag', function (): void {
+    seedPublishingStudioBridgeSettings();
+    seedPublishingStudioBridgeSetting('admin.enable_content_ownership_user_bridge', false);
 
     $user = User::factory()->create();
     $context = UserSchemaContextData::forEdit($user, [], 'default');
 
-    expect(resolve(PublishingStudioUserSchemaExtender::class)->supports($context))->toBeFalse();
+    expect(resolve(PublishingStudioUserSchemaExtender::class)->supports($context))->toBeTrue();
 });
 
 it('does not support the bridge when publishing studio disables its user bridge', function (): void {

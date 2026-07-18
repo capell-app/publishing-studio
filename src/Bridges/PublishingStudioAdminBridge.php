@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Bridges;
 
 use Capell\Admin\Contracts\Bridges\AdminBridge;
-use Capell\Admin\Contracts\Extenders\UserSchemaExtender;
 use Capell\Admin\Data\Bridges\AdminBridgeContextData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueFilamentWidget;
@@ -29,7 +28,7 @@ final class PublishingStudioAdminBridge implements AdminBridge
 
     public function register(AdminBridgeRegistrar $registrar, AdminBridgeContextData $context): void
     {
-        $registrar->schemaExtender(PublishingStudioUserSchemaExtender::class, UserSchemaExtender::TAG);
+        $registrar->userResourceBridge(PublishingStudioUserSchemaExtender::class);
         $registrar->filamentDashboardWidget(MyWorkQueueFilamentWidget::class, DashboardEnum::Main);
         $registrar->filamentDashboardWidget(RecentlyPublishedFilamentWidget::class, DashboardEnum::Main);
         $registrar->filamentDashboardWidget(WorkspaceActivityFilamentWidget::class, DashboardEnum::Main);

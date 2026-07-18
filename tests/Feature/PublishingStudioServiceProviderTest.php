@@ -13,8 +13,10 @@ use Capell\Admin\Support\Dashboard\NullRecentlyPublishedDataProvider;
 use Capell\Admin\Support\Extensions\ExtensionManagementSurfaceRegistry;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
+use Capell\FrontendAuthoring\Contracts\EditableRegionApprovalWorkflow;
 use Capell\MigrationAssistant\Contracts\MigrationAssistantContextResolver;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction;
+use Capell\PublishingStudio\Bridges\PublishingStudioEditableRegionApprovalWorkflow;
 use Capell\PublishingStudio\Filament\Settings\PublishingStudioSettingsSchema;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
@@ -41,6 +43,11 @@ it('uses workspace dashboard providers when the workspace schema is ready', func
 it('uses the publishing-studio context resolver for migration assistant exports', function (): void {
     expect(resolve(MigrationAssistantContextResolver::class))
         ->toBeInstanceOf(PublishingStudioMigrationAssistantContextResolver::class);
+});
+
+it('provides the optional frontend authoring approval workflow adapter', function (): void {
+    expect(resolve(EditableRegionApprovalWorkflow::class))
+        ->toBeInstanceOf(PublishingStudioEditableRegionApprovalWorkflow::class);
 });
 
 it('falls back to core dashboard providers when the workspace schema is missing', function (): void {

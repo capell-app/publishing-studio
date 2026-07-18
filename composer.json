@@ -29,6 +29,9 @@
         "capell-app/navigation": "^1.0",
         "jfcherng/php-diff": "^7.0"
     },
+    "suggest": {
+        "capell-app/frontend-authoring": "Connects inline editing to Publishing Studio approval workspaces."
+    },
     "autoload": {
         "psr-4": {
             "Capell\\PublishingStudio\\": "src/",

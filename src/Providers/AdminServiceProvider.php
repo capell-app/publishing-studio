@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Providers;
 
+use Capell\Admin\Contracts\Bridges\UserResourceBridge;
 use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
 use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
 use Capell\Admin\Contracts\Dashboard\RecentlyPublishedDataProvider;
 use Capell\Admin\Contracts\Dashboard\SiteStatsDataProvider;
 use Capell\Admin\Contracts\DashboardSettingsContributor;
-use Capell\Admin\Contracts\Extenders\UserSchemaExtender;
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
 use Capell\Admin\Enums\DashboardEnum;
@@ -239,7 +239,7 @@ class AdminServiceProvider extends ServiceProvider
 
         $this->app->tag(
             [PublishingStudioUserSchemaExtender::class],
-            UserSchemaExtender::TAG,
+            UserResourceBridge::TAG,
         );
 
         CapellAdmin::registerDashboardFilamentWidget(MyWorkQueueFilamentWidget::class, DashboardEnum::Main);
