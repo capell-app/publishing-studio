@@ -57,7 +57,6 @@ use Capell\PublishingStudio\Support\PublishingStudioMigrationAssistantContextRes
 use Capell\PublishingStudio\Support\PublishingStudioPageImportTargetResolver;
 use Capell\PublishingStudio\Support\PublishingStudioPageUrlCollisionDetector;
 use Capell\PublishingStudio\Support\RenderHooks\WorkspacePreviewPillHook;
-use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceContextScope;
 use Capell\PublishingStudio\WorkspaceRegistry;
@@ -82,8 +81,6 @@ final class PublishingStudioServiceProvider extends ServiceProvider
         WorkspaceReviewAssignment::class,
     ];
 
-    private const string EDITABLE_REGION_APPROVAL_WORKFLOW = 'Capell\\FrontendAuthoring\\Contracts\\EditableRegionApprovalWorkflow';
-
     public static string $packageName = 'capell-app/publishing-studio';
 
     /** @var array<class-string<Model>, true> */
@@ -96,8 +93,11 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
         $this->app->register(AdminServiceProvider::class);
         $this->app->singleton(ReleaseWorkspaceItemRegistry::class);
-        if (interface_exists(self::EDITABLE_REGION_APPROVAL_WORKFLOW)) {
-            $this->app->singleton(self::EDITABLE_REGION_APPROVAL_WORKFLOW, PublishingStudioEditableRegionApprovalWorkflow::class);
+        if (CapellCore::isPackageAvailable('capell-app/frontend-authoring')) {
+            $this->app->singleton(
+                'Capell\\FrontendAuthoring\\Contracts\\EditableRegionApprovalWorkflow',
+                PublishingStudioEditableRegionApprovalWorkflow::class,
+            );
         }
         Event::listen(DatabaseSchemaChanged::class, static function (): void {
             WorkspaceContextScope::flushWorkspaceColumnCache();
@@ -186,11 +186,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
     private function hasPermissionTable(string $table): bool
     {
-        if (class_exists(RuntimeSchemaState::class)) {
-            return resolve(RuntimeSchemaState::class)->hasTable($table);
-        }
-
-        return WorkspaceSchema::hasTable($table);
+        return resolve(RuntimeSchemaState::class)->hasTable($table);
     }
 
     private function registerExtenders(): self
@@ -344,7 +340,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     {
         CapellCore::getPageTypes()
             ->pluck('model')
-            ->filter(fn (mixed $modelClass): bool => is_string($modelClass) && class_exists($modelClass))
+            ->filter(fn (mixed $modelClass): bool => is_string($modelClass) && is_a($modelClass, Model::class, true))
             ->each(function (string $modelClass): void {
                 /** @var class-string<Model> $modelClass */
                 $this->registerDraftableModel($modelClass);

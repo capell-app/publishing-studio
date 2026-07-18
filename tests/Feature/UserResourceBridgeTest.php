@@ -144,7 +144,7 @@ it('registers the current publishing studio admin bridge surface', function (): 
     resetPublishingStudioAdminBridgeState();
 
     (new PublishingStudioAdminBridge)->register(
-        new AdminBridgeRegistrar,
+        resolve(AdminBridgeRegistrar::class),
         AdminBridgeContextData::forPackage(PublishingStudioServiceProvider::$packageName),
     );
 

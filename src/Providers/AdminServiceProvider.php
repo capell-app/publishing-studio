@@ -82,6 +82,10 @@ class AdminServiceProvider extends ServiceProvider
             [WorkspacePeekPreviewActionContributor::class],
             WorkspaceTableActionContributor::TAG,
         );
+
+        if ($this->isPackageInstalled()) {
+            $this->registerFilamentExtensions();
+        }
     }
 
     public function boot(): void
@@ -96,7 +100,6 @@ class AdminServiceProvider extends ServiceProvider
         $this->registerDashboardSettingsContributors()
             ->registerSettingsSchemas()
             ->registerDashboardDataProviders()
-            ->registerFilamentExtensions()
             ->registerOverviewStats()
             ->registerLivewireComponents()
             ->registerRenderHooks()

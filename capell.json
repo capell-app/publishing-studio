@@ -26,6 +26,7 @@
             "capell-app/blog",
             "capell-app/campaign-studio",
             "capell-app/events",
+            "capell-app/frontend-authoring",
             "capell-app/newsletter"
         ],
         "conflicts": []

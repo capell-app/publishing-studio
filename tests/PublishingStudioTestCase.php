@@ -181,7 +181,11 @@ class PublishingStudioTestCase extends AbstractTestCase
         CapellCore::forcePackageInstalled(MigrationAssistantServiceProvider::$packageName);
         CapellCore::forcePackageInstalled(HtmlCacheServiceProvider::$packageName);
         CapellCore::forcePackageInstalled(FrontendServiceProvider::$packageName);
-        CapellCore::forcePackageInstalled('capell-app/publishing-studio');
+        CapellCore::registerPackage(
+            PublishingStudioServiceProvider::$packageName,
+            path: realpath(__DIR__ . '/..') ?: null,
+        );
+        CapellCore::forcePackageInstalled(PublishingStudioServiceProvider::$packageName);
         $app->tag([PublishingStudioPageEditExtender::class], PageEditExtender::TAG);
         $app->tag([PublishingStudioPageResourcePageExtender::class], PageResourcePageExtender::TAG);
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(WorkspaceResource::class, group: 'Workspace'));
