@@ -11,6 +11,7 @@ use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
 use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
 use Capell\Admin\Support\Dashboard\NullRecentlyPublishedDataProvider;
 use Capell\Admin\Support\Extensions\ExtensionManagementSurfaceRegistry;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\FrontendAuthoring\Contracts\EditableRegionApprovalWorkflow;
@@ -46,6 +47,13 @@ it('uses the publishing-studio context resolver for migration assistant exports'
 });
 
 it('provides the optional frontend authoring approval workflow adapter', function (): void {
+    CapellCore::registerPackage(
+        'capell-app/frontend-authoring',
+        path: realpath(__DIR__ . '/../../../frontend-authoring') ?: null,
+    );
+
+    (new PublishingStudioServiceProvider(app()))->register();
+
     expect(resolve(EditableRegionApprovalWorkflow::class))
         ->toBeInstanceOf(PublishingStudioEditableRegionApprovalWorkflow::class);
 });

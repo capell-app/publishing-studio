@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Data\Bridges\AdminBridgeContextData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
@@ -9,10 +10,26 @@ use Capell\Admin\Filament\Widgets\Dashboard\CapellInfoFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedFilamentWidget;
+use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
+use Capell\Admin\Support\CapellAdminManager;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\LoginAudit\Filament\Widgets\LoginAuditsFilamentWidget;
+use Capell\PublishingStudio\Bridges\PublishingStudioAdminBridge;
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityFilamentWidget;
+use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
+
+beforeEach(function (): void {
+    app()->forgetInstance(CapellAdminManager::class);
+    CapellAdmin::clearResolvedInstance(CapellAdminManager::class);
+
+    CapellAdmin::registerDashboardFilamentWidget(CapellInfoFilamentWidget::class, DashboardEnum::Main);
+
+    (new PublishingStudioAdminBridge)->register(
+        resolve(AdminBridgeRegistrar::class),
+        AdminBridgeContextData::forPackage(PublishingStudioServiceProvider::$packageName),
+    );
+});
 
 it('getColumns returns the responsive dashboard grid columns', function (): void {
     $dashboard = new CapellDashboard;

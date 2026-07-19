@@ -36,6 +36,7 @@ use Capell\PublishingStudio\Providers\AdminServiceProvider as PublishingStudioAd
 use Capell\PublishingStudio\Providers\ConsoleServiceProvider as PublishingStudioConsoleServiceProvider;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\WorkspaceContext;
+use Capell\Tags\Providers\TagsServiceProvider;
 use Capell\Tests\AbstractTestCase;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use CmsMulti\FilamentClearCache\FilamentClearCacheServiceProvider;
@@ -158,6 +159,7 @@ class PublishingStudioTestCase extends AbstractTestCase
             PublishingStudioConsoleServiceProvider::class,
             AdminPanelProvider::class,
             BlogServiceProvider::class,
+            TagsServiceProvider::class,
         ];
     }
 
@@ -197,7 +199,11 @@ class PublishingStudioTestCase extends AbstractTestCase
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(StaleDraftsPage::class));
 
         CapellCore::forcePackageInstalled('capell-app/navigation');
-        CapellCore::forcePackageInstalled('capell-app/tags');
+        CapellCore::registerPackage(
+            TagsServiceProvider::$packageName,
+            path: realpath(__DIR__ . '/../../tags') ?: null,
+        );
+        CapellCore::forcePackageInstalled(TagsServiceProvider::$packageName);
         CapellCore::forcePackageInstalled(BlogServiceProvider::$packageName);
 
         $app->make(Repository::class)->set('media-library.media_model', Media::class);
