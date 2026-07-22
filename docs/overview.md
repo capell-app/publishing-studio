@@ -4,7 +4,9 @@
 
 ## What it does for you
 
-Publishing Studio keeps coordinated content changes away from the live site until they have passed review and are published as one versioned release. Editors work in a release workspace, reviewers compare and approve the staged changes, and release managers can publish immediately or schedule the approved workspace. The package also records approval, activity, preview, scheduler, version, and revision history for later investigation.
+Publishing Studio adds a review-first release workflow for Capell Pages: work in an isolated workspace, assign a reviewer, approve the change, schedule or publish it atomically, inspect activity history, and recover a previous release. Capell Pages are the supported launch scope. Custom draftable models use an extension contract and are not part of the supported launch scope.
+
+The package keeps coordinated Page changes away from the live site until they have passed review and are published as one versioned release. Editors work in a release workspace, reviewers compare and approve the staged changes, and release managers can publish immediately or schedule the approved workspace. Approval, activity, preview, scheduler, version, and revision history remain available for later investigation.
 
 ## Where to work
 

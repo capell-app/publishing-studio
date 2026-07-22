@@ -241,7 +241,7 @@ it('resolves workspace via valid preview link token and increments access metada
 });
 
 it('marks preview workspace responses private and bypasses frontend cache only during the request', function (): void {
-    config(['capell-core.disable_cache' => false]);
+    config(['capell.disable_cache' => false]);
 
     $workspace = Workspace::factory()->create();
     $link = PreviewLink::query()->create([
@@ -264,7 +264,7 @@ it('marks preview workspace responses private and bypasses frontend cache only d
     $response = $middleware->handle(
         Request::create($signedUrl),
         function (): Response {
-            expect(config('capell-core.disable_cache'))->toBeTrue();
+            expect(config('capell.disable_cache'))->toBeTrue();
             expect(WorkspaceContext::current())->not->toBeNull();
 
             return new Response('ok');
@@ -276,7 +276,7 @@ it('marks preview workspace responses private and bypasses frontend cache only d
         ->and($response->headers->get('Pragma'))->toBe('no-cache')
         ->and($response->headers->get('Expires'))->toBe('0')
         ->and(WorkspaceContext::current())->toBeNull()
-        ->and(config('capell-core.disable_cache'))->toBeFalse();
+        ->and(config('capell.disable_cache'))->toBeFalse();
 });
 
 it('restores an existing workspace context after handling a preview request', function (): void {

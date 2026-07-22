@@ -1,6 +1,6 @@
 {
     "whatThisPluginAdds": {
-        "text": "Publishing Studio adds copy-on-write workspaces, review and approval, scheduled publishing, signed previews, atomic releases, revisions, and rollback.",
+        "text": "Publishing Studio adds a review-first release workflow for Capell Pages: isolated workspaces, reviewer assignment, approval, scheduled or atomic publishing, activity history, and release recovery. Capell Pages are the supported launch scope; custom draftable models use an extension contract and are not part of the supported launch scope.",
         "evidence": [
             "src/Actions/CopyOnWriteAction.php",
             "src/Actions/CreatePageDraftWorkspaceAction.php",
@@ -9,7 +9,7 @@
         ]
     },
     "surfaceOutcome": {
-        "text": "Editors prepare changes away from the live record, request review, preview the workspace, schedule or publish it, and inspect publishing activity.",
+        "text": "Editors prepare Capell Page changes away from the live record, assign and request review, inspect approval history, schedule or publish atomically, inspect activity, and recover a previous release.",
         "evidence": [
             "src/Filament/Pages/PublishingWorkflowPage.php",
             "src/Filament/Pages/ScheduledPublishingPage.php",
@@ -19,7 +19,7 @@
     },
     "whyItMatters": {
         "developers": {
-            "text": "Draftable records and release contributors plug into shared workspace, readiness, scheduler, revision, and cache-invalidation Actions.",
+            "text": "Custom draftable models plug into the same Actions through an extension contract; they remain outside the supported launch scope.",
             "evidence": [
                 "src/Contracts/ReleaseWorkspaceItemContributor.php",
                 "src/Actions/BuildReleaseWorkspaceReadinessAction.php",

@@ -6,9 +6,9 @@
 
 Publishing Studio is an **Available**, **Schema-owning** Capell package in the **Capell Publishing** product group. It ships as `capell-app/publishing-studio` and extends these surfaces: admin, console.
 
-Publishing Studio adds copy-on-write workspaces, review and approval, scheduled publishing, signed previews, atomic releases, revisions, and rollback.
+Publishing Studio adds a review-first release workflow for Capell Pages: isolated workspaces, reviewer assignment, approval, scheduled or atomic publishing, activity history, and release recovery. Capell Pages are the supported launch scope; custom draftable models use an extension contract and are not part of the supported launch scope.
 
-Editors prepare changes away from the live record, request review, preview the workspace, schedule or publish it, and inspect publishing activity.
+Editors prepare Capell Page changes away from the live record, assign and request review, inspect approval history, schedule or publish atomically, inspect activity, and recover a previous release.
 
 Evidence: [`src/Actions/CopyOnWriteAction.php`](src/Actions/CopyOnWriteAction.php), [`src/Actions/CreatePageDraftWorkspaceAction.php`](src/Actions/CreatePageDraftWorkspaceAction.php), [`src/Actions/ExecuteSchedulerEventAction.php`](src/Actions/ExecuteSchedulerEventAction.php), [`tests/Feature/EndToEnd/PageDraftPublishFlowTest.php`](tests/Feature/EndToEnd/PageDraftPublishFlowTest.php), [`src/Filament/Pages/PublishingWorkflowPage.php`](src/Filament/Pages/PublishingWorkflowPage.php), [`src/Filament/Pages/ScheduledPublishingPage.php`](src/Filament/Pages/ScheduledPublishingPage.php), [`src/Filament/Pages/ActivityTrailPage.php`](src/Filament/Pages/ActivityTrailPage.php), [`src/Actions/GenerateWorkspacePreviewUrlAction.php`](src/Actions/GenerateWorkspacePreviewUrlAction.php).
 
@@ -23,7 +23,7 @@ Status details:
 
 ## Why It Matters
 
-**For developers:** Draftable records and release contributors plug into shared workspace, readiness, scheduler, revision, and cache-invalidation Actions.
+**For developers:** Custom draftable models plug into the same Actions through an extension contract; they remain outside the supported launch scope.
 
 **For teams:** Teams can separate drafting from live content, require review before release, and recover a previous version when a publication needs to be reversed.
 
@@ -136,7 +136,7 @@ Screenshot contract: `docs/screenshots.json`.
 - [Capell content language plan](../../docs/CONTENT_LANGUAGE_PLAN.md)
 - [Capell documentation design system](../../docs/DESIGN_SYSTEM.md)
 - [Capell and package ERD notes](../../docs/erd/capell-and-package-erds.md)
-- Related packages: [Html Cache](../html-cache/README.md), [Migration Assistant](../migration-assistant/README.md), [Navigation](../navigation/README.md), [Blog](../blog/README.md), [Campaign Studio](../campaign-studio/README.md), [Events](../events/README.md), [Newsletter](../newsletter/README.md).
+- Related packages: [Html Cache](../html-cache/README.md), [Migration Assistant](../migration-assistant/README.md), [Navigation](../navigation/README.md), [Blog](../blog/README.md), [Campaign Studio](../campaign-studio/README.md), [Events](../events/README.md), [Frontend Authoring](../frontend-authoring/README.md), [Newsletter](../newsletter/README.md).
 - Focused tests: `vendor/bin/pest packages/publishing-studio/tests --configuration=phpunit.xml`.
 
 <!-- prettier-ignore-end -->

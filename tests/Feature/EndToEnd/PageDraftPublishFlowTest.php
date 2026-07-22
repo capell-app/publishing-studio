@@ -6,25 +6,36 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\SiteDomain;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Actions\RunDueSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\SaveRecordDraftAction;
+use Capell\PublishingStudio\Approvals\RecordReviewDecisionAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Facades\CapellPublishingStudio;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceApproval;
+use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\Rollback;
+use Capell\PublishingStudio\SchedulePublishAction;
 use Capell\PublishingStudio\Support\PublishingStudioManager;
 use Capell\PublishingStudio\WorkspaceContext;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\Concerns\TestingFrontend;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
-uses(CreatesAdminUser::class);
+uses(CreatesAdminUser::class, TestingFrontend::class);
 
 beforeEach(function (): void {
     config()->set('capell.publishing-studio.release_windows.enabled', false);
@@ -237,5 +248,127 @@ it('disables publish while in review and enables after approval', function (): v
             ->assertActionEnabled('publish');
     } finally {
         WorkspaceContext::set(null);
+    }
+});
+
+it('gates releases on the complete Capell Page review schedule publish and recovery journey', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-19 09:00:00', 'UTC'));
+    $registeredDraftables = WorkspaceRegistry::modelClasses();
+
+    try {
+        $actor = $this->authenticatedUser();
+        $siteDomain = SiteDomain::factory()->default()->create();
+        $page = Page::factory()
+            ->site($siteDomain->site)
+            ->withTranslations(data: [
+                'title' => 'Controlled publishing page',
+                'content' => '<p>Original live publishing copy.</p>',
+            ])
+            ->create(['name' => 'Controlled publishing page']);
+        $publicUrl = $page->pageUrl->full_url;
+
+        $baselineDraft = SaveRecordDraftAction::run($page, ['name' => 'Controlled publishing baseline'], $actor);
+        $baselineDraft->workspace->forceFill(['status' => WorkspaceStatusEnum::Approved])->save();
+        $recoverableVersion = resolve(Publisher::class)->publish(
+            publishingStudioTestInstance($baselineDraft->workspace->fresh(), Workspace::class),
+            $actor,
+            bypassWindow: true,
+            bypassChecks: true,
+        );
+
+        $baselineLive = Page::query()->where('uuid', $page->uuid)->where('workspace_id', 0)->firstOrFail();
+        $releaseDraft = SaveRecordDraftAction::run(
+            $baselineLive,
+            ['name' => 'Controlled publishing release'],
+            $actor,
+        );
+
+        $assignment = WorkspaceReviewAssignment::query()->create([
+            'workspace_id' => $releaseDraft->workspace->getKey(),
+            'reviewer_type' => $actor->getMorphClass(),
+            'reviewer_id' => $actor->getKey(),
+            'required_for' => 'publish',
+        ]);
+
+        $releaseDraft->workspace->submitForApproval($actor, 'Ready for the named reviewer.');
+
+        $this->get($publicUrl)
+            ->assertOk()
+            ->assertSee('Original live publishing copy.')
+            ->assertDontSee('Controlled publishing release');
+
+        $approvedWorkspace = RecordReviewDecisionAction::run(
+            $assignment,
+            ReviewDecisionEnum::Approved,
+            $actor,
+            'Approved for the controlled release.',
+        );
+        $scheduledFor = CarbonImmutable::now()->addMinute();
+        $scheduledWorkspace = (new SchedulePublishAction)->schedule(
+            $approvedWorkspace,
+            $scheduledFor,
+            $actor,
+            'Publish in the controlled release window.',
+        );
+
+        expect($scheduledWorkspace->status)->toBe(WorkspaceStatusEnum::Scheduled)
+            ->and($scheduledWorkspace->reviewAssignments()->count())->toBe(1)
+            ->and($scheduledWorkspace->approvals()->count())->toBeGreaterThanOrEqual(1);
+
+        CarbonImmutable::setTestNow($scheduledFor->addSecond());
+        expect(RunDueSchedulerEventsAction::run())->toBeGreaterThanOrEqual(1);
+
+        $published = Page::query()->where('uuid', $page->uuid)->where('workspace_id', 0)->firstOrFail();
+        $publishedVersion = Version::currentLive();
+
+        expect($published->name)->toBe('Controlled publishing release')
+            ->and($publishedVersion)->toBeInstanceOf(Version::class)
+            ->and($publishedVersion?->source_workspace_id)->toBe($releaseDraft->workspace->getKey())
+            ->and(WorkspaceApproval::query()->where('workspace_id', $releaseDraft->workspace->getKey())->exists())->toBeTrue();
+
+        $publishedResponse = $this->get($publicUrl)
+            ->assertOk()
+            ->assertSee('Original live publishing copy.');
+
+        foreach (['wire:', 'filament', 'data-record-id', '/admin', 'field_path', 'permission', 'signature='] as $forbiddenMarker) {
+            $publishedResponse->assertDontSee($forbiddenMarker, escape: false);
+        }
+
+        WorkspaceRegistry::reset();
+        WorkspaceRegistry::register(Page::class);
+
+        $rollbackRecord = (new Rollback)->rollbackTo(
+            $recoverableVersion,
+            $actor,
+            'Recover the known-good Page release.',
+        );
+
+        $recoveredPage = Page::query()
+            ->withoutGlobalScopes()
+            ->where('uuid', $page->uuid)
+            ->where('workspace_id', 0)
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        expect(PageUrl::query()
+            ->withoutGlobalScopes()
+            ->where('pageable_id', $recoveredPage->getKey())
+            ->whereNull('deleted_at')
+            ->exists())->toBeTrue();
+
+        $this->get($publicUrl)
+            ->assertOk()
+            ->assertSee('Original live publishing copy.')
+            ->assertDontSee('Controlled publishing release');
+
+        expect($rollbackRecord->rollback_of_version_id)->toBe($recoverableVersion->getKey())
+            ->and($rollbackRecord->notes)->toBe('Recover the known-good Page release.');
+    } finally {
+        CarbonImmutable::setTestNow();
+        WorkspaceRegistry::reset();
+
+        foreach ($registeredDraftables as $registeredDraftable) {
+            WorkspaceRegistry::register($registeredDraftable);
+        }
     }
 });

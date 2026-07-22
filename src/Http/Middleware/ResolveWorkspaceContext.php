@@ -54,7 +54,7 @@ final class ResolveWorkspaceContext
     public function handle(Request $request, Closure $next): Response
     {
         $workspace = $this->resolve($request);
-        $previousCacheDisabled = config('capell-core.disable_cache');
+        $previousCacheDisabled = config('capell.disable_cache');
         $previousWorkspace = WorkspaceContext::current();
 
         WorkspaceContext::set($workspace);
@@ -64,14 +64,14 @@ final class ResolveWorkspaceContext
         }
 
         if ($workspace instanceof Workspace) {
-            config(['capell-core.disable_cache' => true]);
+            config(['capell.disable_cache' => true]);
         }
 
         try {
             $response = $next($request);
         } finally {
             WorkspaceContext::set($previousWorkspace);
-            config(['capell-core.disable_cache' => $previousCacheDisabled]);
+            config(['capell.disable_cache' => $previousCacheDisabled]);
         }
 
         if ($workspace instanceof Workspace) {

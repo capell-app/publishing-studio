@@ -6,7 +6,7 @@
     "kind": "package",
     "capellApiVersion": "^1.0",
     "version": "1.0.0",
-    "description": "Publishing Studio is Capell's premium editorial workflow. Every change happens in a copy-on-write workspace that stays invisible to visitors until it's approved and published as a single atomic, versioned release — so the live site is never half-edited. Built-in publish-readiness checks (accessibility, SEO meta, alt text, internal links, URL collisions, stale-draft and release-window guards) stop risky publishes before they ship, while signed, revocable preview links let stakeholders review the exact pending state. When a publish goes wrong, roll back to any prior version or restore individual entities in seconds.",
+    "description": "Publishing Studio adds a review-first release workflow for Capell Pages: work in an isolated workspace, assign a reviewer, approve the change, schedule or publish it atomically, inspect activity history, and recover a previous release. Capell Pages are the supported launch scope; custom draftable models use an extension contract and are not part of the supported launch scope.",
     "product": {
         "group": "Capell Publishing",
         "tier": "premium",
@@ -226,8 +226,12 @@
         "View:StaleDraftsPage"
     ],
     "capabilities": [
-        "activity-history",
+        "review-assignments",
         "approval-history",
+        "scheduled-publishing",
+        "activity-history",
+        "rollback-restore",
+        "version-history",
         "content-compare",
         "dry-run-validation",
         "editorial-timeline",
@@ -240,14 +244,10 @@
         "publish-readiness",
         "recovery-imports",
         "release-window-guards",
-        "review-assignments",
         "review-reminders",
         "revision-history",
-        "rollback-restore",
-        "scheduled-publishing",
         "stale-draft-management",
         "url-collision-checks",
-        "version-history",
         "workspace-pruning"
     ],
     "security": {
@@ -329,7 +329,7 @@
         "privateDocsRequested": true
     },
     "marketplace": {
-        "summary": "Publishing Studio turns Capell into a review-first CMS: edit any content in an isolated draft workspace, get sign-off, schedule it, and publish atomically — with one-click rollback when something breaks.",
+        "summary": "Publishing Studio adds a review-first release workflow for Capell Pages. Capell Pages are the supported launch scope; custom draftable models use an extension contract and are not part of the supported launch scope.",
         "screenshots": [
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",

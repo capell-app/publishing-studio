@@ -118,7 +118,7 @@ final class SyncWorkspaceSchedulerEventsAction
             ->withoutGlobalScopes()
             ->where('workspace_id', $workspace->id)
             ->whereNotNull('site_id')
-            ->first(['site_id']);
+            ->first(['id', 'site_id']);
 
         return $page instanceof Page && is_numeric($page->site_id) ? (int) $page->site_id : null;
     }

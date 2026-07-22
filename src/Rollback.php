@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio;
 
+use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Events\VersionRolledBack;
@@ -97,11 +100,9 @@ final readonly class Rollback
                         $recordUuid = $this->recordUuidFor($targetRow);
                         $currentLive = $recordUuid === null
                             ? null
-                            : $modelClass::query()
-                                ->withoutGlobalScopes()
-                                ->where('workspace_id', 0)
-                                ->where('uuid', $recordUuid)
-                                ->first();
+                            : $this->findCurrentLive($modelClass, $recordUuid);
+
+                        $this->reconcileRestoredPageRelations($targetRow, $currentLive);
 
                         $pendingRevisions[] = [
                             'revisionable_type' => $modelClass,
@@ -262,5 +263,49 @@ final readonly class Rollback
         $uuid = $record->getAttribute('uuid');
 
         return $uuid === null || $uuid === '' ? null : (string) $uuid;
+    }
+
+    private function reconcileRestoredPageRelations(Model $targetRow, ?Model $currentLive): void
+    {
+        if (! $targetRow instanceof Page || ! $currentLive instanceof Page) {
+            return;
+        }
+
+        $targetId = $targetRow->getKey();
+        $currentLiveId = $currentLive->getKey();
+
+        if (! is_int($targetId) || ! is_int($currentLiveId)) {
+            return;
+        }
+
+        PageUrl::query()
+            ->withoutGlobalScopes()
+            ->where('pageable_type', $targetRow->getMorphClass())
+            ->where('pageable_id', $currentLiveId)
+            ->where('workspace_id', 0)
+            ->update(['pageable_id' => $targetId]);
+
+        Translation::query()
+            ->withoutGlobalScopes()
+            ->where('translatable_type', $targetRow->getMorphClass())
+            ->where('translatable_id', $currentLiveId)
+            ->where('workspace_id', 0)
+            ->update(['translatable_id' => $targetId]);
+    }
+
+    /** @param class-string<Model> $modelClass */
+    private function findCurrentLive(string $modelClass, string $recordUuid): ?Model
+    {
+        $model = new $modelClass;
+        $query = $modelClass::query()
+            ->withoutGlobalScopes()
+            ->where('workspace_id', 0)
+            ->where('uuid', $recordUuid);
+
+        if ($this->usesSoftDeletes($model)) {
+            $query->whereNull($model->getDeletedAtColumn());
+        }
+
+        return $query->first();
     }
 }

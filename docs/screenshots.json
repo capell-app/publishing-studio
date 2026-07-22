@@ -147,11 +147,13 @@
             "targetType": "admin-surface",
             "target": "PageVersionHistoryPage",
             "required": true,
-            "notes": "Live populated Page Version History capture after a real two-version publish and rollback, showing the restored version, actor, rollback title, and recovery reason.",
+            "notes": "Release-blocking live Page Version History capture after the golden Page journey performs a reviewed scheduled publish and recovery, showing the restored version, actor, rollback title, and recovery reason.",
             "useCase": "An administrator reviews version history, rollback lineage, and the currently live version before restore.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/rollback-restore.png",
             "covers": [
-                "packages/publishing-studio/src/Filament/Resources/Pages/Pages/PageVersionHistoryPage.php"
+                "packages/publishing-studio/src/Filament/Resources/Pages/Pages/PageVersionHistoryPage.php",
+                "packages/publishing-studio/tests/Feature/EndToEnd/PageDraftPublishFlowTest.php",
+                "scripts/release-confidence/consumer/tests/Feature/GoldenEditorJourneyTest.php"
             ]
         },
         {
