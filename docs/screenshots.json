@@ -7,6 +7,7 @@
     "entries": [
         {
             "id": "editorial-timeline-dashboard",
+            "colorSchemes": ["light"],
             "title": "Editorial timeline dashboard",
             "package": "publishing-studio",
             "surface": "admin",
@@ -19,15 +20,18 @@
         },
         {
             "id": "editor-responsibility",
-            "title": "Editor responsibility",
+            "title": "Illustrative editor responsibility preview.",
             "package": "publishing-studio",
-            "surface": "admin",
-            "targetType": "admin-surface",
-            "target": "WorkspaceResource",
+            "surface": "frontend",
+            "targetType": "frontend-url",
+            "target": "/screenshot-fixtures/catalogue/publishing-studio/editor-responsibility",
             "required": true,
-            "notes": "Show editors managing draft changes while content remains isolated from the live page until a release action runs.",
+            "notes": "Illustrative deterministic catalogue fixture, not a live package UI capture. Show editors managing draft changes while content remains isolated from the live page until a release action runs.",
             "useCase": "An editor manages draft changes while live content remains isolated until release.",
-            "screenshotPath": "packages/publishing-studio/docs/screenshots/editor-responsibility.png"
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/editor-responsibility.png",
+            "url": "/screenshot-fixtures/catalogue/publishing-studio/editor-responsibility",
+            "colorSchemes": ["light", "dark"],
+            "fixtureKind": "illustrative-catalogue"
         },
         {
             "id": "reviewer-responsibility",
@@ -43,6 +47,7 @@
         },
         {
             "id": "live-preview",
+            "colorSchemes": ["light"],
             "title": "Live preview",
             "package": "publishing-studio",
             "surface": "frontend",
@@ -57,6 +62,7 @@
         },
         {
             "id": "preview-link-management",
+            "colorSchemes": ["light"],
             "title": "Preview link management",
             "package": "publishing-studio",
             "surface": "admin",
@@ -69,6 +75,7 @@
         },
         {
             "id": "compare-readiness",
+            "colorSchemes": ["light"],
             "title": "Compare and publish readiness",
             "package": "publishing-studio",
             "surface": "admin",
@@ -81,6 +88,7 @@
         },
         {
             "id": "approval-history",
+            "colorSchemes": ["light"],
             "title": "Approval history",
             "package": "publishing-studio",
             "surface": "admin",
@@ -93,6 +101,7 @@
         },
         {
             "id": "scheduled-publishing",
+            "colorSchemes": ["light"],
             "title": "Scheduled publishing",
             "package": "publishing-studio",
             "surface": "admin",
@@ -117,6 +126,7 @@
         },
         {
             "id": "stale-drafts",
+            "colorSchemes": ["light"],
             "title": "Stale drafts",
             "package": "publishing-studio",
             "surface": "admin",
@@ -129,6 +139,7 @@
         },
         {
             "id": "activity-history",
+            "colorSchemes": ["light"],
             "title": "Activity history",
             "package": "publishing-studio",
             "surface": "admin",

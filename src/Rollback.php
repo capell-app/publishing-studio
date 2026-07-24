@@ -303,7 +303,15 @@ final readonly class Rollback
             ->where('uuid', $recordUuid);
 
         if ($this->usesSoftDeletes($model)) {
-            $query->whereNull($model->getDeletedAtColumn());
+            $deletedAtColumn = defined($model::class . '::DELETED_AT')
+                ? constant($model::class . '::DELETED_AT')
+                : 'deleted_at';
+
+            if (! is_string($deletedAtColumn)) {
+                throw new LogicException(sprintf('%s must define a string DELETED_AT column.', $model::class));
+            }
+
+            $query->whereNull($deletedAtColumn);
         }
 
         return $query->first();
