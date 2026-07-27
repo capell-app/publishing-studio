@@ -144,9 +144,7 @@ final readonly class CopyOnWriteAction
             ->where($liveRecord->getKeyName(), $liveRecord->getKey())
             ->where('workspace_id', 0);
 
-        if (DB::connection()->getDriverName() !== 'sqlite') {
-            $query->lockForUpdate();
-        }
+        $query->lockForUpdate();
 
         $shadowingWorkspaceId = (int) ($query->value('shadowed_by_workspace_id') ?? 0);
 

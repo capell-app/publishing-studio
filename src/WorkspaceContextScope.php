@@ -124,11 +124,6 @@ final class WorkspaceContextScope implements Scope
     private function primeWorkspaceColumnCache(Model $model): void
     {
         $connection = $model->getConnection();
-
-        if ($connection->getDriverName() !== 'mysql') {
-            return;
-        }
-
         $databaseName = $connection->getDatabaseName();
         $connectionName = $connection->getName();
         $primeKey = $connectionName . ':' . $databaseName;
@@ -158,24 +153,13 @@ final class WorkspaceContextScope implements Scope
             return;
         }
 
-        $columns = $connection->table('information_schema.columns')
-            ->select(['table_name', 'column_name'])
-            ->where('table_schema', $databaseName)
-            ->whereIn('table_name', array_values($tablesByCacheKey))
-            ->whereIn('column_name', ['workspace_id', 'shadowed_by_workspace_id'])
-            ->get();
-
-        $columnsByTable = [];
-
-        foreach ($columns as $column) {
-            $columnsByTable[(string) $column->table_name][(string) $column->column_name] = true;
-        }
+        $schema = $connection->getSchemaBuilder();
 
         foreach ($tablesByCacheKey as $cacheKey => $table) {
-            self::$workspaceColumnCache[$cacheKey] = isset(
-                $columnsByTable[$table]['workspace_id'],
-                $columnsByTable[$table]['shadowed_by_workspace_id'],
-            );
+            self::$workspaceColumnCache[$cacheKey] = $schema->hasColumns($table, [
+                'workspace_id',
+                'shadowed_by_workspace_id',
+            ]);
         }
     }
 }

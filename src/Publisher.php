@@ -374,18 +374,11 @@ class Publisher
 
     /**
      * Acquire a row-level lock on the current live version (if any) for the
-     * duration of the publish transaction. Returns the live version id, or
-     * null if no version is live. SQLite has no row-level locking but the
-     * surrounding transaction already serialises writers, so the query is
-     * still safe on that driver.
+     * duration of the publish transaction.
      */
     protected function lockCurrentLiveVersionId(): ?int
     {
-        $query = Version::query()->where('is_live', true);
-
-        if (DB::connection()->getDriverName() !== 'sqlite') {
-            $query->lockForUpdate();
-        }
+        $query = Version::query()->where('is_live', true)->lockForUpdate();
 
         $id = $query->value('id');
 

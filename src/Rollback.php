@@ -201,11 +201,7 @@ final readonly class Rollback
 
     private function lockCurrentLiveVersionId(): ?int
     {
-        $query = Version::query()->where('is_live', true);
-
-        if (DB::connection()->getDriverName() !== 'sqlite') {
-            $query->lockForUpdate();
-        }
+        $query = Version::query()->where('is_live', true)->lockForUpdate();
 
         $id = $query->value('id');
 
