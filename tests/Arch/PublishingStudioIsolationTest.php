@@ -5,7 +5,19 @@ declare(strict_types=1);
 use Symfony\Component\Finder\Finder;
 
 it('core only references publishing studio through its approved public seams', function (): void {
-    $corePath = dirname(__DIR__, 5) . '/capell-4/packages/core/src';
+    $repositoryRoot = dirname(__DIR__, 4);
+    $configuredCoreRoot = getenv('CAPELL_RELEASE_CORE_ROOT');
+    $corePaths = is_string($configuredCoreRoot) && $configuredCoreRoot !== ''
+        ? [$configuredCoreRoot . '/packages/core/src', $configuredCoreRoot . '/src']
+        : [];
+    $corePaths[] = dirname($repositoryRoot) . '/capell-4/packages/core/src';
+    $corePaths[] = $repositoryRoot . '/vendor/capell-app/core/src';
+    $corePath = array_find($corePaths, static fn (string $path): bool => is_dir($path));
+
+    if (! is_string($corePath)) {
+        throw new RuntimeException('Unable to locate Capell Core source for the architecture boundary check.');
+    }
+
     $approvedFiles = [
         'Console/Commands/DoctorCommand.php',
         'Models/Page.php',
