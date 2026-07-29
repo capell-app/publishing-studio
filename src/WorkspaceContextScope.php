@@ -25,6 +25,8 @@ use Illuminate\Database\Eloquent\Scope;
  * to a single indexed predicate and admin reads to two indexed predicates
  * (both on the same table, OR'd) is materially cheaper than UNION / window
  * functions that would be needed to "prefer workspace row if it exists".
+ *
+ * @implements Scope<Model>
  */
 final class WorkspaceContextScope implements Scope
 {

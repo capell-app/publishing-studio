@@ -28,8 +28,10 @@ final class BuildRecentlyPublishedAction
         $pageQuery = Page::query()
             ->withoutGlobalScopes()
             ->with('site')
-            ->select($pageTable . '.*')
-            ->selectRaw($workspaceTable . '.published_at as workspace_published_at')
+            ->select(
+                $pageTable . '.*',
+                $workspaceTable . '.published_at as workspace_published_at',
+            )
             ->join($workspaceTable, $pageTable . '.workspace_id', '=', $workspaceTable . '.id')
             ->where($workspaceTable . '.status', WorkspaceStatusEnum::Published->value)
             ->whereNotNull($workspaceTable . '.published_at')

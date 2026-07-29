@@ -10,11 +10,13 @@ use Capell\PublishingStudio\Livewire\ReleaseWorkspaceSummaryPanel;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
 
@@ -77,8 +79,12 @@ it('forbids release summaries outside the actor site scope', function (): void {
 
     $allowedSite = Site::factory()->create();
     $blockedSite = Site::factory()->create();
-    $viewer = test()->createUserWithPermission('View:Workspace');
-    $viewer->assignedSiteIds = collect([(int) $allowedSite->getKey()]);
+    $viewer = publishingStudioTestInstance(
+        test()->createUserWithPermission('View:Workspace'),
+        User::class,
+    );
+    Role::findOrCreate('publishing-studio-site-viewer');
+    $viewer->assignRoleForSite($allowedSite, 'publishing-studio-site-viewer');
 
     test()->actingAs($viewer);
 

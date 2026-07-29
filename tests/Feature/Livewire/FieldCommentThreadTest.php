@@ -7,12 +7,14 @@ use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Livewire\FieldCommentThread;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 use function Pest\Livewire\livewire;
 
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class)->group('workspace');
 
@@ -164,8 +166,12 @@ it('requires workspace view permission when mounted', function (): void {
 it('forbids mounting comment threads for workspaces outside the actor site scope', function (): void {
     $allowedSite = Site::factory()->create();
     $blockedSite = Site::factory()->create();
-    $user = test()->createUserWithPermission(['View:Workspace', 'Update:Workspace']);
-    $user->assignedSiteIds = collect([(int) $allowedSite->getKey()]);
+    $user = publishingStudioTestInstance(
+        test()->createUserWithPermission(['View:Workspace', 'Update:Workspace']),
+        User::class,
+    );
+    Role::findOrCreate('publishing-studio-site-viewer');
+    $user->assignRoleForSite($allowedSite, 'publishing-studio-site-viewer');
 
     test()->actingAs($user);
 

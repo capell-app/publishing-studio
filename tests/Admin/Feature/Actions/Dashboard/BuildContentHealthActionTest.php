@@ -14,7 +14,7 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
 
 it('binds workspace content health to the admin dashboard content health provider contract', function (): void {
-    expect(resolve(ContentHealthDataProvider::class))
+    expect(app()->get(ContentHealthDataProvider::class))
         ->toBeInstanceOf(WorkspaceContentHealthDataProvider::class);
 });
 

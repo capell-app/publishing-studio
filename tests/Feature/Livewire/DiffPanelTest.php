@@ -6,11 +6,13 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Livewire\DiffPanel;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 
 use function Pest\Livewire\livewire;
 
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses()->group('publishing-studio');
 uses(CreatesAdminUser::class);
@@ -53,8 +55,12 @@ it('forbids mounting a workspace from another assigned site', function (): void 
 
     $allowedSite = Site::factory()->create();
     $blockedSite = Site::factory()->create();
-    $viewer = test()->createUserWithPermission('View:Workspace');
-    $viewer->assignedSiteIds = collect([(int) $allowedSite->getKey()]);
+    $viewer = publishingStudioTestInstance(
+        test()->createUserWithPermission('View:Workspace'),
+        User::class,
+    );
+    Role::findOrCreate('publishing-studio-site-viewer');
+    $viewer->assignRoleForSite($allowedSite, 'publishing-studio-site-viewer');
 
     test()->actingAs($viewer);
 

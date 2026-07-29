@@ -41,10 +41,10 @@ it('supports Capell Pages by default while leaving custom draftables opt in', fu
 });
 
 it('uses workspace dashboard providers when the workspace schema is ready', function (): void {
-    expect(resolve(ContentHealthDataProvider::class))->toBeInstanceOf(WorkspaceContentHealthDataProvider::class)
-        ->and(resolve(MyWorkQueueDataProvider::class))->toBeInstanceOf(WorkspaceMyWorkQueueDataProvider::class)
-        ->and(resolve(RecentlyPublishedDataProvider::class))->toBeInstanceOf(WorkspaceRecentlyPublishedDataProvider::class)
-        ->and(resolve(SiteStatsDataProvider::class))->toBeInstanceOf(WorkspaceSiteStatsDataProvider::class);
+    expect(app()->get(ContentHealthDataProvider::class))->toBeInstanceOf(WorkspaceContentHealthDataProvider::class)
+        ->and(app()->get(MyWorkQueueDataProvider::class))->toBeInstanceOf(WorkspaceMyWorkQueueDataProvider::class)
+        ->and(app()->get(RecentlyPublishedDataProvider::class))->toBeInstanceOf(WorkspaceRecentlyPublishedDataProvider::class)
+        ->and(app()->get(SiteStatsDataProvider::class))->toBeInstanceOf(WorkspaceSiteStatsDataProvider::class);
 });
 
 it('uses the publishing-studio context resolver for migration assistant exports', function (): void {
@@ -64,10 +64,10 @@ it('falls back to core dashboard providers when the workspace schema is missing'
     Schema::shouldReceive('hasTable')->with('workspaces')->andReturnFalse();
     Schema::shouldReceive('hasTable')->with('publishing_scheduler_events')->andReturnFalse();
 
-    expect(resolve(ContentHealthDataProvider::class))->toBeInstanceOf(NullContentHealthDataProvider::class)
-        ->and(resolve(MyWorkQueueDataProvider::class))->toBeInstanceOf(NullMyWorkQueueDataProvider::class)
-        ->and(resolve(RecentlyPublishedDataProvider::class))->toBeInstanceOf(NullRecentlyPublishedDataProvider::class)
-        ->and(resolve(SiteStatsDataProvider::class))->toBeInstanceOf(DefaultSiteStatsDataProvider::class)
+    expect(app()->get(ContentHealthDataProvider::class))->toBeInstanceOf(NullContentHealthDataProvider::class)
+        ->and(app()->get(MyWorkQueueDataProvider::class))->toBeInstanceOf(NullMyWorkQueueDataProvider::class)
+        ->and(app()->get(RecentlyPublishedDataProvider::class))->toBeInstanceOf(NullRecentlyPublishedDataProvider::class)
+        ->and(app()->get(SiteStatsDataProvider::class))->toBeInstanceOf(DefaultSiteStatsDataProvider::class)
         ->and(BuildContentSchedulerEventsAction::run(sourceType: 'workspace'))->toHaveCount(0);
 });
 

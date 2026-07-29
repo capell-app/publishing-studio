@@ -79,10 +79,10 @@ it('covers publishing dashboard data providers and their action branches', funct
         fn (ContentHealthIssueData $issue): bool => $issue->id === 'stale',
     );
 
-    expect(resolve(ContentHealthDataProvider::class))->toBeInstanceOf(WorkspaceContentHealthDataProvider::class)
-        ->and(resolve(MyWorkQueueDataProvider::class))->toBeInstanceOf(WorkspaceMyWorkQueueDataProvider::class)
-        ->and(resolve(RecentlyPublishedDataProvider::class))->toBeInstanceOf(WorkspaceRecentlyPublishedDataProvider::class)
-        ->and(resolve(SiteStatsDataProvider::class))->toBeInstanceOf(WorkspaceSiteStatsDataProvider::class)
+    expect(app()->get(ContentHealthDataProvider::class))->toBeInstanceOf(WorkspaceContentHealthDataProvider::class)
+        ->and(app()->get(MyWorkQueueDataProvider::class))->toBeInstanceOf(WorkspaceMyWorkQueueDataProvider::class)
+        ->and(app()->get(RecentlyPublishedDataProvider::class))->toBeInstanceOf(WorkspaceRecentlyPublishedDataProvider::class)
+        ->and(app()->get(SiteStatsDataProvider::class))->toBeInstanceOf(WorkspaceSiteStatsDataProvider::class)
         ->and($missingMeta->count)->toBe(1)
         ->and($stale->count)->toBe(1)
         ->and($workQueue->items->toCollection()->pluck('pageId'))->toContain($draftPage->id, $scheduledPage->id)

@@ -90,7 +90,7 @@ it('respects the limit parameter', function (): void {
 });
 
 it('binds the workspace queue provider to the admin dashboard contract', function (): void {
-    expect(resolve(MyWorkQueueDataProvider::class))
+    expect(app()->get(MyWorkQueueDataProvider::class))
         ->toBeInstanceOf(WorkspaceMyWorkQueueDataProvider::class);
 });
 

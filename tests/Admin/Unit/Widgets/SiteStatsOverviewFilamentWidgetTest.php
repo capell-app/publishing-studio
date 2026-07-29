@@ -16,7 +16,7 @@ it('returns a SiteStatsData instance', function (): void {
 });
 
 it('binds workspace stats to the admin dashboard stats provider contract', function (): void {
-    expect(resolve(SiteStatsDataProvider::class))
+    expect(app()->get(SiteStatsDataProvider::class))
         ->toBeInstanceOf(WorkspaceSiteStatsDataProvider::class);
 });
 

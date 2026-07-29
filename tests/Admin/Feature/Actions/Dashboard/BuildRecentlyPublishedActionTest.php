@@ -84,7 +84,7 @@ it('includes site name in each item', function (): void {
 });
 
 it('binds the workspace recently published provider to the admin dashboard contract', function (): void {
-    expect(resolve(RecentlyPublishedDataProvider::class))
+    expect(app()->get(RecentlyPublishedDataProvider::class))
         ->toBeInstanceOf(WorkspaceRecentlyPublishedDataProvider::class);
 });
 

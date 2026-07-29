@@ -9,6 +9,7 @@ use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpFoundation\Cookie;
 
 uses(CreatesAdminUser::class);
@@ -165,8 +167,12 @@ it('requires preview authorization before issuing a signed preview URL', functio
 
     $allowedSite = Site::factory()->create();
     $blockedSite = Site::factory()->create();
-    $viewer = test()->createUserWithPermission('View:Workspace');
-    $viewer->assignedSiteIds = collect([(int) $allowedSite->getKey()]);
+    $viewer = publishingStudioTestInstance(
+        test()->createUserWithPermission('View:Workspace'),
+        User::class,
+    );
+    Role::findOrCreate('publishing-studio-site-viewer');
+    $viewer->assignRoleForSite($allowedSite, 'publishing-studio-site-viewer');
 
     test()->actingAs($viewer);
 

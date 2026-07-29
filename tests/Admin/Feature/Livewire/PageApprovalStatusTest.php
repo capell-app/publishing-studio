@@ -10,9 +10,11 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Livewire\PageApprovalStatus;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
 
@@ -65,8 +67,12 @@ it('forbids tampered record keys outside the actor site scope', function (): voi
 
     $allowedSite = Site::factory()->create();
     $blockedSite = Site::factory()->create();
-    $viewer = test()->createUserWithPermission('View:Workspace');
-    $viewer->assignedSiteIds = collect([(int) $allowedSite->getKey()]);
+    $viewer = publishingStudioTestInstance(
+        test()->createUserWithPermission('View:Workspace'),
+        User::class,
+    );
+    Role::findOrCreate('publishing-studio-site-viewer');
+    $viewer->assignRoleForSite($allowedSite, 'publishing-studio-site-viewer');
 
     test()->actingAs($viewer);
 
