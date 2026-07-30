@@ -35,15 +35,9 @@ final class WorkspaceContextScope implements Scope
      */
     private static array $workspaceColumnCache = [];
 
-    /**
-     * @var array<string, bool>
-     */
-    private static array $workspaceColumnCachePrimed = [];
-
     public static function flushWorkspaceColumnCache(): void
     {
         self::$workspaceColumnCache = [];
-        self::$workspaceColumnCachePrimed = [];
     }
 
     public function apply(Builder $builder, Model $model): void
@@ -92,12 +86,6 @@ final class WorkspaceContextScope implements Scope
             return self::$workspaceColumnCache[$cacheKey];
         }
 
-        $this->primeWorkspaceColumnCache($model);
-
-        if (array_key_exists($cacheKey, self::$workspaceColumnCache)) {
-            return self::$workspaceColumnCache[$cacheKey];
-        }
-
         $schema = $connection->getSchemaBuilder();
 
         return self::$workspaceColumnCache[$cacheKey] = $schema->hasColumns($schemaTable, [
@@ -121,47 +109,5 @@ final class WorkspaceContextScope implements Scope
         }
 
         return $table;
-    }
-
-    private function primeWorkspaceColumnCache(Model $model): void
-    {
-        $connection = $model->getConnection();
-        $databaseName = $connection->getDatabaseName();
-        $connectionName = $connection->getName();
-        $primeKey = $connectionName . ':' . $databaseName;
-
-        if (isset(self::$workspaceColumnCachePrimed[$primeKey])) {
-            return;
-        }
-
-        self::$workspaceColumnCachePrimed[$primeKey] = true;
-
-        $modelConnectionName = $model->getConnectionName();
-        $tablesByCacheKey = [];
-
-        foreach (WorkspaceRegistry::modelClasses() as $modelClass) {
-            $candidate = new $modelClass;
-
-            if ($candidate->getConnectionName() !== $modelConnectionName) {
-                continue;
-            }
-
-            $candidateTable = $candidate->getTable();
-
-            $tablesByCacheKey[$connectionName . ':' . $databaseName . ':' . $candidateTable] = $candidateTable;
-        }
-
-        if ($tablesByCacheKey === []) {
-            return;
-        }
-
-        $schema = $connection->getSchemaBuilder();
-
-        foreach ($tablesByCacheKey as $cacheKey => $table) {
-            self::$workspaceColumnCache[$cacheKey] = $schema->hasColumns($table, [
-                'workspace_id',
-                'shadowed_by_workspace_id',
-            ]);
-        }
     }
 }

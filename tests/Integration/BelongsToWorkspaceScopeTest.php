@@ -109,16 +109,13 @@ it('flushes memoized workspace column detection when the database schema changes
         ->toBe(['rebuilt-without-workspace-columns']);
 });
 
-it('memoizes workspace column detection per table', function (): void {
+it('inspects only the queried table and memoizes its workspace columns', function (): void {
     $schemaInspectionQueries = 0;
 
     DB::listen(function (QueryExecuted $query) use (&$schemaInspectionQueries): void {
         $sql = strtolower($query->sql);
 
-        if (
-            str_contains($sql, 'workspace_draftable_fixtures')
-            && (str_contains($sql, 'information_schema.columns') || str_contains($sql, 'pragma'))
-        ) {
+        if (str_contains($sql, 'information_schema.columns') || str_contains($sql, 'pragma')) {
             $schemaInspectionQueries++;
         }
     });

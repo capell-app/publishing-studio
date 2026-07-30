@@ -40,11 +40,7 @@
                                 >
                                     {{ $panel->label }}
                                 </h2>
-                                <p
-                                    class="mt-1 text-sm text-gray-600 dark:text-gray-400"
-                                >
-                                    {{ $panel->description }}
-                                </p>
+                                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $panel->description }}</p>
                             </div>
 
                             <span
@@ -93,9 +89,7 @@
                                                     {{ $severityLabel }}
                                                 </span>
                                             </div>
-                                            <p
-                                                class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-                                            >
+                                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                                 {{ $action->owner }} · {{ $action->sourcePackage }}
                                             </p>
                                         </div>

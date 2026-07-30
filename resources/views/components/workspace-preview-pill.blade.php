@@ -1,4 +1,6 @@
 <?php
+
+declare(strict_types=1);
 $currentUrl = request()->fullUrl();
 $exitUrl = route('capell-frontend.preview.exit', ['redirect' => $currentUrl]);
 ?>
@@ -42,11 +44,7 @@ $exitUrl = route('capell-frontend.preview.exit', ['redirect' => $currentUrl]);
 
     <a
         href="{{ $exitUrl }}"
-        style="
-            color: #fff;
-            text-decoration: underline;
-            text-decoration-style: dotted;
-        "
+        style="color: #fff; text-decoration: underline; text-decoration-style: dotted"
     >
         {{ __('capell-frontend::workspace.preview.exit') }}
     </a>

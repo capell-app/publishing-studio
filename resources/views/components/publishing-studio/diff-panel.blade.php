@@ -36,9 +36,7 @@
 
     @if ($diffs->isEmpty())
         <x-filament::section>
-            <p class="text-sm text-gray-500 dark:text-gray-400">
-                {{ __('capell-admin::workspace.compare.empty') }}
-            </p>
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('capell-admin::workspace.compare.empty') }}</p>
         </x-filament::section>
     @else
         <div class="space-y-6">
@@ -283,14 +281,16 @@
                                             >
                                                 {{ __('capell-publishing-studio::compare.discuss_field') }}
                                             </summary>
-                                            @livewire ('capell-publishing-studio::field-comment-thread',
+                                            @livewire(
+                                                'capell-publishing-studio::field-comment-thread',
                                                 [
                                                     'workspaceId' => $workspaceId,
                                                     'entityType' => $diff['model'],
                                                     'entityUuid' => $diff['uuid'] ?? '',
                                                     'fieldPath' => $field,
                                                 ],
-                                                key('comment-' . ($diff['uuid'] ?? $diff['workspace_id']) . '-' . $field))
+                                                key('comment-' . ($diff['uuid'] ?? $diff['workspace_id']) . '-' . $field),
+)
                                         </details>
                                     </td>
                                 </tr>

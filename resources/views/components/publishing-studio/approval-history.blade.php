@@ -50,9 +50,7 @@
                     </div>
 
                     @if (! empty($approval->notes))
-                        <p
-                            class="mt-1 rounded-md bg-gray-50 px-3 py-2 text-sm whitespace-pre-line text-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                        >
+                        <p class="mt-1 rounded-md bg-gray-50 px-3 py-2 text-sm whitespace-pre-line text-gray-700 dark:bg-gray-800 dark:text-gray-200">
                             {{ $approval->notes }}
                         </p>
                     @endif

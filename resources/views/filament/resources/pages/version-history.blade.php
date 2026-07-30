@@ -18,8 +18,7 @@
             border: 1px solid #e5e7eb;
             color: #111827;
             empty-cells: show;
-            font-family:
-                ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             font-size: 12px;
             width: 100%;
             word-break: break-all;
@@ -248,15 +247,11 @@
                             ></div>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <p
-                                class="text-sm font-medium text-gray-900 dark:text-white"
-                            >
+                            <p class="text-sm font-medium text-gray-900 dark:text-white">
                                 {{ __('capell-admin::message.version_history_current') }}
                             </p>
                             @if ($this->record->updated_at)
-                                <p
-                                    class="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
-                                >
+                                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                     {{ $this->record->updated_at->format('M j, Y \a\t g:ia') }}
                                 </p>
                             @endif
@@ -290,27 +285,17 @@
                                     {{ __('capell-publishing-studio::workspace.revisions.version_label', ['version' => $revision->version]) }}
                                 </p>
                                 @if ($revision->created_at)
-                                    <p
-                                        class="text-xs text-gray-500 dark:text-gray-400"
-                                    >
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">
                                         {{ $revision->created_at->format('M j, Y \a\t g:ia') }}
                                     </p>
                                 @endif
 
                                 @if ($workspaceName)
-                                    <p
-                                        class="text-xs text-gray-400 dark:text-gray-500"
-                                    >
-                                        {{ $workspaceName }}
-                                    </p>
+                                    <p class="text-xs text-gray-400 dark:text-gray-500">{{ $workspaceName }}</p>
                                 @endif
 
                                 @if ($actorName)
-                                    <p
-                                        class="text-xs text-gray-400 dark:text-gray-500"
-                                    >
-                                        {{ $actorName }}
-                                    </p>
+                                    <p class="text-xs text-gray-400 dark:text-gray-500">{{ $actorName }}</p>
                                 @endif
 
                                 <span
@@ -341,17 +326,13 @@
                         class="space-y-2 border-t border-gray-200 p-3 dark:border-gray-700"
                     >
                         @if ($selectedRevision->publishedVersion)
-                            <p
-                                class="text-sm font-medium text-gray-900 dark:text-white"
-                            >
+                            <p class="text-sm font-medium text-gray-900 dark:text-white">
                                 {{ $selectedRevision->publishedVersion->name }}
                             </p>
                         @endif
 
                         @if ($selectedRevision->notes)
-                            <p class="text-sm text-gray-500 dark:text-gray-400">
-                                {{ $selectedRevision->notes }}
-                            </p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ $selectedRevision->notes }}</p>
                         @endif
                     </div>
                 @endif

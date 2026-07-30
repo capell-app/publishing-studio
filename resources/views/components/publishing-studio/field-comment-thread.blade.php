@@ -7,9 +7,7 @@
 
 <div class="capell-field-comment-thread space-y-4">
     @if ($comments->isEmpty())
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-            {{ __('capell-admin::workspace.field_comments.empty') }}
-        </p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('capell-admin::workspace.field_comments.empty') }}</p>
     @else
         <ol class="space-y-3">
             @foreach ($comments as $comment)
@@ -23,11 +21,7 @@
                     class="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800"
                 >
                     <div class="flex items-start justify-between gap-2">
-                        <p
-                            class="text-sm whitespace-pre-line text-gray-700 dark:text-gray-200"
-                        >
-                            {{ $comment->body }}
-                        </p>
+                        <p class="text-sm whitespace-pre-line text-gray-700 dark:text-gray-200">{{ $comment->body }}</p>
 
                         @if ($comment->isResolved())
                             <button

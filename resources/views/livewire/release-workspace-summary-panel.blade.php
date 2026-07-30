@@ -10,9 +10,7 @@
                 </p>
 
                 @if ($summary->itemCount === 0)
-                    <p class="text-sm text-gray-500">
-                        {{ __('capell-admin::workspace.release.empty_summary') }}
-                    </p>
+                    <p class="text-sm text-gray-500">{{ __('capell-admin::workspace.release.empty_summary') }}</p>
                 @else
                     <ul
                         class="mt-2 divide-y divide-gray-200 dark:divide-white/10"
