@@ -347,6 +347,11 @@
                 "caption": "Publishing Workflow command centre with live seeded queue counts and actions"
             },
             {
+                "path": "docs/screenshots/live-preview.png",
+                "alt": "Signed draft preview of a page with the Publishing Studio preview indicator",
+                "caption": "Preview draft page content through an authentic signed frontend route"
+            },
+            {
                 "path": "docs/screenshots/preview-link-management.png",
                 "alt": "Populated Preview Links table with workspace, issuer, expiry, access count, and status columns",
                 "caption": "Issued preview links with expiry, access tracking, and active status"

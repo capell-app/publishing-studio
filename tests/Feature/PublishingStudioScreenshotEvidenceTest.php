@@ -59,6 +59,7 @@ it('promotes only truthful live Publishing Studio evidence', function (): void {
             'docs/assets/marketplace/extension-card.jpg',
             'docs/screenshots/editor-responsibility.png',
             'docs/screenshots/editorial-timeline-dashboard.png',
+            'docs/screenshots/live-preview.png',
             'docs/screenshots/preview-link-management.png',
             'docs/screenshots/scheduled-publishing.png',
             'docs/screenshots/stale-drafts.png',
