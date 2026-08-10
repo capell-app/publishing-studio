@@ -69,6 +69,7 @@
             "targetType": "admin-surface",
             "target": "PreviewLinkResource",
             "required": true,
+            "url": "/publishing-studio/preview-links",
             "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing issued links, workspaces, issuers, expiry, access counts, and active state.",
             "useCase": "An editor manages issued preview links, expiry, revocation, last access, and access count.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/preview-link-management.png"
@@ -133,6 +134,7 @@
             "targetType": "admin-surface",
             "target": "StaleDraftsPage",
             "required": true,
+            "url": "/publishing-studio/stale-drafts",
             "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing an open stale workspace, its last update, and days stale.",
             "useCase": "An editor identifies stale workspaces and uses review nudges or cleanup actions.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/stale-drafts.png"
@@ -146,6 +148,7 @@
             "targetType": "admin-surface",
             "target": "ActivityTrailPage",
             "required": true,
+            "url": "/publishing-studio/reports/activity-trail",
             "notes": "Live populated admin capture from the local Publishing Studio Activity Trail, showing ordered workspace and user events with actors, timestamps, and pagination.",
             "useCase": "An auditor reviews content history across previews, comments, approvals, publishing, and rollback events.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/activity-history.png"
@@ -180,6 +183,25 @@
             "notes": "Optional contract illustration. This package-owned fixture explains the intended preview-banner contract but is not a live frontend draft preview, so it is excluded from release and Marketplace evidence.",
             "useCase": "An editor sees the frontend preview banner confirming draft preview mode and offering an exit path.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/preview-banner.png"
+        },
+        {
+            "id": "publishing-studio-admin-sidebar-menu-open",
+            "colorSchemes": ["light"],
+            "title": "Editorial timeline dashboard with admin sidebar menu open.",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "WorkspaceResource",
+            "required": false,
+            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing drafting, review, scheduling, and publishing-risk queues with counts and actions. Capture this same admin surface with the fully collapsible sidebar opened.",
+            "useCase": "An editor reviews active drafts, review status, publish readiness, and recent workflow activity.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/publishing-studio-admin-sidebar-menu-open.png",
+            "beforeWait": [
+                {
+                    "type": "click",
+                    "selector": ".fi-topbar-open-collapse-sidebar-btn"
+                }
+            ]
         }
     ]
 }

@@ -270,7 +270,7 @@
             ],
             "hashedTokenFields": [
                 "preview_links.token_hash",
-                "publishing_scheduler_events.token_hash"
+                "publishing_scheduler_ical_tokens.token_hash"
             ],
             "redactedOutputClasses": [],
             "plaintextJustifications": []
