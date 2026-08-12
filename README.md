@@ -52,6 +52,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Activity history (admin, required evidence).
 - Rollback and restore (admin, required evidence).
 - Preview banner (frontend, supplementary evidence).
+- Editorial timeline dashboard with admin sidebar menu open (admin, supplementary evidence).
 
 ## Technical Shape
 
