@@ -6,10 +6,15 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
+use Capell\PublishingStudio\Actions\RestorePublishingRevisionAction;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
+use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Filament\Resources\Pages\Pages\PageVersionHistoryPage;
 use Capell\PublishingStudio\Models\PublishingRevision;
+use Capell\PublishingStudio\Models\Version;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\get;
 use function Pest\Livewire\livewire;
@@ -121,4 +126,77 @@ test('version history action exists on edit page with revision count in label', 
         ->assertActionHasLabel('revisions', __('capell-admin::button.revisions', [
             'count' => PublishingRevision::query()->where('revisionable_uuid', $page->uuid)->count(),
         ]));
+});
+
+test('presents nested revision changes with human-readable paths and raw details behind a disclosure', function (): void {
+    $page = Page::factory()->create();
+
+    RecordPublishingRevisionAction::run(
+        revisionableType: Page::class,
+        revisionableId: (int) $page->getKey(),
+        revisionableUuid: $page->uuid,
+        eventType: PublishingRevisionEventEnum::Published,
+        beforePayload: [
+            'content' => [
+                ['heading' => 'Old heading'],
+            ],
+        ],
+        afterPayload: [
+            'content' => [
+                ['heading' => 'New heading'],
+            ],
+        ],
+    );
+
+    livewire(PageVersionHistoryPage::class, ['record' => $page->getRouteKey()])
+        ->assertSee('Content / #1 / Heading')
+        ->assertSee('Old heading')
+        ->assertSee('New heading')
+        ->assertSee(__('capell-publishing-studio::workspace.revisions.raw_details'));
+});
+
+test('shows restore on the history surface only for a non-live published target', function (): void {
+    $page = Page::factory()->create();
+    $target = Version::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'number' => 1,
+        'name' => 'Earlier release',
+        'is_live' => false,
+        'manifest' => [Page::class => [$page->getKey()]],
+        'published_at' => now()->subDay(),
+    ]);
+
+    $revision = RecordPublishingRevisionAction::run(
+        revisionableType: Page::class,
+        revisionableId: (int) $page->getKey(),
+        revisionableUuid: $page->uuid,
+        eventType: PublishingRevisionEventEnum::Published,
+        beforePayload: ['name' => 'Before'],
+        afterPayload: ['name' => 'Earlier release'],
+        version: $target,
+    );
+
+    livewire(PageVersionHistoryPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('selectedRevisionId', $revision->id)
+        ->assertActionVisible('restore')
+        ->assertSee(__('capell-publishing-studio::workspace.revisions.restore_action'));
+});
+
+test('restore action enforces the publishing rollback permission at its domain boundary', function (): void {
+    $page = Page::factory()->create();
+    $revision = PublishingRevision::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'revisionable_type' => Page::class,
+        'revisionable_id' => $page->getKey(),
+        'revisionable_uuid' => $page->uuid,
+        'version' => 1,
+        'event_type' => PublishingRevisionEventEnum::Published,
+    ]);
+    $this->actingAsUser();
+    $user = $this->authenticatedUser();
+
+    expect(fn (): Version => RestorePublishingRevisionAction::run($revision, $user))
+        ->toThrow(AuthorizationException::class);
+
+    expect($user->can(PublishingStudioPermission::RollbackWorkspace->value))->toBeFalse();
 });

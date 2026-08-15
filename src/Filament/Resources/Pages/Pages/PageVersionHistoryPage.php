@@ -7,19 +7,25 @@ namespace Capell\PublishingStudio\Filament\Resources\Pages\Pages;
 use BackedEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Support\Activity\ActivityChangeDetailsPresenter;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Models\Page;
-use Capell\PublishingStudio\Actions\ComparePublishingRevisionAction;
+use Capell\PublishingStudio\Actions\BuildPublishingRevisionChangeSetAction;
 use Capell\PublishingStudio\Actions\ListPublishingRevisionsAction;
+use Capell\PublishingStudio\Actions\RestorePublishingRevisionAction;
+use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Models\PublishingRevision;
-use Capell\PublishingStudio\Services\WorkspaceDiffService;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page as FilamentPage;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
 use Override;
+use Throwable;
 
 /**
  * Full-page published revision history for a Page record. Draft copies are
@@ -95,24 +101,59 @@ class PageVersionHistoryPage extends FilamentPage
             ->first(fn (PublishingRevision $revision): bool => (int) $revision->getKey() === $this->selectedRevisionId);
     }
 
-    public function renderHtmlDiff(mixed $before, mixed $after): string
+    public function canRestoreSelectedRevision(): bool
     {
-        return (new WorkspaceDiffService)->renderHtmlDiff($before, $after);
-    }
+        $user = auth()->user();
+        $target = $this->getSelectedRevision()?->publishedVersion;
 
-    public function isLongText(mixed $value): bool
-    {
-        if (! is_string($value)) {
-            return false;
-        }
-
-        return str_contains($value, "\n") || strlen($value) > 120;
+        return $user instanceof Authenticatable
+            && $user instanceof Authorizable
+            && $user->can(PublishingStudioPermission::RollbackWorkspace->value)
+            && $target !== null
+            && $target->published_at !== null
+            && ! $target->is_live;
     }
 
     #[Override]
     protected function getActions(): array
     {
         return [
+            Action::make('restore')
+                ->label(fn (): string => __('capell-publishing-studio::workspace.revisions.restore_action'))
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('warning')
+                ->requiresConfirmation()
+                ->modalHeading(fn (): string => __('capell-publishing-studio::workspace.revisions.restore_heading', [
+                    'version' => $this->getSelectedRevision()->version ?? '',
+                ]))
+                ->modalDescription(__('capell-publishing-studio::workspace.revisions.restore_description'))
+                ->modalSubmitActionLabel(__('capell-publishing-studio::workspace.revisions.restore_confirm'))
+                ->authorize(fn (): bool => $this->canRestoreSelectedRevision())
+                ->visible(fn (): bool => $this->canRestoreSelectedRevision())
+                ->action(function (): void {
+                    $revision = $this->getSelectedRevision();
+
+                    if (! $revision instanceof PublishingRevision) {
+                        return;
+                    }
+
+                    try {
+                        RestorePublishingRevisionAction::run($revision, auth()->user());
+                    } catch (Throwable $throwable) {
+                        Notification::make()
+                            ->title(__('capell-publishing-studio::workspace.revisions.restore_failed'))
+                            ->body($throwable->getMessage())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title(__('capell-publishing-studio::workspace.revisions.restore_success'))
+                        ->success()
+                        ->send();
+                }),
             Action::make('back')
                 ->label(__('capell-admin::button.edit_page'))
                 ->icon('heroicon-o-arrow-left')
@@ -126,11 +167,16 @@ class PageVersionHistoryPage extends FilamentPage
     {
         $selectedRevision = $this->getSelectedRevision();
 
+        $changeSet = $selectedRevision instanceof PublishingRevision
+            ? BuildPublishingRevisionChangeSetAction::run($selectedRevision)
+            : null;
+
         return [
             'revisions' => $this->getRevisions(),
-            'diffs' => $selectedRevision instanceof PublishingRevision
-                ? collect([ComparePublishingRevisionAction::run($selectedRevision)])
-                : collect(),
+            'fieldDiffs' => $changeSet === null
+                ? []
+                : resolve(ActivityChangeDetailsPresenter::class)->fields($changeSet),
+            'changeSet' => $changeSet,
             'selectedRevision' => $selectedRevision,
         ];
     }

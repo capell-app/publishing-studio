@@ -1,137 +1,24 @@
 @php
+    use Capell\Admin\Data\Activity\ActivityFieldDiffData;
+    use Capell\Admin\Data\Activity\ActivityChangeSetData;
     use Capell\PublishingStudio\Filament\Resources\Pages\Pages\PageVersionHistoryPage;
     use Capell\PublishingStudio\Models\PublishingRevision;
     use Illuminate\Support\Collection;
 
     /** @var Collection<int, PublishingRevision> $revisions */
-    /** @var Collection<int, array<string, mixed>> $diffs */
+    /** @var list<ActivityFieldDiffData> $fieldDiffs */
+    /** @var ActivityChangeSetData|null $changeSet */
     /** @var PublishingRevision|null $selectedRevision */
     /** @var PageVersionHistoryPage $this */
+
+    $statusLabels = [
+        'created' => __('capell-publishing-studio::workspace.revisions.status_created'),
+        'updated' => __('capell-publishing-studio::workspace.revisions.status_updated'),
+        'deleted' => __('capell-publishing-studio::workspace.revisions.status_deleted'),
+    ];
 @endphp
 
 <x-filament-panels::page>
-    <style>
-        .diff-wrapper.diff {
-            --tab-size: 4;
-            border-collapse: collapse;
-            border-spacing: 0;
-            border: 1px solid #e5e7eb;
-            color: #111827;
-            empty-cells: show;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12px;
-            width: 100%;
-            word-break: break-all;
-        }
-        .dark .diff-wrapper.diff {
-            border-color: #374151;
-            color: #f3f4f6;
-        }
-        .diff-wrapper.diff td,
-        .diff-wrapper.diff th {
-            border: none;
-            padding: 2px 6px;
-            background: #fff;
-        }
-        .dark .diff-wrapper.diff td,
-        .dark .diff-wrapper.diff th {
-            background: #1f2937;
-        }
-        .diff-wrapper.diff td:empty:after,
-        .diff-wrapper.diff th:empty:after {
-            content: ' ';
-            visibility: hidden;
-        }
-        .diff-wrapper.diff tbody th {
-            background: #f3f4f6;
-            border-right: 1px solid #e5e7eb;
-            text-align: right;
-            vertical-align: top;
-            width: 3em;
-            font-weight: normal;
-            color: #9ca3af;
-        }
-        .dark .diff-wrapper.diff tbody th {
-            background: #374151;
-            border-right-color: #4b5563;
-            color: #6b7280;
-        }
-        .diff-wrapper.diff tbody th.sign {
-            background: #fff;
-            border-right: none;
-            padding: 2px 0;
-            text-align: center;
-            width: 1em;
-        }
-        .dark .diff-wrapper.diff tbody th.sign {
-            background: #1f2937;
-        }
-        .diff-wrapper.diff tbody th.sign.del {
-            background: #fef2f2;
-        }
-        .diff-wrapper.diff tbody th.sign.ins {
-            background: #f0fdf4;
-        }
-        .dark .diff-wrapper.diff tbody th.sign.del {
-            background: #450a0a;
-        }
-        .dark .diff-wrapper.diff tbody th.sign.ins {
-            background: #052e16;
-        }
-        .diff-wrapper.diff.diff-html {
-            white-space: pre-wrap;
-            tab-size: var(--tab-size);
-        }
-        .diff-wrapper.diff.diff-html .change.change-eq .old,
-        .diff-wrapper.diff.diff-html .change.change-eq .new {
-            background: #fff;
-        }
-        .dark .diff-wrapper.diff.diff-html .change.change-eq .old,
-        .dark .diff-wrapper.diff.diff-html .change.change-eq .new {
-            background: #1f2937;
-        }
-        .diff-wrapper.diff.diff-html .change .old {
-            background: #fef2f2;
-        }
-        .diff-wrapper.diff.diff-html .change .new {
-            background: #f0fdf4;
-        }
-        .dark .diff-wrapper.diff.diff-html .change .old {
-            background: #450a0a;
-        }
-        .dark .diff-wrapper.diff.diff-html .change .new {
-            background: #052e16;
-        }
-        .diff-wrapper.diff.diff-html .change .rep {
-            background: #fefce8;
-        }
-        .diff-wrapper.diff.diff-html .change .old.none,
-        .diff-wrapper.diff.diff-html .change .new.none,
-        .diff-wrapper.diff.diff-html .change .rep.none {
-            background: transparent;
-            cursor: not-allowed;
-        }
-        .diff-wrapper.diff.diff-html .change ins,
-        .diff-wrapper.diff.diff-html .change del {
-            font-weight: bold;
-            text-decoration: none;
-        }
-        .diff-wrapper.diff.diff-html .change ins {
-            background: #86efac;
-        }
-        .diff-wrapper.diff.diff-html .change del {
-            background: #fca5a5;
-        }
-        .dark .diff-wrapper.diff.diff-html .change ins {
-            background: #166534;
-            color: #bbf7d0;
-        }
-        .dark .diff-wrapper.diff.diff-html .change del {
-            background: #7f1d1d;
-            color: #fecaca;
-        }
-    </style>
-
     <div class="flex items-start gap-6">
         {{-- Main diff area --}}
         <div class="min-w-0 flex-1 space-y-4">
@@ -141,7 +28,7 @@
                         {{ __('capell-publishing-studio::workspace.revisions.select_prompt') }}
                     </p>
                 </x-filament::section>
-            @elseif ($diffs->isEmpty())
+            @elseif ($fieldDiffs === [])
                 <x-filament::section>
                     <p class="text-sm text-gray-500 dark:text-gray-400">
                         {{ __('capell-admin::workspace.compare.empty') }}
@@ -149,74 +36,110 @@
                 </x-filament::section>
             @else
                 <div class="space-y-4">
-                    @foreach ($diffs as $diff)
-                        <x-filament::section
-                            :heading="class_basename($diff['model']) . ' — ' . ($diff['uuid'] ?? '#' . $diff['workspace_id'])"
-                            :description="
-                                $diff['kind'] === 'added'
-                                ? __('capell-admin::workspace.compare.kind_added')
-                                : ($diff['kind'] === 'deleted'
-                                    ? __('capell-admin::workspace.compare.kind_deleted')
-                                    : __('capell-admin::workspace.compare.kind_modified'))
-                            "
+                    <x-filament::section
+                        :heading="__('capell-publishing-studio::workspace.revisions.changes')"
+                        :description="$changeSet?->summary"
+                    >
+                        <div
+                            class="divide-y divide-gray-100 dark:divide-gray-800"
                         >
-                            <table class="w-full text-sm">
-                                <thead>
-                                    <tr
-                                        class="border-b border-gray-200 dark:border-gray-700"
+                            @foreach ($fieldDiffs as $field)
+                                <div class="py-4 first:pt-0 last:pb-0">
+                                    <div
+                                        class="flex items-center justify-between gap-3"
                                     >
-                                        <th
-                                            class="py-2 pr-4 text-left font-medium text-gray-500"
+                                        <h3
+                                            class="font-medium text-gray-900 dark:text-white"
                                         >
-                                            {{ __('capell-admin::workspace.compare.field') }}
-                                        </th>
-                                        <th
-                                            class="py-2 pr-4 text-left font-medium text-gray-500"
+                                            {{ $field->label }}
+                                        </h3>
+                                        <span
+                                            class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300"
                                         >
-                                            {{ __('capell-admin::workspace.compare.before') }}
-                                        </th>
-                                        <th
-                                            class="py-2 text-left font-medium text-gray-500"
+                                            {{ $statusLabels[$field->status] ?? $field->status }}
+                                        </span>
+                                    </div>
+
+                                    <div class="mt-2 grid gap-3 md:grid-cols-2">
+                                        <div
+                                            class="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900/50 dark:bg-red-950/20"
                                         >
-                                            {{ __('capell-admin::workspace.compare.after') }}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($diff['changes'] as $field => $change)
-                                        <tr
-                                            class="border-b border-gray-100 align-top dark:border-gray-800"
+                                            <p class="text-xs font-medium uppercase tracking-wide text-red-700 dark:text-red-300">
+                                                {{ __('capell-publishing-studio::workspace.revisions.current_value') }}
+                                            </p>
+                                            <p class="mt-1 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-100">
+                                                {{ $field->beforeSummary }}
+                                            </p>
+                                        </div>
+                                        <div
+                                            class="rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-900/50 dark:bg-green-950/20"
                                         >
-                                            <td
-                                                class="py-2 pr-4 font-mono text-xs text-gray-700 dark:text-gray-300"
+                                            <p class="text-xs font-medium uppercase tracking-wide text-green-700 dark:text-green-300">
+                                                {{ __('capell-publishing-studio::workspace.revisions.restored_value') }}
+                                            </p>
+                                            <p class="mt-1 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-100">
+                                                {{ $field->afterSummary }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    @if ($field->nestedChanges !== [])
+                                        <div
+                                            class="mt-3 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700"
+                                        >
+                                            <p class="border-b border-gray-200 bg-gray-50 px-3 py-2 text-xs font-medium uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-300">
+                                                {{ __('capell-publishing-studio::workspace.revisions.nested_change') }}
+                                            </p>
+                                            <div
+                                                class="divide-y divide-gray-100 dark:divide-gray-800"
                                             >
-                                                {{ $field }}
-                                            </td>
-                                            @if ($this->isLongText($change['before']) || $this->isLongText($change['after']))
-                                                <td
-                                                    colspan="2"
-                                                    class="py-2"
-                                                >
-                                                    {!! $this->renderHtmlDiff($change['before'], $change['after']) !!}
-                                                </td>
-                                            @else
-                                                <td
-                                                    class="py-2 pr-4 text-red-600 dark:text-red-400"
-                                                >
-                                                    {{ $change['before'] === null ? '—' : (string) $change['before'] }}
-                                                </td>
-                                                <td
-                                                    class="py-2 text-green-700 dark:text-green-400"
-                                                >
-                                                    {{ $change['after'] === null ? '—' : (string) $change['after'] }}
-                                                </td>
-                                            @endif
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </x-filament::section>
-                    @endforeach
+                                                @foreach ($field->nestedChanges as $nestedChange)
+                                                    <div
+                                                        class="grid gap-2 px-3 py-2 text-sm md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"
+                                                    >
+                                                        <span
+                                                            class="font-medium text-gray-700 dark:text-gray-200"
+                                                            >{{ $nestedChange->label }}</span
+                                                        >
+                                                        <span
+                                                            class="text-red-700 dark:text-red-300"
+                                                            >{{ $nestedChange->beforeSummary }}</span
+                                                        >
+                                                        <span
+                                                            class="text-green-700 dark:text-green-300"
+                                                            >{{ $nestedChange->afterSummary }}</span
+                                                        >
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <details
+                                        class="mt-3 text-xs text-gray-500 dark:text-gray-400"
+                                    >
+                                        <summary
+                                            class="cursor-pointer select-none"
+                                        >
+                                            {{ __('capell-publishing-studio::workspace.revisions.raw_details') }}
+                                        </summary>
+                                        <div
+                                            class="mt-2 grid gap-3 md:grid-cols-2"
+                                        >
+                                            <pre
+                                                class="overflow-auto rounded bg-gray-50 p-3 dark:bg-gray-900"
+                                                >{{ $field->beforeDetail }}</pre
+                                            >
+                                            <pre
+                                                class="overflow-auto rounded bg-gray-50 p-3 dark:bg-gray-900"
+                                                >{{ $field->afterDetail }}</pre
+                                            >
+                                        </div>
+                                    </details>
+                                </div>
+                            @endforeach
+                        </div>
+                    </x-filament::section>
                 </div>
             @endif
         </div>
@@ -333,6 +256,16 @@
 
                         @if ($selectedRevision->notes)
                             <p class="text-sm text-gray-500 dark:text-gray-400">{{ $selectedRevision->notes }}</p>
+                        @endif
+
+                        @if ($this->canRestoreSelectedRevision())
+                            <x-filament::button
+                                color="warning"
+                                icon="heroicon-o-arrow-uturn-left"
+                                wire:click="mountAction('restore')"
+                            >
+                                {{ __('capell-publishing-studio::workspace.revisions.restore_action') }}
+                            </x-filament::button>
                         @endif
                     </div>
                 @endif
