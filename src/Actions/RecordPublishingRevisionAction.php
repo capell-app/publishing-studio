@@ -25,7 +25,7 @@ final class RecordPublishingRevisionAction
      */
     public static function payloadFor(Model $record): array
     {
-        return $record->getAttributes();
+        return $record->attributesToArray();
     }
 
     /**

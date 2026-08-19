@@ -26,8 +26,8 @@ final class ComparePublishingRevisionAction
      */
     public function handle(PublishingRevision $revision): array
     {
-        $before = $revision->before_payload ?? [];
-        $after = $revision->after_payload ?? [];
+        $before = $this->normalizePayload($revision->before_payload ?? []);
+        $after = $this->normalizePayload($revision->after_payload ?? []);
         $keys = array_values(array_unique(array_merge(array_keys($before), array_keys($after))));
         sort($keys);
 
@@ -63,5 +63,31 @@ final class ComparePublishingRevisionAction
             'kind' => $revision->event_type->value,
             'changes' => $changes,
         ];
+    }
+
+    /**
+     * Older revision rows captured cast JSON values through getAttributes(),
+     * leaving those values as encoded strings inside the JSON snapshot. Decode
+     * structured values here so the shared activity presenter can expose their
+     * nested paths while scalar text remains unchanged.
+     *
+     * @param  array<array-key, mixed>  $payload
+     * @return array<array-key, mixed>
+     */
+    private function normalizePayload(array $payload): array
+    {
+        foreach ($payload as $key => $value) {
+            if (! is_string($value)) {
+                continue;
+            }
+
+            $decoded = json_decode($value, true);
+
+            if (is_array($decoded)) {
+                $payload[$key] = $decoded;
+            }
+        }
+
+        return $payload;
     }
 }

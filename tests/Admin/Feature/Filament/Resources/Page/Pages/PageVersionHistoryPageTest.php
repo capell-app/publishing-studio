@@ -155,6 +155,73 @@ test('presents nested revision changes with human-readable paths and raw details
         ->assertSee(__('capell-publishing-studio::workspace.revisions.raw_details'));
 });
 
+test('presents cast JSON page attributes as nested history changes', function (): void {
+    $page = Page::factory()->create([
+        'meta' => [
+            'seo' => [
+                'title' => 'Old SEO title',
+            ],
+        ],
+    ]);
+
+    $beforePayload = RecordPublishingRevisionAction::payloadFor($page);
+
+    $page->setAttribute('meta', [
+        'seo' => [
+            'title' => 'New SEO title',
+        ],
+    ]);
+
+    $afterPayload = RecordPublishingRevisionAction::payloadFor($page);
+
+    expect($beforePayload['meta'])->toBe([
+        'seo' => [
+            'title' => 'Old SEO title',
+        ],
+    ])->and($afterPayload['meta'])->toBe([
+        'seo' => [
+            'title' => 'New SEO title',
+        ],
+    ]);
+
+    RecordPublishingRevisionAction::run(
+        revisionableType: Page::class,
+        revisionableId: (int) $page->getKey(),
+        revisionableUuid: $page->uuid,
+        eventType: PublishingRevisionEventEnum::Published,
+        beforePayload: $beforePayload,
+        afterPayload: $afterPayload,
+    );
+
+    livewire(PageVersionHistoryPage::class, ['record' => $page->getRouteKey()])
+        ->assertSee('Meta / Seo / Title')
+        ->assertSee('Old SEO title')
+        ->assertSee('New SEO title')
+        ->assertSee(__('capell-publishing-studio::workspace.revisions.raw_details'));
+});
+
+test('presents legacy JSON revision payloads as nested history changes', function (): void {
+    $page = Page::factory()->create();
+
+    RecordPublishingRevisionAction::run(
+        revisionableType: Page::class,
+        revisionableId: (int) $page->getKey(),
+        revisionableUuid: $page->uuid,
+        eventType: PublishingRevisionEventEnum::Published,
+        beforePayload: [
+            'meta' => '{"seo":{"title":"Old stored title"}}',
+        ],
+        afterPayload: [
+            'meta' => '{"seo":{"title":"New stored title"}}',
+        ],
+    );
+
+    livewire(PageVersionHistoryPage::class, ['record' => $page->getRouteKey()])
+        ->assertSee('Meta / Seo / Title')
+        ->assertSee('Old stored title')
+        ->assertSee('New stored title');
+});
+
 test('shows restore on the history surface only for a non-live published target', function (): void {
     $page = Page::factory()->create();
     $target = Version::query()->create([
