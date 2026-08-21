@@ -7,7 +7,7 @@
         <div class="space-y-4">
             @forelse ($this->eventsByDate as $date => $events)
                 @php
-                    $dateLabel = CarbonImmutable::parse($date)->isoFormat('dddd D MMMM YYYY');
+                    $dateLabel = \Carbon\CarbonImmutable::parse($date)->isoFormat('dddd D MMMM YYYY');
                 @endphp
 
                 <div
@@ -61,11 +61,11 @@
                                         >
                                             {{ $event->description }}
                                         </span>
-                                        @if ($event->failure !== null)
+                                        @if (($event->metadata['failure'] ?? null) !== null)
                                             <span
                                                 class="text-danger-600 dark:text-danger-400 block"
                                             >
-                                                {{ $event->failure }}
+                                                {{ $event->metadata['failure'] }}
                                             </span>
                                         @endif
                                     </span>
@@ -104,11 +104,11 @@
                                         >
                                             {{ $event->description }}
                                         </span>
-                                        @if ($event->failure !== null)
+                                        @if (($event->metadata['failure'] ?? null) !== null)
                                             <span
                                                 class="text-danger-600 dark:text-danger-400 block"
                                             >
-                                                {{ $event->failure }}
+                                                {{ $event->metadata['failure'] }}
                                             </span>
                                         @endif
                                     </span>
