@@ -313,7 +313,7 @@ final class BuildPublishingWorkflowCommandCenterAction
 
     private function staleDraftCount(?Authenticatable $user): int
     {
-        return BuildStaleDraftsQueryAction::run()
+        return BuildStaleDraftsQueryAction::run(actor: $user)
             ->whereIn('id', $this->visibleWorkspaceIdsQuery($user))
             ->count();
     }

@@ -22,7 +22,7 @@ class StaleDraftsTable implements TableConfigurator
     public static function configure(Table $table): Table
     {
         return $table
-            ->query(fn (): Builder => BuildStaleDraftsQueryAction::run())
+            ->query(fn (): Builder => BuildStaleDraftsQueryAction::run(actor: auth()->user()))
             ->columns([
                 TextColumn::make('name')
                     ->label(__('capell-admin::table.name'))

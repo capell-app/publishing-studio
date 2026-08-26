@@ -5,12 +5,17 @@ declare(strict_types=1);
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Policies\WorkspacePolicy;
 use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Build a Shield-formatted permission name using the same config-driven logic
@@ -26,6 +31,27 @@ function workspacePermission(string $affix): string
         subject: 'Workspace',
         case: $permissions->case,
     );
+}
+
+/**
+ * Give $user a site-scoped role on $site so getAssignedSiteIds() reports it,
+ * and point the permission registrar at that team for the rest of the test.
+ */
+function assignWorkspaceSiteRole(User $user, Site $site): void
+{
+    $role = Role::findOrCreate('publishing-studio-site-editor', 'web');
+
+    $user->assignRole($role);
+
+    DB::table('model_has_roles')
+        ->where('role_id', $role->getKey())
+        ->where('model_type', $user->getMorphClass())
+        ->where('model_id', $user->getKey())
+        ->update(['team_id' => $site->getKey()]);
+
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($site->getKey());
+
+    $user->unsetRelation('roles');
 }
 
 beforeEach(function (): void {
@@ -95,6 +121,11 @@ it('user with update permission can update an editable workspace', function (): 
     $user = User::factory()->create();
     $user->givePermissionTo(workspacePermission('update'));
 
+    // actorCanUseWorkspace only allows a page-less workspace for its own
+    // creator, so authenticate as $user before it is created and let the
+    // userstamps hook stamp created_by automatically.
+    test()->actingAs($user);
+
     $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Open]);
 
     $policy = new WorkspacePolicy;
@@ -113,11 +144,33 @@ it('user with update permission cannot update a non-editable workspace', functio
     expect($policy->update($user, $workspace))->toBeFalse();
 });
 
+it('user with update permission cannot update a page-less workspace they did not create', function (): void {
+    // Regression: actorCanUseWorkspace previously fail-opened for ANY
+    // non-global actor whenever a workspace had no linked pages yet
+    // (nothing to derive a site from). It must now deny anyone but the
+    // workspace's own creator, even when the actor otherwise holds the
+    // update permission.
+    $creator = User::factory()->create();
+    $user = User::factory()->create();
+    $user->givePermissionTo(workspacePermission('update'));
+
+    test()->actingAs($creator);
+    $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Open]);
+
+    $policy = new WorkspacePolicy;
+
+    expect($workspace->created_by)->toBe($creator->getKey())
+        ->and($policy->update($user, $workspace))->toBeFalse();
+});
+
 // --- approve ---
 
 it('user with approve permission can approve a workspace in review', function (): void {
     $user = User::factory()->create();
     $user->givePermissionTo(InstallWorkspaceRolesAction::PERMISSION_APPROVE);
+
+    // See the update-permission test above for why actingAs precedes create().
+    test()->actingAs($user);
 
     $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::InReview]);
 
@@ -143,6 +196,9 @@ it('user with publish permission can publish an approved workspace', function ()
     $user = User::factory()->create();
     $user->givePermissionTo(InstallWorkspaceRolesAction::PERMISSION_PUBLISH);
 
+    // See the update-permission test above for why actingAs precedes create().
+    test()->actingAs($user);
+
     $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Approved]);
 
     $policy = new WorkspacePolicy;
@@ -154,11 +210,79 @@ it('user with publish permission can manage a scheduled workspace publish', func
     $user = User::factory()->create();
     $user->givePermissionTo(InstallWorkspaceRolesAction::PERMISSION_PUBLISH);
 
+    // See the update-permission test above for why actingAs precedes create().
+    test()->actingAs($user);
+
     $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Scheduled]);
 
     $policy = new WorkspacePolicy;
 
     expect($policy->publish($user, $workspace))->toBeTrue();
+});
+
+// --- non-creator with permission on an assigned site ---
+//
+// The creator-only rule applies ONLY to page-less workspaces. Once a workspace
+// has a page on a site the actor is assigned to, permission alone must still be
+// enough — these pin down that the fail-open fix did not make creator-ship a
+// requirement for approve/publish/update.
+
+it('non-creator with approve permission can approve a workspace holding a page on their assigned site', function (): void {
+    $site = Site::factory()->create();
+    $creator = User::factory()->create();
+    $user = User::factory()->create();
+
+    test()->actingAs($creator);
+    $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::InReview]);
+    Page::factory()->site($site)->create(['workspace_id' => $workspace->getKey()]);
+
+    assignWorkspaceSiteRole($user, $site);
+    $user->givePermissionTo(InstallWorkspaceRolesAction::PERMISSION_APPROVE);
+    test()->actingAs($user);
+
+    $policy = new WorkspacePolicy;
+
+    expect($workspace->created_by)->toBe($creator->getKey())
+        ->and($user->getAssignedSiteIds()->all())->toContain($site->getKey())
+        ->and($policy->approve($user, $workspace))->toBeTrue();
+});
+
+it('non-creator with publish permission can publish an approved workspace holding a page on their assigned site', function (): void {
+    $site = Site::factory()->create();
+    $creator = User::factory()->create();
+    $user = User::factory()->create();
+
+    test()->actingAs($creator);
+    $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Approved]);
+    Page::factory()->site($site)->create(['workspace_id' => $workspace->getKey()]);
+
+    assignWorkspaceSiteRole($user, $site);
+    $user->givePermissionTo(InstallWorkspaceRolesAction::PERMISSION_PUBLISH);
+    test()->actingAs($user);
+
+    $policy = new WorkspacePolicy;
+
+    expect($workspace->created_by)->toBe($creator->getKey())
+        ->and($policy->publish($user, $workspace))->toBeTrue();
+});
+
+it('non-creator with update permission can update an open workspace holding a page on their assigned site', function (): void {
+    $site = Site::factory()->create();
+    $creator = User::factory()->create();
+    $user = User::factory()->create();
+
+    test()->actingAs($creator);
+    $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Open]);
+    Page::factory()->site($site)->create(['workspace_id' => $workspace->getKey()]);
+
+    assignWorkspaceSiteRole($user, $site);
+    $user->givePermissionTo(workspacePermission('update'));
+    test()->actingAs($user);
+
+    $policy = new WorkspacePolicy;
+
+    expect($workspace->created_by)->toBe($creator->getKey())
+        ->and($policy->update($user, $workspace))->toBeTrue();
 });
 
 it('user with publish permission cannot publish an open workspace', function (): void {

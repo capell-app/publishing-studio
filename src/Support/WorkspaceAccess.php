@@ -35,15 +35,24 @@ final class WorkspaceAccess
 
         $pageTable = (new Page)->getTable();
         $workspaceTable = $query->getModel()->getTable();
+        $actorIdentifier = $actor->getAuthIdentifier();
 
         return $query
-            ->where(function (Builder $workspaceQuery) use ($pageTable, $siteIds, $workspaceTable): void {
+            ->where(function (Builder $workspaceQuery) use ($actorIdentifier, $pageTable, $siteIds, $workspaceTable): void {
                 $workspaceQuery
-                    ->whereNotExists(function (QueryBuilder $pageQuery) use ($pageTable, $workspaceTable): void {
-                        $pageQuery
-                            ->selectRaw('1')
-                            ->from($pageTable)
-                            ->whereColumn($pageTable . '.workspace_id', $workspaceTable . '.id');
+                    // A workspace with no linked pages has no site to scope by
+                    // yet. That window belongs to its creator alone; every other
+                    // site-scoped actor is excluded rather than failing open.
+                    ->where(function (Builder $workspaceQuery) use ($actorIdentifier, $pageTable, $workspaceTable): void {
+                        $workspaceQuery
+                            ->whereNotExists(function (QueryBuilder $pageQuery) use ($pageTable, $workspaceTable): void {
+                                $pageQuery
+                                    ->selectRaw('1')
+                                    ->from($pageTable)
+                                    ->whereColumn($pageTable . '.workspace_id', $workspaceTable . '.id');
+                            })
+                            ->whereNotNull($workspaceTable . '.created_by')
+                            ->where($workspaceTable . '.created_by', $actorIdentifier);
                     })
                     ->when($siteIds !== [], function (Builder $workspaceQuery) use ($pageTable, $siteIds, $workspaceTable): void {
                         $workspaceQuery
@@ -79,13 +88,37 @@ final class WorkspaceAccess
         }
 
         if (! self::workspaceHasPageRows($workspace)) {
-            return true;
+            // A workspace with no linked pages has nothing to derive a site
+            // from yet — this is the normal state immediately after creation,
+            // before the creator's first page is attached. Only the actor who
+            // created it gets to use it in that window; every other
+            // site-scoped actor is denied rather than failing open.
+            return self::isWorkspaceCreator($actor, $workspace);
         }
 
         return self::scopeVisibleTo(
             Workspace::query()->withoutGlobalScopes()->whereKey($workspace->getKey()),
             $actor,
         )->exists();
+    }
+
+    private static function isWorkspaceCreator(Authenticatable $actor, Workspace $workspace): bool
+    {
+        $createdBy = $workspace->created_by;
+
+        if ($createdBy === null) {
+            return false;
+        }
+
+        $identifier = $actor->getAuthIdentifier();
+
+        if ($identifier === null) {
+            return false;
+        }
+
+        // Compared as strings so a non-numeric auth identifier cannot collapse
+        // to 0 and match an unrelated workspace.
+        return (string) $createdBy === (string) $identifier;
     }
 
     /** @return Collection<int, int> */
