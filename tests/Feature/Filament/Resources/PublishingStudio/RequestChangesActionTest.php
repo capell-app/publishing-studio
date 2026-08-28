@@ -104,13 +104,12 @@ it('notifies editors (not the reviewer) when changes are requested', function ()
 });
 
 it('is callable via the Filament table action with required notes', function (): void {
-    $workspace = Workspace::factory()->inReview()->create();
-
     $reviewer = User::factory()->create();
     $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
     $reviewer->givePermissionTo(['ViewAny:Workspace', 'View:Workspace']);
 
     test()->actingAs($reviewer);
+    $workspace = Workspace::factory()->inReview()->create();
 
     livewire(ManagePublishingStudio::class)
         ->callAction(
@@ -129,13 +128,12 @@ it('is callable via the Filament table action with required notes', function ():
 });
 
 it('requires notes to request changes (form validation)', function (): void {
-    $workspace = Workspace::factory()->inReview()->create();
-
     $reviewer = User::factory()->create();
     $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
     $reviewer->givePermissionTo(['ViewAny:Workspace', 'View:Workspace']);
 
     test()->actingAs($reviewer);
+    $workspace = Workspace::factory()->inReview()->create();
 
     livewire(ManagePublishingStudio::class)
         ->callAction(
@@ -148,13 +146,12 @@ it('requires notes to request changes (form validation)', function (): void {
 });
 
 it('is hidden when the workspace is not in review', function (): void {
-    $workspace = Workspace::factory()->open()->create();
-
     $reviewer = User::factory()->create();
     $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
     $reviewer->givePermissionTo(['ViewAny:Workspace', 'View:Workspace']);
 
     test()->actingAs($reviewer);
+    $workspace = Workspace::factory()->open()->create();
 
     livewire(ManagePublishingStudio::class)
         ->assertActionHidden(TestAction::make(RequestChangesAction::class)->table($workspace));

@@ -30,10 +30,16 @@ class MissingAltTextCheck implements PublishCheck
             );
         }
 
+        $columns = ['uuid', 'body'];
+
+        if (Schema::hasColumn('pages', 'slug')) {
+            $columns[] = 'slug';
+        }
+
         $pages = DB::table('pages')
             ->where('workspace_id', $workspace->id)
             ->whereNotNull('body')
-            ->select(['uuid', 'slug', 'body'])
+            ->select($columns)
             ->get();
 
         $messages = [];

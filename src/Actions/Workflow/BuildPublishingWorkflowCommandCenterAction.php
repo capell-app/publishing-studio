@@ -41,10 +41,20 @@ final class BuildPublishingWorkflowCommandCenterAction
     use AsObject;
 
     /**
+     * @var array<string, bool>
+     */
+    private array $authorizationCache = [];
+
+    private ?bool $globalActorCache = null;
+
+    /**
      * @return list<PublishingWorkflowPanelData>
      */
     public function handle(?Authenticatable $user = null): array
     {
+        $this->authorizationCache = [];
+        $this->globalActorCache = null;
+
         if (! WorkspaceSchema::isReady() || ! $this->canViewWorkflow($user)) {
             return [];
         }
@@ -67,6 +77,9 @@ final class BuildPublishingWorkflowCommandCenterAction
 
     public function attentionCount(?Authenticatable $user = null): int
     {
+        $this->authorizationCache = [];
+        $this->globalActorCache = null;
+
         if (! WorkspaceSchema::isReady() || ! $this->canViewWorkflow($user)) {
             return 0;
         }
@@ -375,7 +388,7 @@ final class BuildPublishingWorkflowCommandCenterAction
             ->where('event_type', SchedulerEventTypeEnum::ReviewReminder->value)
             ->whereBetween('scheduled_for', [now()->subMonth(), now()->addMonths(6)]);
 
-        if ($user instanceof Authenticatable && ! SiteScope::isGlobalActor($user)) {
+        if ($user instanceof Authenticatable && ! $this->isGlobalActor($user)) {
             $siteIds = $user->getAssignedSiteIds();
 
             return $siteIds->isNotEmpty()
@@ -403,7 +416,7 @@ final class BuildPublishingWorkflowCommandCenterAction
     {
         $query = Page::query()->withoutGlobalScopes();
 
-        if ($user instanceof Authenticatable && ! SiteScope::isGlobalActor($user)) {
+        if ($user instanceof Authenticatable && ! $this->isGlobalActor($user)) {
             $siteIds = $user->getAssignedSiteIds();
 
             return $siteIds->isNotEmpty()
@@ -419,7 +432,7 @@ final class BuildPublishingWorkflowCommandCenterAction
      */
     private function visibleWorkspaceIdsQuery(?Authenticatable $user): Builder
     {
-        if (! $user instanceof Authenticatable || SiteScope::isGlobalActor($user)) {
+        if (! $user instanceof Authenticatable || $this->isGlobalActor($user)) {
             return Workspace::query()
                 ->withoutGlobalScopes()
                 ->select('id');
@@ -435,17 +448,22 @@ final class BuildPublishingWorkflowCommandCenterAction
         return $this->canSeePermission($user, PublishingStudioPermission::ViewPublishingWorkflowPage->value);
     }
 
+    private function isGlobalActor(?Authenticatable $user): bool
+    {
+        if (! $user instanceof Authenticatable) {
+            return false;
+        }
+
+        return $this->globalActorCache ??= SiteScope::isGlobalActor($user);
+    }
+
     private function canViewWorkspaces(?Authenticatable $user): bool
     {
         if (! $user instanceof Authenticatable) {
             return false;
         }
 
-        try {
-            return Gate::forUser($user)->allows('viewAny', Workspace::class);
-        } catch (Throwable) {
-            return false;
-        }
+        return $this->cachedGateAllows($user, 'viewAny', Workspace::class);
     }
 
     /**
@@ -465,11 +483,7 @@ final class BuildPublishingWorkflowCommandCenterAction
             return false;
         }
 
-        try {
-            return Gate::forUser($user)->allows('viewAny', $resourceClass::getModel());
-        } catch (Throwable) {
-            return false;
-        }
+        return $this->cachedGateAllows($user, 'viewAny', $resourceClass::getModel());
     }
 
     private function canSeePermission(?Authenticatable $user, string $permission): bool
@@ -478,10 +492,27 @@ final class BuildPublishingWorkflowCommandCenterAction
             return false;
         }
 
+        return $this->cachedGateAllows($user, $permission);
+    }
+
+    private function cachedGateAllows(Authenticatable $user, string $ability, ?string $subject = null): bool
+    {
+        $subjectKey = $subject ?? '';
+        $cacheKey = spl_object_id($user) . ':' . $ability . ':' . $subjectKey;
+
+        if (array_key_exists($cacheKey, $this->authorizationCache)) {
+            return $this->authorizationCache[$cacheKey];
+        }
+
         try {
-            return Gate::forUser($user)->allows($permission);
+            $gate = Gate::forUser($user);
+            $allowed = $subject === null
+                ? $gate->allows($ability)
+                : $gate->allows($ability, $subject);
+
+            return $this->authorizationCache[$cacheKey] = $allowed;
         } catch (Throwable) {
-            return false;
+            return $this->authorizationCache[$cacheKey] = false;
         }
     }
 
@@ -528,11 +559,7 @@ final class BuildPublishingWorkflowCommandCenterAction
             return false;
         }
 
-        try {
-            return Gate::forUser($user)->allows($action->permission);
-        } catch (Throwable) {
-            return false;
-        }
+        return $this->cachedGateAllows($user, $action->permission);
     }
 
     /**

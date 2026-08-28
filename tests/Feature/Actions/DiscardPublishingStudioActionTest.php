@@ -14,6 +14,9 @@ uses(CreatesAdminUser::class);
 test('soft-deletes Open and InReview publishing-studio, skips others', function (): void {
     Permission::query()->firstOrCreate(['name' => 'Update:Workspace', 'guard_name' => 'web']);
     Permission::query()->firstOrCreate(['name' => 'Delete:Workspace', 'guard_name' => 'web']);
+    $actor = test()->createUserWithPermission(['Update:Workspace', 'Delete:Workspace']);
+    test()->actingAs($actor);
+
     $openWorkspace = Workspace::factory()->create([
         'status' => WorkspaceStatusEnum::Open->value,
     ]);
@@ -23,8 +26,6 @@ test('soft-deletes Open and InReview publishing-studio, skips others', function 
     $publishedWorkspace = Workspace::factory()->create([
         'status' => WorkspaceStatusEnum::Published->value,
     ]);
-
-    $actor = test()->createUserWithPermission(['Update:Workspace', 'Delete:Workspace']);
 
     $result = DiscardPublishingStudioAction::run(
         Collection::make([$openWorkspace, $inReviewWorkspace, $publishedWorkspace]),

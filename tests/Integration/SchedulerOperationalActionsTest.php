@@ -100,11 +100,14 @@ it('expires public visibility without deleting the published page', function ():
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-12 09:00:00', 'UTC'));
 
     $workspace = Workspace::factory()->published()->create();
-    $page = Page::factory()->create([
+    // The fixture page is not the subject of this test. Avoid running the
+    // frontend cache observer while constructing it; the action exercises its
+    // own invalidation path after the bulk visibility update.
+    $page = Page::withoutEvents(fn (): Page => Page::factory()->create([
         'name' => 'Campaign page',
         'visible_from' => CarbonImmutable::parse('2026-05-01 09:00:00', 'UTC'),
         'visible_until' => null,
-    ]);
+    ]));
 
     Version::query()->create([
         'uuid' => (string) Str::uuid(),
@@ -118,15 +121,20 @@ it('expires public visibility without deleting the published page', function ():
 
     ExpireWorkspacePublicVisibilityAction::run($workspace, CarbonImmutable::parse('2026-05-12 09:00:00', 'UTC'));
 
-    expect($page->fresh())->not->toBeNull()
-        ->and($page->fresh()->visible_until?->toDateTimeString())->toBe('2026-05-12 09:00:00');
+    $freshPage = $page->fresh();
+
+    if ($freshPage === null) {
+        throw new RuntimeException('The scheduled page was not persisted.');
+    }
+
+    expect($freshPage->visible_until?->toDateTimeString())->toBe('2026-05-12 09:00:00');
 });
 
 it('executes unpublish scheduler events idempotently', function (): void {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-12 09:00:00', 'UTC'));
 
     $workspace = Workspace::factory()->published()->create();
-    $page = Page::factory()->create(['visible_until' => null]);
+    $page = Page::withoutEvents(fn (): Page => Page::factory()->create(['visible_until' => null]));
 
     Version::query()->create([
         'uuid' => (string) Str::uuid(),
@@ -152,9 +160,15 @@ it('executes unpublish scheduler events idempotently', function (): void {
     ExecuteSchedulerEventAction::run($event);
     ExecuteSchedulerEventAction::run($event->fresh());
 
+    $freshPage = $page->fresh();
+
+    if ($freshPage === null) {
+        throw new RuntimeException('The unpublished page was not persisted.');
+    }
+
     expect($event->state)->toBe(SchedulerEventStateEnum::Executed)
         ->and($event->failure_count)->toBe(0)
-        ->and($page->fresh()->visible_until)->not->toBeNull();
+        ->and($freshPage->visible_until)->not->toBeNull();
 });
 
 it('skips stale and missing scheduler sources without publishing old workspace state', function (): void {
@@ -263,7 +277,7 @@ it('does not resurrect executed due events from legacy due columns', function ()
     $workspace = Workspace::factory()->published()->create([
         'unpublish_at' => CarbonImmutable::parse('2026-05-12 08:00:00', 'UTC'),
     ]);
-    $page = Page::factory()->create(['visible_until' => null]);
+    $page = Page::withoutEvents(fn (): Page => Page::factory()->create(['visible_until' => null]));
 
     Version::query()->create([
         'uuid' => (string) Str::uuid(),

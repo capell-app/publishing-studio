@@ -42,10 +42,16 @@ class SeoMetaCheck implements PublishCheck
             );
         }
 
+        $columns = ['id'];
+
+        if (Schema::hasColumn('pages', 'slug')) {
+            $columns[] = 'slug';
+        }
+
         $pages = DB::table('pages')
             ->where('workspace_id', $workspace->id)
             ->whereRaw("(meta_title IS NULL OR meta_title = '' OR meta_description IS NULL OR meta_description = '')")
-            ->select(['id', 'slug'])
+            ->select($columns)
             ->get();
 
         if ($pages->isEmpty()) {

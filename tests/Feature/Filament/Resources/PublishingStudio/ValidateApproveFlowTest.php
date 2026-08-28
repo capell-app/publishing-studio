@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
@@ -19,6 +21,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -27,9 +30,32 @@ use Illuminate\Support\Str;
 use function Pest\Livewire\livewire;
 
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class)
     ->group('publishing-studio');
+
+function assignValidateFlowSiteRole(User $user, Site $site): void
+{
+    $role = Role::findOrCreate('publishing-studio-site-editor', 'web');
+    $user->assignRole($role);
+
+    DB::table('model_has_roles')
+        ->where('role_id', $role->getKey())
+        ->where('model_type', $user->getMorphClass())
+        ->where('model_id', $user->getKey())
+        ->update(['team_id' => $site->getKey()]);
+
+    $siteId = $site->getKey();
+
+    if (! is_int($siteId) && ! is_string($siteId)) {
+        throw new LogicException('Expected the assigned site key to be an integer or string.');
+    }
+
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($siteId);
+    $user->unsetRelation('roles');
+}
 
 beforeEach(function (): void {
     Schema::create('workspace_draftable_fixtures', function (Blueprint $table): void {
@@ -83,6 +109,9 @@ it('runs the validate → approve → publish flow end to end via the Filament t
         'settings' => ['requiredApprovalLevels' => 1],
     ]);
 
+    $site = Site::factory()->create();
+    Page::factory()->site($site)->create(['workspace_id' => $workspace->getKey()]);
+
     WorkspaceDraftableFixture::query()
         ->withoutGlobalScopes()
         ->create([
@@ -93,6 +122,7 @@ it('runs the validate → approve → publish flow end to end via the Filament t
 
     $editor = User::factory()->create();
     $editor->assignRole(InstallWorkspaceRolesAction::ROLE_EDITOR);
+    assignValidateFlowSiteRole($editor, $site);
     $editor->givePermissionTo(['ViewAny:Workspace', 'View:Workspace']);
 
     test()->actingAs($editor);
@@ -106,6 +136,7 @@ it('runs the validate → approve → publish flow end to end via the Filament t
 
     $reviewer = User::factory()->create();
     $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    assignValidateFlowSiteRole($reviewer, $site);
     $reviewer->givePermissionTo(['ViewAny:Workspace', 'View:Workspace']);
 
     test()->actingAs($reviewer);
@@ -136,6 +167,7 @@ it('runs the validate → approve → publish flow end to end via the Filament t
 
     $releaseManager = User::factory()->create();
     $releaseManager->assignRole(InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER);
+    assignValidateFlowSiteRole($releaseManager, $site);
     $releaseManager->givePermissionTo(['ViewAny:Workspace', 'View:Workspace']);
 
     test()->actingAs($releaseManager);
@@ -179,12 +211,15 @@ it('runs the validate → approve → publish flow end to end via the Filament t
 });
 
 it('records the next approval level instead of approving all levels at once', function (): void {
+    $site = Site::factory()->create();
     $workspace = Workspace::factory()->inReview()->create([
         'settings' => ['requiredApprovalLevels' => 2],
     ]);
+    Page::factory()->site($site)->create(['workspace_id' => $workspace->getKey()]);
 
     $firstReviewer = User::factory()->create();
     $firstReviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    assignValidateFlowSiteRole($firstReviewer, $site);
     $firstReviewer->givePermissionTo(['ViewAny:Workspace', 'View:Workspace']);
 
     test()->actingAs($firstReviewer);
@@ -203,6 +238,7 @@ it('records the next approval level instead of approving all levels at once', fu
 
     $secondReviewer = User::factory()->create();
     $secondReviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    assignValidateFlowSiteRole($secondReviewer, $site);
     $secondReviewer->givePermissionTo(['ViewAny:Workspace', 'View:Workspace']);
 
     test()->actingAs($secondReviewer);

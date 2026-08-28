@@ -7,6 +7,7 @@ use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\RequestReviewBulkAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ uses(CreatesAdminUser::class);
 /**
  * Give $user a site-scoped role on $site so getAssignedSiteIds() reports it.
  */
-function requestReviewAssignSiteRole(object $user, Site $site): void
+function requestReviewAssignSiteRole(User $user, Site $site): void
 {
     $role = Role::findOrCreate('publishing-studio-bulk-site-editor', 'web');
 
@@ -31,7 +32,13 @@ function requestReviewAssignSiteRole(object $user, Site $site): void
         ->where('model_id', $user->getKey())
         ->update(['team_id' => $site->getKey()]);
 
-    resolve(PermissionRegistrar::class)->setPermissionsTeamId($site->getKey());
+    $siteId = $site->getKey();
+
+    if (! is_int($siteId) && ! is_string($siteId)) {
+        throw new LogicException('Expected the assigned site key to be scalar.');
+    }
+
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($siteId);
 
     $user->unsetRelation('roles');
 }
@@ -42,7 +49,7 @@ test('flips Open publishing-studio to InReview and skips others', function (): v
     // actorCanUseWorkspace only allows a page-less workspace for its own
     // creator, so authenticate as the actor before creating them and let the
     // userstamps hook stamp created_by automatically.
-    $actor = test()->createUserWithPermission('Update:Workspace');
+    $actor = publishingStudioTestInstance(test()->createUserWithPermission('Update:Workspace'), User::class);
     test()->actingAs($actor);
 
     $openWorkspace = Workspace::factory()->create([
@@ -71,8 +78,8 @@ test('a non-creator with permission can still request review on a workspace on t
     Permission::query()->firstOrCreate(['name' => 'Update:Workspace', 'guard_name' => 'web']);
 
     $site = Site::factory()->create();
-    $creator = test()->createUserWithPermission('Update:Workspace');
-    $actor = test()->createUserWithPermission('Update:Workspace');
+    $creator = publishingStudioTestInstance(test()->createUserWithPermission('Update:Workspace'), User::class);
+    $actor = publishingStudioTestInstance(test()->createUserWithPermission('Update:Workspace'), User::class);
 
     test()->actingAs($creator);
     $openWorkspace = Workspace::factory()->create([

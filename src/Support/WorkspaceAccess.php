@@ -106,13 +106,13 @@ final class WorkspaceAccess
     {
         $createdBy = $workspace->created_by;
 
-        if ($createdBy === null) {
+        if (! is_int($createdBy) && ! is_string($createdBy)) {
             return false;
         }
 
         $identifier = $actor->getAuthIdentifier();
 
-        if ($identifier === null) {
+        if (! is_int($identifier) && ! is_string($identifier)) {
             return false;
         }
 

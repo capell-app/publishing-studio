@@ -49,7 +49,13 @@ function assignWorkspaceSiteRole(User $user, Site $site): void
         ->where('model_id', $user->getKey())
         ->update(['team_id' => $site->getKey()]);
 
-    resolve(PermissionRegistrar::class)->setPermissionsTeamId($site->getKey());
+    $siteId = $site->getKey();
+
+    if (! is_int($siteId) && ! is_string($siteId)) {
+        throw new LogicException('Expected the test site key to be an integer or string.');
+    }
+
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($siteId);
 
     $user->unsetRelation('roles');
 }
