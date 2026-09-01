@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio;
 
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
+use LogicException;
 
 /**
  * Global query scope applied to every model using {@see BelongsToWorkspace}.
@@ -31,7 +33,10 @@ use Illuminate\Database\Eloquent\Scope;
 final class WorkspaceContextScope implements Scope
 {
     /**
-     * @var array<string, bool>
+     * @var array<string, array{
+     *     identity: string,
+     *     entries: array<string, array{workspace_id: bool, shadowed_by_workspace_id: bool}>
+     * }>
      */
     private static array $workspaceColumnCache = [];
 
@@ -42,13 +47,36 @@ final class WorkspaceContextScope implements Scope
 
     public function apply(Builder $builder, Model $model): void
     {
-        if (! $this->modelHasWorkspaceColumns($model)) {
+        // A builder's `from` can be re-pointed away from the model's own table
+        // (aliases, morph resolution, table-per-context setups). The workspace
+        // predicate has to describe the table the query actually reads, or it
+        // emits a column the queried relation does not have.
+        $from = $builder->getQuery()->from;
+
+        // A derived source is represented by an Expression and has no safe
+        // schema table or qualifier to which this scope can be applied. Do not
+        // fall back to the model table: that would either reference a relation
+        // absent from the query or silently bypass workspace isolation.
+        throw_unless(is_string($from) && $from !== '', LogicException::class, 'WorkspaceContextScope cannot apply to a derived query source.');
+
+        $queryTable = $from;
+
+        $workspaceColumns = $this->workspaceColumns($model, $queryTable);
+
+        if (! $workspaceColumns['workspace_id'] && ! $workspaceColumns['shadowed_by_workspace_id']) {
             return;
         }
 
+        throw_if(
+            ! $workspaceColumns['workspace_id'] || ! $workspaceColumns['shadowed_by_workspace_id'],
+            LogicException::class,
+            'WorkspaceContextScope cannot apply to a table with incomplete workspace columns.',
+        );
+
         $activeWorkspaceId = WorkspaceContext::currentId();
-        $workspaceColumn = $model->qualifyColumn('workspace_id');
-        $shadowedColumn = $model->qualifyColumn('shadowed_by_workspace_id');
+        $qualifier = $this->qualifierFor($queryTable);
+        $workspaceColumn = $qualifier . '.workspace_id';
+        $shadowedColumn = $qualifier . '.shadowed_by_workspace_id';
 
         if ($activeWorkspaceId === null) {
             $builder->where($workspaceColumn, 0);
@@ -71,26 +99,61 @@ final class WorkspaceContextScope implements Scope
         );
     }
 
-    private function modelHasWorkspaceColumns(Model $model): bool
+    /**
+     * @return array{workspace_id: bool, shadowed_by_workspace_id: bool}
+     */
+    private function workspaceColumns(Model $model, string $queryTable): array
     {
         $connection = $model->getConnection();
-        $table = $model->getTable();
-        $schemaTable = $this->schemaTableFor($model, $table);
-        $cacheKey = implode(':', [
-            $connection->getName(),
-            $connection->getDatabaseName(),
-            $schemaTable,
-        ]);
+        $schemaTable = $this->schemaTableFor($model, $queryTable);
+        $schema = $connection->getSchemaBuilder();
+        $connectionName = (string) ($connection->getName() ?? 'default');
+        $connectionIdentity = $this->connectionIdentity($connection);
+        $connectionCache = self::$workspaceColumnCache[$connectionName] ?? null;
 
-        if (array_key_exists($cacheKey, self::$workspaceColumnCache)) {
-            return self::$workspaceColumnCache[$cacheKey];
+        if ($connectionCache === null || $connectionCache['identity'] !== $connectionIdentity) {
+            $connectionCache = [
+                'identity' => $connectionIdentity,
+                'entries' => [],
+            ];
         }
 
-        $schema = $connection->getSchemaBuilder();
+        $cacheKey = serialize([
+            $connection->getDriverName(),
+            $connection->getDatabaseName(),
+            $connection->getTablePrefix(),
+            $schemaTable,
+            $connection->getConfig('schema'),
+            $connection->getConfig('search_path'),
+            $schema->getCurrentSchemaListing(),
+        ]);
 
-        return self::$workspaceColumnCache[$cacheKey] = $schema->hasColumns($schemaTable, [
-            'workspace_id',
-            'shadowed_by_workspace_id',
+        if (array_key_exists($cacheKey, $connectionCache['entries'])) {
+            return $connectionCache['entries'][$cacheKey];
+        }
+
+        $columns = array_map(strtolower(...), $schema->getColumnListing($schemaTable));
+        $workspaceColumns = [
+            'workspace_id' => in_array('workspace_id', $columns, true),
+            'shadowed_by_workspace_id' => in_array('shadowed_by_workspace_id', $columns, true),
+        ];
+
+        $connectionCache['entries'][$cacheKey] = $workspaceColumns;
+        self::$workspaceColumnCache[$connectionName] = $connectionCache;
+
+        return $workspaceColumns;
+    }
+
+    private function connectionIdentity(Connection $connection): string
+    {
+        return serialize([
+            'connection' => spl_object_id($connection),
+            'pdo' => spl_object_id($connection->getPdo()),
+            'driver' => $connection->getDriverName(),
+            'host' => $connection->getConfig('host'),
+            'port' => $connection->getConfig('port'),
+            'unix_socket' => $connection->getConfig('unix_socket'),
+            'path' => $connection->getConfig('path'),
         ]);
     }
 
@@ -109,5 +172,16 @@ final class WorkspaceContextScope implements Scope
         }
 
         return $table;
+    }
+
+    private function qualifierFor(string $queryTable): string
+    {
+        if (str_contains(strtolower($queryTable), ' as ')) {
+            $parts = preg_split('/\s+as\s+/i', $queryTable);
+
+            return trim((string) ($parts[1] ?? $queryTable));
+        }
+
+        return $queryTable;
     }
 }
