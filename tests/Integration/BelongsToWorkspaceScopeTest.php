@@ -191,7 +191,21 @@ it('partitions workspace column detection by the connection table prefix', funct
 
 it('does not reuse workspace column detection after a same-name connection rebind', function (): void {
     $connectionName = 'workspace_scope_rebind_' . Str::lower(Str::random(6));
-    $connectionConfig = config('database.connections.mysql');
+
+    // A file-backed sqlite connection, not the configured mysql one. The
+    // behaviour under test - that workspace-column detection is not reused
+    // across a purge/rebind of the same connection name - is driver
+    // independent, so requiring a live MySQL made this the one test in the
+    // package that failed purely on where it was run. An in-memory sqlite
+    // database cannot stand in: purging the connection discards it, and the
+    // test needs the rebuilt table to survive the rebind.
+    $databaseFile = tempnam(sys_get_temp_dir(), 'capell_workspace_rebind_');
+    $connectionConfig = [
+        'driver' => 'sqlite',
+        'database' => $databaseFile,
+        'prefix' => '',
+        'foreign_key_constraints' => false,
+    ];
     $prefix = 'r' . Str::lower(Str::random(3)) . '_';
     $tableName = 'workspace_scope_rebind_fixture';
 
@@ -243,6 +257,10 @@ it('does not reuse workspace column detection after a same-name connection rebin
         $cleanupConnection->getSchemaBuilder()->dropIfExists($tableName);
         DB::purge($connectionName);
         config()->set("database.connections.{$connectionName}");
+
+        if (is_string($databaseFile) && is_file($databaseFile)) {
+            @unlink($databaseFile);
+        }
     }
 });
 
