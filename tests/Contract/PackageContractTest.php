@@ -6,7 +6,7 @@ use Capell\Core\Testing\Data\CompanionPackageContractData;
 use Capell\Core\Testing\ExtensionTestHarness;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 
-it('passes the shared workflow package contract suite', function (): void {
+it('passes the shared package manifest contract suite', function (): void {
     $root = dirname(__DIR__, 2);
     $migration = collect(glob($root . '/database/migrations/*.php') ?: [])
         ->map(static fn (string $path): string => 'database/migrations/' . basename($path))
@@ -21,11 +21,11 @@ it('passes the shared workflow package contract suite', function (): void {
         manifestPath: $root . '/capell.json',
         providerClass: PublishingStudioServiceProvider::class,
         migrations: [$migration],
-        lifecycleAssertion: fn (): bool => true,
-        authorizationAssertion: fn (): bool => true,
-        cacheInvalidationAssertion: fn (): bool => true,
-        publicRender: null,
     ));
 
-    expect(true)->toBeTrue();
+    $summary = ExtensionTestHarness::forPath($root)->summary();
+
+    expect($summary['package'])->toBe('capell-app/publishing-studio')
+        ->and($summary['migrations'])->toBeTrue()
+        ->and($summary['providers'])->toBeGreaterThan(0);
 });
