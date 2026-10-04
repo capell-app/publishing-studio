@@ -22,6 +22,10 @@ return [
         'workspace_review_reminder' => 'Workspace review reminder is due.',
         'workspace_unpublish' => 'Workspace public visibility expires automatically.',
     ],
+    'empty' => [
+        'description' => 'No scheduled publishing work matches the current filters.',
+        'heading' => 'No scheduled publishing work found',
+    ],
     'delivery_states' => [
         'completed' => 'Completed',
         'escalated' => 'Escalated',

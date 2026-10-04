@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
@@ -30,6 +32,10 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     WorkspaceContext::clear();
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId(null);
+    resolve(PermissionRegistrar::class)->teams = false;
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    config(['permission.teams' => false]);
 });
 
 function draftInWorkspace(WorkspaceStatusEnum $status): Page
@@ -88,10 +94,22 @@ it('is hidden for users who can update the page but cannot publish the workspace
     Permission::findOrCreate('ViewAny:Page');
     Permission::findOrCreate('Update:Page');
 
-    $user = $this->createUserWithPermission(['View:Page', 'ViewAny:Page', 'Update:Page']);
+    $draft = draftInWorkspace(WorkspaceStatusEnum::Approved);
+    $site = Site::query()->findOrFail($draft->site_id);
+    config(['permission.teams' => true]);
+    resolve(PermissionRegistrar::class)->teams = true;
+    $roleName = 'page-workspace-editor';
+    $role = Role::findOrCreate($roleName, 'web');
+    $role->givePermissionTo(['View:Page', 'ViewAny:Page', 'Update:Page']);
+
+    $user = $this->createUser();
+    $user->assignRoleForSite($site, $roleName);
+
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($site);
     $this->actingAs($user);
 
-    $draft = draftInWorkspace(WorkspaceStatusEnum::Approved);
+    expect($user->isGlobalAdmin())->toBeFalse()
+        ->and($user->getAssignedSiteIds()->all())->toBe([$site->getKey()]);
 
     Gate::define('update', fn (mixed $actor, Page $record): bool => true);
 

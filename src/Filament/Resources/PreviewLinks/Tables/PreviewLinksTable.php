@@ -15,13 +15,17 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Override;
 
 class PreviewLinksTable implements TableConfigurator
 {
+    #[Override]
     public static function configure(Table $table): Table
     {
         return $table
             ->defaultSort('created_at', 'desc')
+            ->emptyStateHeading(__('capell-publishing-studio::workspace.preview_links.empty'))
+            ->emptyStateDescription(__('capell-publishing-studio::workspace.preview_links.empty_description'))
             ->columns(static::getTableColumns())
             ->recordActions([
                 Action::make('revoke')

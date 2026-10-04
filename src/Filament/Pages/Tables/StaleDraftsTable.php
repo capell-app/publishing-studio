@@ -16,13 +16,17 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Override;
 
 class StaleDraftsTable implements TableConfigurator
 {
+    #[Override]
     public static function configure(Table $table): Table
     {
         return $table
             ->query(fn (): Builder => BuildStaleDraftsQueryAction::run(actor: auth()->user()))
+            ->emptyStateHeading(__('capell-publishing-studio::workflow.stale_drafts_empty'))
+            ->emptyStateDescription(__('capell-publishing-studio::workflow.stale_drafts_empty_description'))
             ->columns([
                 TextColumn::make('name')
                     ->label(__('capell-admin::table.name'))

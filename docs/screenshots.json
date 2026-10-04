@@ -226,21 +226,31 @@
         {
             "id": "publishing-studio-admin-sidebar-menu-open",
             "colorSchemes": ["light"],
-            "title": "Editorial timeline dashboard with admin sidebar menu open.",
+            "title": "Editorial workspaces with the admin sidebar open.",
             "package": "publishing-studio",
             "surface": "admin",
-            "targetType": "admin-surface",
+            "targetType": "admin-resource",
             "target": "WorkspaceResource",
             "required": false,
-            "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing drafting, review, scheduling, and publishing-risk queues with counts and actions. Capture this same admin surface with the fully collapsible sidebar opened.",
+            "notes": "Capture the installed admin table after preparing the workshop programme records.",
             "useCase": "An editor reviews active drafts, review status, publish readiness, and recent workflow activity.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/publishing-studio-admin-sidebar-menu-open.png",
             "beforeWait": [
                 {
                     "type": "click",
                     "selector": ".fi-topbar-open-collapse-sidebar-btn"
+                },
+                {
+                    "type": "waitFor",
+                    "selector": ".fi-sidebar.fi-sidebar-open"
                 }
-            ]
+            ],
+            "url": "/admin/publishing-studio/workspaces",
+            "scenario": "admin-index",
+            "waitFor": ".fi-ta tbody tr"
         }
+    ],
+    "fixtureCommands": [
+        "capell:screenshot-admin-fixture --package=publishing-studio"
     ]
 }

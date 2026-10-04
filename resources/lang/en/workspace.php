@@ -9,6 +9,10 @@ return [
         'preview_modal_title' => 'Workspace preview',
         'preview_modal_tooltip' => 'Preview this workspace draft in an embedded website frame.',
     ],
+    'preview_links' => [
+        'empty' => 'No preview links found',
+        'empty_description' => 'Preview links issued from visible workspaces will appear here.',
+    ],
     'settings' => [
         'enable_user_resource_bridge' => 'Show Publishing Studio user details',
     ],

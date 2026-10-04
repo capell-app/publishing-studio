@@ -28,6 +28,10 @@ return [
         'stale_drafts' => 'Stale drafts',
     ],
     'empty_panel' => 'No active work in this area.',
+    'activity_trail_empty' => 'No recent activity found',
+    'activity_trail_empty_description' => 'No supported publishing activity was recorded in the last 30 days.',
+    'stale_drafts_empty' => 'No stale drafts found',
+    'stale_drafts_empty_description' => 'No publishing work is older than the selected threshold.',
     'descriptions' => [
         'drafting' => 'Drafts, comments, and unfinished editorial work.',
         'published_history' => 'Published versions and preview access already issued.',

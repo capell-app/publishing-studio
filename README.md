@@ -10,8 +10,6 @@ Publishing Studio adds a review-first release workflow for Capell Pages: isolate
 
 Editors prepare Capell Page changes away from the live record, assign and request review, inspect approval history, schedule or publish atomically, inspect activity, and recover a previous release.
 
-Evidence: [`src/Actions/CopyOnWriteAction.php`](src/Actions/CopyOnWriteAction.php), [`src/Actions/CreatePageDraftWorkspaceAction.php`](src/Actions/CreatePageDraftWorkspaceAction.php), [`src/Actions/ExecuteSchedulerEventAction.php`](src/Actions/ExecuteSchedulerEventAction.php), [`tests/Feature/EndToEnd/PageDraftPublishFlowTest.php`](tests/Feature/EndToEnd/PageDraftPublishFlowTest.php), [`src/Filament/Pages/PublishingWorkflowPage.php`](src/Filament/Pages/PublishingWorkflowPage.php), [`src/Filament/Pages/ScheduledPublishingPage.php`](src/Filament/Pages/ScheduledPublishingPage.php), [`src/Filament/Pages/ActivityTrailPage.php`](src/Filament/Pages/ActivityTrailPage.php), [`src/Actions/GenerateWorkspacePreviewUrlAction.php`](src/Actions/GenerateWorkspacePreviewUrlAction.php).
-
 Status details:
 
 - Status: Available
@@ -26,8 +24,6 @@ Status details:
 **For developers:** Custom draftable models plug into the same Actions through an extension contract; they remain outside the supported launch scope.
 
 **For teams:** Teams can separate drafting from live content, require review before release, and recover a previous version when a publication needs to be reversed.
-
-Evidence: [`src/Contracts/ReleaseWorkspaceItemContributor.php`](src/Contracts/ReleaseWorkspaceItemContributor.php), [`src/Actions/BuildReleaseWorkspaceReadinessAction.php`](src/Actions/BuildReleaseWorkspaceReadinessAction.php), [`src/Actions/RecordPublishingRevisionAction.php`](src/Actions/RecordPublishingRevisionAction.php), [`src/Actions/InvalidatePublishedWorkspaceFrontendCacheAction.php`](src/Actions/InvalidatePublishedWorkspaceFrontendCacheAction.php), [`docs/overview.admin.md`](docs/overview.admin.md), [`src/Actions/RequestReviewBulkAction.php`](src/Actions/RequestReviewBulkAction.php), [`src/Actions/ComparePublishingRevisionAction.php`](src/Actions/ComparePublishingRevisionAction.php).
 
 ## Screens And Workflow
 
@@ -84,6 +80,7 @@ Screenshot contract: `docs/screenshots.json`.
 - `packages/publishing-studio/database/migrations/2026_07_12_000000_widen_preview_link_token_before_encryption.php`
 - `packages/publishing-studio/database/migrations/2026_07_12_000001_protect_preview_link_tokens.php`
 - `packages/publishing-studio/database/migrations/2026_07_12_000002_widen_preview_link_token_storage.php`
+- `packages/publishing-studio/database/migrations/2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio.php`
 
 ### Settings migrations
 
@@ -238,10 +235,12 @@ Screenshot contract: `docs/screenshots.json`.
 - `InstallWorkspaceRolesAction`
 - `InvalidatePublishedWorkspaceFrontendCacheAction`
 - `ListPublishingRevisionsAction`
+- `PreparePublishingWorkflowScreenshotAction`
 - `ReauthorizeScheduledPublishAction`
 - `RecordPublishingRevisionAction`
 - `RequestReviewBulkAction`
 - `ResolveLatestPublishingRevisionAction`
+- `ResolveSchedulerIcalFeedAction`
 - `RevokePreviewLinkAction`
 - `RollbackPublishingReleaseAction`
 - `RunDueSchedulerEventsAction`
@@ -268,6 +267,7 @@ Screenshot contract: `docs/screenshots.json`.
 - `ReleaseWorkspaceSummaryData`
 - `SavedRecordDraftData`
 - `SchedulerEventData`
+- `SchedulerIcalFeedData`
 - `SchedulerRecoveryStatusData`
 - `PublishingWorkflowActionData`
 - `PublishingWorkflowPanelData`
@@ -317,6 +317,7 @@ Screenshot contract: `docs/screenshots.json`.
 - `console-command: Capell\PublishingStudio\Manifest\PublishingStudioConsoleCommandsContribution`
 - `dashboard-widget: Capell\PublishingStudio\Manifest\PublishingStudioDashboardFilamentWidgetsContribution`
 - `health-check: Capell\PublishingStudio\Manifest\PublishingStudioHealthContribution`
+- `migration: Capell\PublishingStudio\Manifest\PublishingStudioMigrationsContribution`
 - `model: Capell\PublishingStudio\Manifest\PublishingStudioModelsContribution`
 - `overview-stat: Capell\PublishingStudio\Manifest\ContentSchedulerOverviewStatsContribution`
 - `route: Capell\PublishingStudio\Manifest\PublishingStudioRoutesContribution`
@@ -355,7 +356,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Required tables: `preview_links`, `workspaces`, `versions`, `workspace_approvals`, `workspace_field_comments`, `workspace_review_assignments`, `publishing_revisions`, `publishing_scheduler_events`, `publishing_scheduler_deliveries`, `publishing_scheduler_ical_tokens`.
 - Models: `PreviewLink`, `PublishingRevision`, `SchedulerDelivery`, `SchedulerEvent`, `SchedulerIcalToken`, `Version`, `Workspace`, `WorkspaceApproval`, `WorkspaceFieldComment`, `WorkspaceReviewAssignment`.
 - Core record references in migrations: `sites via site_id`, `languages via language_id`.
-- Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`, `2026_07_12_000000_widen_preview_link_token_before_encryption.php`, `2026_07_12_000001_protect_preview_link_tokens.php`, `2026_07_12_000002_widen_preview_link_token_storage.php`.
+- Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`, `2026_07_12_000000_widen_preview_link_token_before_encryption.php`, `2026_07_12_000001_protect_preview_link_tokens.php`, `2026_07_12_000002_widen_preview_link_token_storage.php`, `2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
 - Deletion/retention behaviour: migrations declare cascade-on-delete relationships and null-on-delete relationships; retention is scheduled through `capell:publishing-studio:prune` (declared in the manifest).
 
@@ -394,7 +395,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 1. Install the package: `composer require capell-app/publishing-studio`.
 2. Run the package setup: `php artisan capell:publishing-studio-install`.
-3. Open a verified package admin surface and confirm Publishing Studio is available.
+3. Open the package admin surface at `/admin/publishing-studio/workspaces` and confirm Publishing Studio is available.
 
 ## Next Steps
 
@@ -410,6 +411,5 @@ Screenshot contract: `docs/screenshots.json`.
 - [Capell documentation design system](../../docs/DESIGN_SYSTEM.md)
 - [Capell and package ERD notes](../../docs/erd/capell-and-package-erds.md)
 - Related packages: [Html Cache](../html-cache/README.md), [Migration Assistant](../migration-assistant/README.md), [Navigation](../navigation/README.md), [Blog](../blog/README.md), [Campaign Studio](../campaign-studio/README.md), [Events](../events/README.md), [Frontend Authoring](../frontend-authoring/README.md), [Newsletter](../newsletter/README.md).
-- Focused tests: `vendor/bin/pest packages/publishing-studio/tests --configuration=phpunit.xml`.
 
 <!-- prettier-ignore-end -->

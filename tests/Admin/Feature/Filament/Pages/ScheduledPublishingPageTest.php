@@ -62,6 +62,19 @@ test('lists page and workspace scheduler events', function (): void {
         ->toContain('Campaign workspace');
 });
 
+test('uses an explicit empty state when no scheduler events are available', function (): void {
+    $component = livewire(ScheduledPublishingPage::class)
+        ->assertOk()
+        ->assertSee('No scheduled publishing work found');
+
+    $page = $component->instance();
+    throw_unless($page instanceof ScheduledPublishingPage, RuntimeException::class, 'Expected the ScheduledPublishingPage component.');
+
+    expect($page->getTable()->getEmptyStateHeading())->toBe('No scheduled publishing work found')
+        ->and($page->getTable()->getEmptyStateDescription())
+        ->toBe('No scheduled publishing work matches the current filters.');
+});
+
 test('uses content scheduler labels and prominent navigation', function (): void {
     expect(ScheduledPublishingPage::getSlug())->toBe('publishing-studio/scheduled-publishing');
     expect(ScheduledPublishingPage::getNavigationLabel())->toBe('Content Scheduler')

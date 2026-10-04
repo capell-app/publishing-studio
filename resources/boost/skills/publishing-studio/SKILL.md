@@ -1,11 +1,11 @@
 ---
 name: publishing-studio
-description: Use when editing Capell PublishingStudio drafts, approvals, previews, scheduling, or publishing.
+description: Drafts, approvals, preview links, scheduling, version history, rollback, and controlled publishing. Use when editing Capell PublishingStudio drafts, approvals, previews, scheduling, or publishing.
 ---
 
 # Capell PublishingStudio
 
-Draft publishing-studio, approvals, preview links, scheduling, version history, rollback, and controlled publishing.
+Drafts, approvals, preview links, scheduling, version history, rollback, and controlled publishing.
 
 ## Look
 

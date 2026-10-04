@@ -27,9 +27,11 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
+use Override;
 
 class ScheduledPublishingTable implements TableConfigurator
 {
+    #[Override]
     public static function configure(Table $table): Table
     {
         return $table
@@ -62,6 +64,8 @@ class ScheduledPublishingTable implements TableConfigurator
                 ?string $sortColumn = null,
                 ?string $sortDirection = null,
             ): Collection => self::records($filters ?? [], $search, $sortColumn, $sortDirection))
+            ->emptyStateHeading(__('capell-publishing-studio::scheduler.empty.heading'))
+            ->emptyStateDescription(__('capell-publishing-studio::scheduler.empty.description'))
             ->columns([
                 TextColumn::make('title')
                     ->label(__('capell-admin::table.name'))
@@ -221,7 +225,7 @@ class ScheduledPublishingTable implements TableConfigurator
         } elseif ($quick === 'next_7_days') {
             $startsAt = today();
             $endsAt = now()->addDays(7)->endOfDay();
-        } elseif ($quick === 'failed' || $quick === 'blocked' || $quick === 'stuck') {
+        } elseif (in_array($quick, ['failed', 'blocked', 'stuck'], true)) {
             $startsAt = now()->subYears(5);
             $endsAt = now()->addMonths(6);
         }
