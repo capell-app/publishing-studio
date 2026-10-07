@@ -18,4 +18,4 @@ Drafts, approvals, preview links, scheduling, version history, rollback, and con
 - Draftable models must use registered morph maps and existing replication actions.
 - Publishing, rollback, approval, and schedule changes belong in Actions.
 - Preserve preview-link security and workspace isolation.
-- Run `vendor/bin/pest packages/publishing-studio/tests`.
+- Verify customisations in the consuming application's test suite.

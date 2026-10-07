@@ -125,6 +125,10 @@ it('hides zero-count and unauthorized workflow actions', function (): void {
 });
 
 it('shows review reminders from the active site scope in the scheduling panel', function (): void {
+    // The window edges below sit one second outside the reminder range, so the
+    // clock must not advance between seeding and building the panel.
+    $this->freezeTime();
+
     SchedulerEvent::query()->delete();
 
     $allowedSite = Site::factory()->create();

@@ -132,9 +132,3 @@ Use these macros instead of hand-writing `workspace_id` checks in feature code.
 ## Cache Invalidation
 
 Publishing publishes invalidate frontend cache through `InvalidatePublishedWorkspaceFrontendCacheAction`. Packages that render public pages from draftable models should make sure the model participates in HTML Cache dependency recording before relying on workspace invalidation.
-
-## Verification
-
-```bash
-vendor/bin/pest packages/publishing-studio/tests --configuration=phpunit.xml
-```

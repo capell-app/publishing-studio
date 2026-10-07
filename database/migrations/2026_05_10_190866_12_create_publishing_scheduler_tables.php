@@ -21,7 +21,7 @@ return new class extends Migration
             $table->unsignedBigInteger('site_id')->nullable()->index();
             $table->unsignedBigInteger('owner_id')->nullable()->index();
             $table->string('owner_type', 128)->nullable();
-            $table->timestamp('scheduled_for')->index();
+            $table->dateTime('scheduled_for')->index();
             $table->string('display_timezone', 64)->default('UTC');
             $table->string('idempotency_key')->unique();
             $table->unsignedInteger('schedule_version')->default(1);
