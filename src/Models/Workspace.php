@@ -6,6 +6,9 @@ namespace Capell\PublishingStudio\Models;
 
 use Capell\Core\Models\Concerns\HasUserstamps;
 use Capell\Core\Models\Contracts\Userstampable;
+use Capell\Core\Support\Activity\ActivityLogCompat;
+use Capell\Core\Support\Activity\LogOptions;
+use Capell\Core\Support\Activity\LogsActivity;
 use Capell\PublishingStudio\Data\WorkspaceSettingsData;
 use Capell\PublishingStudio\Database\Factories\WorkspaceFactory;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
@@ -28,8 +31,6 @@ use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Override;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
  * @property int $id
@@ -273,12 +274,7 @@ class Workspace extends Model implements Userstampable
 
     public function getActivitylogOptions(): LogOptions
     {
-        return LogOptions::defaults()
-            ->useLogName('workspace')
-            ->logAll()
-            ->logExcept(['created_at', 'updated_at', 'deleted_at', 'created_by', 'updated_by', 'deleted_by'])
-            ->logOnlyDirty()
-            ->dontSubmitEmptyLogs();
+        return ActivityLogCompat::options('workspace', ['created_at', 'updated_at', 'deleted_at', 'created_by', 'updated_by', 'deleted_by']);
     }
 
     #[Override]
