@@ -59,7 +59,7 @@ final class PreparePublishingWorkflowScreenshotAction
         }
 
         $name = match ($status) {
-            WorkspaceStatusEnum::InReview => 'Programme awaiting review',
+            WorkspaceStatusEnum::InReview => 'Studio programme',
             WorkspaceStatusEnum::Approved => 'Approved editorial programme',
             default => 'Scheduled autumn programme',
         };
@@ -72,8 +72,9 @@ final class PreparePublishingWorkflowScreenshotAction
         if ($status !== WorkspaceStatusEnum::InReview) {
             $workspace->approve($actor, 1, 'Copy and links checked; approved for publication.');
         }
+
         if ($status === WorkspaceStatusEnum::Scheduled) {
-            app(SchedulePublishAction::class)->schedule($workspace, CarbonImmutable::now()->addWeek(), $actor);
+            resolve(SchedulePublishAction::class)->schedule($workspace, CarbonImmutable::now()->addWeek(), $actor);
             SetWorkspaceSchedulerMetadataAction::run($workspace, [
                 'unpublish_at' => CarbonImmutable::now()->addMonth(),
                 'embargo_until' => CarbonImmutable::now()->addDays(5),

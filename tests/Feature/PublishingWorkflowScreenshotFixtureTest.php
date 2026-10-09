@@ -36,12 +36,13 @@ it('prepares real review approval and scheduler states once without sending noti
         Role::findOrCreate(InstallWorkspaceRolesAction::ROLE_REVIEWER, 'web'),
         Role::findOrCreate(InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER, 'web'),
     ]);
-    foreach (['in_review' => 'reviewer-responsibility', 'scheduled' => 'scheduler-metadata'] as $state => $entryId) {
+    foreach (['in_review' => 'editor-responsibility', 'scheduled' => 'scheduler-metadata'] as $state => $entryId) {
         $this->get(ScreenshotManifest::captureUrl(__DIR__ . '/../../docs/screenshots.json', $entryId))
             ->assertRedirect($state === 'scheduled'
                 ? '/admin/publishing-studio/scheduled-publishing'
                 : '/admin/publishing-studio/workspaces?activeTab=' . $state);
     }
+
     $workspaces = Workspace::query()->where('slug', 'like', 'screenshot-workflow-%')->get();
     expect($workspaces)->toHaveCount(3);
     $review = $workspaces->firstWhere('status', WorkspaceStatusEnum::InReview);
@@ -51,7 +52,8 @@ it('prepares real review approval and scheduler states once without sending noti
         ->and($approved)->toBeInstanceOf(Workspace::class)
         ->and($scheduled)->toBeInstanceOf(Workspace::class);
     throw_unless($review instanceof Workspace && $approved instanceof Workspace && $scheduled instanceof Workspace, RuntimeException::class);
-    expect($review->approvals()->count())->toBe(1)
+    expect($review->name)->toBe('Studio programme')
+        ->and($review->approvals()->count())->toBe(1)
         ->and($approved->approvals()->count())->toBe(2)
         ->and($scheduled->publish_at)->not->toBeNull()
         ->and($scheduled->unpublish_at)->not->toBeNull()
@@ -71,6 +73,7 @@ it('prepares real review approval and scheduler states once without sending noti
             $search = $interaction['value'] ?? null;
         }
     }
+
     throw_unless(is_string($search), RuntimeException::class, 'The scheduler capture must fill the real table search.');
     $component = Livewire::test(ScheduledPublishingPage::class)->searchTable($search)
         ->assertSee('Search: ' . $search)->assertDontSee($unrelated->name)

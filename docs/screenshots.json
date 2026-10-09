@@ -32,7 +32,7 @@
             "notes": "Capture the prepared editorial workspace in the real Publishing Studio table, including owner and draft state. The fixture saves a real record draft through SaveRecordDraftAction and preserves the live page. Reject empty or unstyled tables.",
             "useCase": "An editor manages draft changes while live content remains isolated until release.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/editor-responsibility.png",
-            "url": "/publishing-studio/workspaces",
+            "url": "/screenshot-fixtures/publishing-studio/workflow/in_review",
             "colorSchemes": ["light", "dark"],
             "user": "admin",
             "waitFor": ".fi-ta-row:has-text(\"Studio programme\")",
