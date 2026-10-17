@@ -48,7 +48,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Activity history (admin, required evidence).
 - Rollback and restore (admin, required evidence).
 - Preview banner (frontend, supplementary evidence).
-- Editorial timeline dashboard with admin sidebar menu open (admin, supplementary evidence).
+- Editorial workspaces with the admin sidebar open (admin, supplementary evidence).
 
 ## Technical Shape
 
@@ -395,7 +395,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 1. Install the package: `composer require capell-app/publishing-studio`.
 2. Run the package setup: `php artisan capell:publishing-studio-install`.
-3. Open the package admin surface at `/admin/publishing-studio/workspaces` and confirm Publishing Studio is available.
+3. Open the package admin surface at `/admin/publishing-studio/preview-links` and confirm Publishing Studio is available.
 
 ## Next Steps
 

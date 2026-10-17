@@ -18,11 +18,14 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Media;
 use Capell\Diagnostics\Providers\AdminServiceProvider as DiagnosticsAdminServiceProvider;
 use Capell\Diagnostics\Providers\DiagnosticsServiceProvider;
+use Capell\DiscoveryFoundation\Providers\DiscoveryFoundationServiceProvider;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
 use Capell\Frontend\Providers\FrontendServiceProvider;
 use Capell\HtmlCache\Providers\HtmlCacheServiceProvider;
 use Capell\MigrationAssistant\Filament\Pages\ImportSitesPage;
+use Capell\MigrationAssistant\Providers\AdminServiceProvider as MigrationAssistantAdminServiceProvider;
 use Capell\MigrationAssistant\Providers\MigrationAssistantServiceProvider;
+use Capell\Navigation\Providers\NavigationServiceProvider;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageEditExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageResourcePageExtender;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
@@ -50,7 +53,6 @@ use Filament\Tables\TablesServiceProvider;
 use Filament\Widgets\WidgetsServiceProvider;
 use Guava\IconPicker\IconPickerServiceProvider;
 use Illuminate\Contracts\Config\Repository;
-use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
@@ -71,34 +73,19 @@ class PublishingStudioTestCase extends AbstractTestCase
     protected function setUp(): void
     {
         parent::setUp();
-
         $this->withoutVite();
-
-        // NavigationServiceProvider is excluded from providers to avoid duplicate migrations
-        // (BuildsOrderedMigrationWorkspace also discovers navigation's migrations). Register
-        // the view namespace here so capell-navigation:: references resolve in tests.
-        $navigationViewPath = realpath(__DIR__ . '/../../navigation/resources/views');
-
-        $this->app->make(Factory::class)->addNamespace(
-            'capell-navigation',
-            $navigationViewPath === false ? '' : $navigationViewPath,
-        );
-
         $this->registerAndMigrateSettings(
             CapellCore::getSettingMigrations(),
             __DIR__ . '/../../../vendor/capell-app/core/database/settings',
         );
-
         $this->registerAndMigrateSettings(
             CapellAdmin::getSettingMigrations(),
             __DIR__ . '/../../../vendor/capell-app/admin/database/settings',
         );
-
         $this->registerAndMigrateSettings(
             resolve(SettingsMigrationProviderInterface::class)->getSettingMigrations(),
             __DIR__ . '/../../../vendor/capell-app/frontend/database/settings',
         );
-
         $this->registerAndMigrateSettings(
             ['2026_05_10_190867_01_add_publishing_studio_settings'],
             __DIR__ . '/../database/settings',
@@ -112,6 +99,7 @@ class PublishingStudioTestCase extends AbstractTestCase
         parent::tearDown();
     }
 
+    #[Override]
     protected function getPackageServiceName(): string
     {
         return 'capell-publishing-studio';
@@ -148,8 +136,11 @@ class PublishingStudioTestCase extends AbstractTestCase
             DiagnosticsServiceProvider::class,
             DiagnosticsAdminServiceProvider::class,
             MigrationAssistantServiceProvider::class,
+            MigrationAssistantAdminServiceProvider::class,
+            DiscoveryFoundationServiceProvider::class,
             HtmlCacheServiceProvider::class,
             FrontendServiceProvider::class,
+            NavigationServiceProvider::class,
             PaginateRouteServiceProvider::class,
             LivewireServiceProvider::class,
             PublishingStudioServiceProvider::class,
@@ -167,6 +158,7 @@ class PublishingStudioTestCase extends AbstractTestCase
         parent::getEnvironmentSetUp($app);
 
         CapellCore::forcePackageInstalled(AdminServiceProvider::$packageName);
+        CapellCore::forcePackageInstalled(DiscoveryFoundationServiceProvider::$packageName);
         CapellCore::forcePackageInstalled(DiagnosticsServiceProvider::$packageName);
         $migrationAssistantPackagePath = realpath(__DIR__ . '/../../../vendor/capell-app/migration-assistant');
 

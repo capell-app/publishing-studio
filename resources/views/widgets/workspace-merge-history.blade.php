@@ -32,7 +32,7 @@
                                 datetime="{{ $entry->publishedAt }}"
                                 class="shrink-0 text-xs text-gray-400 dark:text-gray-500"
                             >
-                                {{ Carbon::parse($entry->publishedAt)->diffForHumans() }}
+                                {{ \Carbon\Carbon::parse($entry->publishedAt)->diffForHumans() }}
                             </time>
                         </div>
                     @endforeach

@@ -23,6 +23,7 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
+use Capell\Core\Support\Packages\RegistersInstalledRuntime;
 use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Support\Render\FrontendHookRegistrar;
 use Capell\MigrationAssistant\Contracts\MigrationAssistantContextResolver;
@@ -31,7 +32,7 @@ use Capell\MigrationAssistant\Contracts\PageImportTargetResolver;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\EnsurePublishingStudioPermissionsAction;
 use Capell\PublishingStudio\BelongsToWorkspace;
-use Capell\PublishingStudio\Bridges\PublishingStudioEditableRegionApprovalWorkflow;
+use Capell\PublishingStudio\Bridges\PublishingStudioFrontendAuthoringBridge;
 use Capell\PublishingStudio\Contributors\DraftableReleaseWorkspaceItemContributor;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageEditExtender;
@@ -51,6 +52,7 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\PublishScheduledPublishingStudioJob;
 use Capell\PublishingStudio\ReleaseWorkspaceItemRegistry;
 use Capell\PublishingStudio\Support\PublishingStudioManager;
 use Capell\PublishingStudio\Support\PublishingStudioMigrationAssistantContextResolver;
@@ -60,6 +62,8 @@ use Capell\PublishingStudio\Support\RenderHooks\WorkspacePreviewPillHook;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceContextScope;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Illuminate\Console\Scheduling\Event as ScheduledEvent;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Contracts\Routing\Registrar as Router;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,10 +73,13 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Override;
+use ReflectionProperty;
 use Spatie\Activitylog\Models\Activity;
 
 final class PublishingStudioServiceProvider extends ServiceProvider
 {
+    use RegistersInstalledRuntime;
+
     /** @var list<class-string<Model>> */
     public const array ADVANCED_EDITORIAL_MODELS = [
         Workspace::class,
@@ -83,9 +90,6 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
     public static string $packageName = 'capell-app/publishing-studio';
 
-    /** @var array<class-string<Model>, true> */
-    private array $workspaceBehaviorApplied = [];
-
     #[Override]
     public function register(): void
     {
@@ -93,16 +97,12 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
         $this->app->register(AdminServiceProvider::class);
         $this->app->singleton(ReleaseWorkspaceItemRegistry::class);
-        if (CapellCore::isPackageAvailable('capell-app/frontend-authoring')) {
-            $this->app->singleton(
-                'Capell\\FrontendAuthoring\\Contracts\\EditableRegionApprovalWorkflow',
-                PublishingStudioEditableRegionApprovalWorkflow::class,
-            );
-        }
+        PublishingStudioFrontendAuthoringBridge::register($this->app);
+
         Event::listen(DatabaseSchemaChanged::class, static function (): void {
             WorkspaceContextScope::flushWorkspaceColumnCache();
         });
-
+        $this->registerInstalledRuntime(self::$packageName);
     }
 
     public function boot(): void
@@ -115,10 +115,10 @@ final class PublishingStudioServiceProvider extends ServiceProvider
             ], 'capell-publishing-studio-config');
         }
 
-        if (! $this->isPackageInstalled()) {
-            return;
-        }
+    }
 
+    protected function bootInstalledRuntime(): void
+    {
         $this
             ->registerModels()
             ->registerServices()
@@ -128,27 +128,59 @@ final class PublishingStudioServiceProvider extends ServiceProvider
             ->registerMorphMap()
             ->registerWorkspaceDraftables()
             ->registerReleaseWorkspaceItemContributors()
+            ->registerPageTypeDraftables()
             ->applyBehaviorToDraftableModels()
             ->registerBuilderMacros()
             ->registerMiddleware()
             ->registerEventListeners()
-            ->registerFrontendRenderHooks();
+            ->registerFrontendRenderHooks()
+            ->registerSchedule();
 
-        $this->app->booted(function (): void {
-            $this
-                ->registerPageTypeDraftables()
-                ->applyBehaviorToDraftableModels();
-        });
     }
 
-    protected function isPackageInstalled(): bool
+    private function registerSchedule(): self
     {
-        return CapellCore::isPackageInstalled(self::$packageName);
+        // The install provider owns initial bootstrap; the hook also supports late activation.
+        if (! $this->app->runningInConsole() || ! $this->app->isBooted()) {
+            return $this;
+        }
+
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            if (config('capell.publishing-studio.scheduled_publish_enabled', true) !== true) {
+                return;
+            }
+
+            // The install provider may already have contributed these named schedules at boot.
+            $registered = array_map(static fn (ScheduledEvent $event): ?string => $event->description, $schedule->events());
+
+            if (! in_array('capell-publishing-studio-scheduled-publish', $registered, true)) {
+                $schedule->job(new PublishScheduledPublishingStudioJob)
+                    ->everyMinute()
+                    ->withoutOverlapping()
+                    ->name('capell-publishing-studio-scheduled-publish')
+                    ->onOneServer();
+            }
+
+            if (config('capell.publishing-studio.prune_schedule_enabled', false) !== true
+                || in_array('capell-publishing-studio-prune', $registered, true)) {
+                return;
+            }
+
+            $cron = config()->string('capell.publishing-studio.prune_schedule_cron', '15 3 * * *');
+
+            $schedule->command('capell:publishing-studio:prune')
+                ->cron($cron)
+                ->withoutOverlapping()
+                ->name('capell-publishing-studio-prune')
+                ->onOneServer();
+        });
+
+        return $this;
     }
 
     private function registerModels(): self
     {
-        app(PackageSurfaceRegistrar::class)->models([
+        resolve(PackageSurfaceRegistrar::class)->models([
             PreviewLink::class,
             PublishingRevision::class,
             SchedulerDelivery::class,
@@ -201,7 +233,16 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
     private function registerPackageAssets(): self
     {
-        $this->loadRoutesFrom(__DIR__ . '/../../routes/web.php');
+        $router = $this->app->make(\Illuminate\Routing\Router::class);
+        $groupStack = new ReflectionProperty($router, 'groupStack');
+        $previousGroups = $groupStack->getValue($router);
+        $groupStack->setValue($router, []);
+        try {
+            $this->loadRoutesFrom(__DIR__ . '/../../routes/web.php');
+        } finally {
+            $groupStack->setValue($router, $previousGroups);
+        }
+
         $this->loadViewsFrom(__DIR__ . '/../../resources/views', 'capell-publishing-studio');
 
         return $this;
@@ -364,12 +405,6 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     private function applyBehaviorToDraftableModels(): self
     {
         foreach (WorkspaceRegistry::modelClasses() as $modelClass) {
-            if (isset($this->workspaceBehaviorApplied[$modelClass])) {
-                continue;
-            }
-
-            $this->workspaceBehaviorApplied[$modelClass] = true;
-
             if (in_array(BelongsToWorkspace::class, class_uses_recursive($modelClass), true)) {
                 continue;
             }

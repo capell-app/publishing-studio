@@ -17,10 +17,12 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Str;
+use Override;
 use RuntimeException;
 
 final readonly class PublishingStudioEditableRegionApprovalWorkflow implements EditableRegionApprovalWorkflow
 {
+    #[Override]
     public function supports(Model $record): bool
     {
         return CapellCore::isPackageInstalled(PublishingStudioServiceProvider::$packageName)
@@ -30,6 +32,7 @@ final readonly class PublishingStudioEditableRegionApprovalWorkflow implements E
     /**
      * @param  Closure(Model): void  $applyValue
      */
+    #[Override]
     public function saveForApproval(
         Model $record,
         Authenticatable $actor,

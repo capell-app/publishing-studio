@@ -85,3 +85,80 @@ it('keeps revision history empty until the draft workspace is published', functi
     expect($published->getAttribute('name'))->toBe('Published name')
         ->and(ListPublishingRevisionsAction::run($published))->toHaveCount(1);
 });
+
+it('reuses the existing workspace draft for a partial-select live record', function (): void {
+    $user = User::factory()->create();
+    $live = WorkspaceDraftableFixture::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'name' => 'Live name',
+    ]);
+    $first = SaveRecordDraftAction::run($live, ['name' => 'First draft'], $user);
+    $partial = WorkspaceDraftableFixture::query()
+        ->select(['id', 'name', 'workspace_id', 'shadowed_by_workspace_id'])
+        ->whereKey($live->getKey())->sole();
+    $partial->setAttribute('name', 'Unsaved local name');
+
+    $attributes = $partial->getAttributes();
+    $dirty = $partial->getDirty();
+
+    $second = SaveRecordDraftAction::run($partial, ['name' => 'Updated draft'], $user, $first->workspace);
+
+    expect($second->record->getKey())->toBe($first->record->getKey())
+        ->and($second->record->getAttribute('uuid'))->toBe($live->getAttribute('uuid'))
+        ->and($second->record->getAttribute('name'))->toBe('Updated draft')
+        ->and(WorkspaceDraftableFixture::query()->withoutGlobalScopes()
+            ->where('workspace_id', $first->workspace->id)->count())->toBe(1)
+        ->and($partial->getAttributes())->toBe($attributes)
+        ->and($partial->getDirty())->toBe($dirty)
+        ->and($live->fresh()?->getAttribute('name'))->toBe('Live name');
+});
+
+it('keeps UUID identity and dirty attributes when default-cloning a partial select', function (): void {
+    $live = WorkspaceDraftableFixture::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'name' => 'Live name',
+    ]);
+    $workspace = Workspace::factory()->create();
+    $partial = WorkspaceDraftableFixture::query()
+        ->select(['id', 'name', 'workspace_id', 'shadowed_by_workspace_id'])
+        ->whereKey($live->getKey())->sole();
+    $partial->setAttribute('name', 'Unsaved local name');
+
+    $attributes = $partial->getAttributes();
+    $dirty = $partial->getDirty();
+
+    $clone = WorkspaceRegistry::get(WorkspaceDraftableFixture::class)->cloneInto($partial, $workspace);
+
+    expect($clone->getAttributes()['uuid'] ?? null)->toBe($live->getAttribute('uuid'))
+        ->and($clone->getAttribute('name'))->toBe('Unsaved local name')
+        ->and($clone->getAttribute('workspace_id'))->toBe($workspace->id)
+        ->and($clone->exists)->toBeFalse()
+        ->and($partial->getAttributes())->toBe($attributes)
+        ->and($partial->getDirty())->toBe($dirty);
+
+    $clone->save();
+
+    expect($clone->fresh()?->getAttribute('uuid'))->toBe($live->getAttribute('uuid'))
+        ->and($live->fresh()?->getAttribute('name'))->toBe('Live name');
+});
+
+it('default-clones a loaded UUID without querying the database', function (): void {
+    $live = WorkspaceDraftableFixture::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'name' => 'Live name',
+    ]);
+    $workspace = Workspace::factory()->create();
+    $connection = $live->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        $clone = WorkspaceRegistry::get(WorkspaceDraftableFixture::class)->cloneInto($live, $workspace);
+        $queries = $connection->getQueryLog();
+    } finally {
+        $connection->disableQueryLog();
+    }
+
+    expect($clone->getAttribute('uuid'))->toBe($live->getAttribute('uuid'))
+        ->and($queries)->toBe([]);
+});

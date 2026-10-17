@@ -9,11 +9,13 @@ use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Exceptions\UrlCollisionException;
+use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -213,4 +215,50 @@ it('records a manifest of published ids per model class', function (): void {
 
     expect($manifestIds)->not->toBeEmpty()
         ->and(in_array($draftRow->id, $manifestIds, true))->toBeTrue();
+});
+
+it('restores owned and foreign shadow claims when a late publish audit insert fails', function (): void {
+    $workspace = Workspace::factory()->approved()->create();
+    $live = makeLiveFixture((string) Str::uuid(), 'live-content');
+    $live->update(['shadowed_by_workspace_id' => $workspace->id]);
+    makeDraftFixture($workspace, $live->uuid, 'revised-content');
+    $ownedSurvivor = makeLiveFixture((string) Str::uuid(), 'owned-historical-content');
+    $ownedSurvivor->update(['shadowed_by_workspace_id' => $workspace->id]);
+
+    $foreignWorkspace = Workspace::factory()->open()->create();
+    $foreign = makeLiveFixture((string) Str::uuid(), 'foreign-content');
+    $foreign->update(['shadowed_by_workspace_id' => $foreignWorkspace->id]);
+
+    $snapshot = static function (): array {
+        $rows = [];
+        foreach ([WorkspaceDraftableFixture::class, Workspace::class, Version::class, PublishingRevision::class] as $class) {
+            $model = new $class;
+            $rows[$class] = DB::table($model->getTable())->orderBy($model->getKeyName())->get()
+                ->map(static fn (object $row): array => get_object_vars($row))->all();
+        }
+
+        return $rows;
+    };
+    $before = $snapshot();
+    $liveVersion = Version::liveId();
+    $armed = $workspace->exists;
+    $releasedBeforeFailure = false;
+    $auditTable = DB::connection()->getQueryGrammar()->wrapTable((new PublishingRevision)->getTable());
+    DB::listen(static function (QueryExecuted $query) use (&$armed, &$releasedBeforeFailure, $auditTable, $ownedSurvivor): void {
+        if ($armed && str_contains($query->sql, "insert into {$auditTable}")) {
+            $releasedBeforeFailure = WorkspaceDraftableFixture::query()->withoutGlobalScopes()
+                ->whereKey($ownedSurvivor->id)->value('shadowed_by_workspace_id') === 0;
+            throw new RuntimeException('Late publish audit insertion failure');
+        }
+    });
+
+    try {
+        expect(fn (): Version => (new Publisher)->publish($workspace))
+            ->toThrow(RuntimeException::class, 'Late publish audit insertion failure');
+        expect($releasedBeforeFailure)->toBeTrue()
+            ->and($snapshot())->toBe($before)
+            ->and(Version::liveId())->toBe($liveVersion);
+    } finally {
+        $armed = false;
+    }
 });

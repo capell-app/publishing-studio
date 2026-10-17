@@ -8,7 +8,6 @@ use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
-use Capell\PublishingStudio\Filament\Resources\Pages\Actions\PublishPageAction;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\WorkspaceContext;
@@ -113,10 +112,12 @@ it('is hidden for users who can update the page but cannot publish the workspace
 
     Gate::define('update', fn (mixed $actor, Page $record): bool => true);
 
-    $method = new ReflectionMethod(PublishPageAction::class, 'userCanPublish');
+    WorkspaceContext::set(draftWorkspace($draft));
 
-    expect($user->can('update', $draft))->toBeTrue()
-        ->and($method->invoke(PublishPageAction::make(), $draft))->toBeFalse();
+    expect($user->can('update', $draft))->toBeTrue();
+
+    Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
+        ->assertActionHidden('publish');
 });
 
 it('is disabled on a draft with InReview status', function (): void {

@@ -200,6 +200,15 @@ class Publisher
                         ->where('workspace_id', $workspace->id)
                         ->update(['workspace_id' => 0]);
 
+                    if ($this->tableHasColumn($table, 'shadowed_by_workspace_id')) {
+                        // Historical predecessors can be restored by a later rollback.
+                        // Their completed workspace must no longer block new drafts.
+                        $modelClass::query()
+                            ->withoutGlobalScopes()
+                            ->where('shadowed_by_workspace_id', $workspace->id)
+                            ->update(['shadowed_by_workspace_id' => 0]);
+                    }
+
                     $liveQuery = $modelClass::query()
                         ->withoutGlobalScopes()
                         ->where('workspace_id', 0);
@@ -279,7 +288,7 @@ class Publisher
      */
     public function dryRun(Workspace $workspace, bool $bypassWindow = false): DryRunReport
     {
-        $rebaseReport = (new Rebaser($this->registry))->analyse($workspace);
+        $rebaseReport = new Rebaser($this->registry)->analyse($workspace);
         $collisions = $this->detectUrlCollisions($workspace);
         $rowCounts = $this->countWorkspaceRows($workspace);
         $checkPipeline = resolve(PublishCheckPipeline::class);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio;
 
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\RecordUuidResolver;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -56,10 +57,10 @@ final readonly class RegisteredDraftable
 
     private function defaultClone(Model $source, Workspace $workspace): Model
     {
-        $sourceUuid = $source->getAttribute('uuid');
+        $sourceUuid = RecordUuidResolver::resolve($source);
         $clone = $source->replicate();
 
-        if (is_string($sourceUuid) && $sourceUuid !== '') {
+        if ($sourceUuid !== null) {
             $clone->setAttribute('uuid', $sourceUuid);
         }
 

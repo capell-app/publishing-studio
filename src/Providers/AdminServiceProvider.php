@@ -22,9 +22,9 @@ use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
 use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
 use Capell\Admin\Support\Dashboard\NullRecentlyPublishedDataProvider;
 use Capell\Core\Events\PageSaved;
-use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
+use Capell\Core\Support\Packages\RegistersInstalledRuntime;
 use Capell\Core\Support\Settings\SettingsGroupMetadata;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction;
 use Capell\PublishingStudio\Bridges\PublishingStudioAdminBridge;
@@ -75,6 +75,8 @@ use Throwable;
 
 class AdminServiceProvider extends ServiceProvider
 {
+    use RegistersInstalledRuntime;
+
     #[Override]
     public function register(): void
     {
@@ -83,9 +85,7 @@ class AdminServiceProvider extends ServiceProvider
             WorkspaceTableActionContributor::TAG,
         );
 
-        if ($this->isPackageInstalled()) {
-            $this->registerFilamentExtensions();
-        }
+        $this->registerInstalledRuntime(PublishingStudioServiceProvider::$packageName, 'admin');
     }
 
     public function boot(): void
@@ -93,11 +93,12 @@ class AdminServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__ . '/../../resources/views', 'capell-publishing-studio');
         $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', 'capell-publishing-studio');
 
-        if (! $this->isPackageInstalled()) {
-            return;
-        }
+    }
 
-        $this->registerDashboardSettingsContributors()
+    protected function bootInstalledRuntime(): void
+    {
+        $this->registerFilamentExtensions()
+            ->registerDashboardSettingsContributors()
             ->registerSettingsSchemas()
             ->registerDashboardDataProviders()
             ->registerOverviewStats()
@@ -107,17 +108,12 @@ class AdminServiceProvider extends ServiceProvider
             ->registerPolicies();
     }
 
-    protected function isPackageInstalled(): bool
-    {
-        return CapellCore::isPackageInstalled(PublishingStudioServiceProvider::$packageName);
-    }
-
     private function registerSettingsSchemas(): self
     {
-        app(PackageSurfaceRegistrar::class)->settingsClass('publishing_studio', PublishingStudioSettings::class);
-        app(PackageSurfaceRegistrar::class)->settingsSchema('publishing_studio', PublishingStudioSettingsSchema::class);
+        resolve(PackageSurfaceRegistrar::class)->settingsClass('publishing_studio', PublishingStudioSettings::class);
+        resolve(PackageSurfaceRegistrar::class)->settingsSchema('publishing_studio', PublishingStudioSettingsSchema::class);
 
-        app(PackageSurfaceRegistrar::class)->settingsMetadata(new SettingsGroupMetadata(
+        resolve(PackageSurfaceRegistrar::class)->settingsMetadata(new SettingsGroupMetadata(
             group: 'publishing_studio',
             label: 'capell-publishing-studio::workspace.settings.group',
             icon: Heroicon::OutlinedDocumentCheck,

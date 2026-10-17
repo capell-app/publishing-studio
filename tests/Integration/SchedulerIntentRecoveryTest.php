@@ -17,7 +17,7 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Exceptions\InvalidSchedulerMetadataException;
-use Capell\PublishingStudio\Filament\Pages\Tables\ScheduledPublishingTable;
+use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Models\SchedulerDelivery;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Version;
@@ -42,6 +42,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -219,18 +220,27 @@ it('projects a same-time replacement schedule while retaining cancelled history'
         sourceType: 'workspace',
         state: SchedulerEventStateEnum::Cancelled,
     );
-    $records = new ReflectionMethod(ScheduledPublishingTable::class, 'records')
-        ->invoke(null, ['source_type' => 'workspace'], null, 'scheduled_for', 'asc');
-
-    throw_unless($records instanceof Collection, RuntimeException::class, 'Expected scheduler table records.');
 
     expect($projection)->toHaveCount(1)
         ->and($projection->sole()->id)->toBe('scheduler-event-' . $replacement->id)
         ->and($projection->sole()->state)->toBe(SchedulerEventStateEnum::Scheduled)
         ->and($history)->toHaveCount(1)
         ->and($history->sole()->id)->toBe('scheduler-event-' . $cancelled->id)
-        ->and($history->sole()->state)->toBe(SchedulerEventStateEnum::Cancelled)
-        ->and($records->pluck('id')->all())->toBe(['scheduler-event-' . $replacement->id]);
+        ->and($history->sole()->state)->toBe(SchedulerEventStateEnum::Cancelled);
+
+    test()->actingAsAdmin();
+    $component = Livewire::test(ScheduledPublishingPage::class)
+        ->filterTable('source_type', 'workspace');
+    $page = $component->instance();
+    throw_unless($page instanceof ScheduledPublishingPage, RuntimeException::class);
+
+    $records = $page->getTableRecords();
+    $rows = $records instanceof Collection ? $records : $records->items();
+    $ids = [];
+    foreach ($rows as $record) {
+        $ids[] = capell_test_array($record)['id'];
+    }
+    expect($ids)->toBe(['scheduler-event-' . $replacement->id]);
 });
 
 it('does not overwrite an event claimed by a scheduler worker after reconciliation reads it', function (): void {

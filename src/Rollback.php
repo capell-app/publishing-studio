@@ -12,6 +12,7 @@ use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Events\VersionRolledBack;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Support\RecordUuidResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -97,12 +98,12 @@ final readonly class Rollback
 
                     foreach ($targetRows as $targetRow) {
                         $revisionableUuid = $this->revisionableUuidFor($targetRow);
-                        $recordUuid = $this->recordUuidFor($targetRow);
+                        $recordUuid = RecordUuidResolver::resolve($targetRow);
                         $currentLive = $recordUuid === null
                             ? null
                             : $this->findCurrentLive($modelClass, $recordUuid);
 
-                        $this->reconcileRestoredPageRelations($targetRow, $currentLive);
+                        $this->reconcileRestoredPageRelations($targetRow, $currentLive, $target);
 
                         $pendingRevisions[] = [
                             'revisionable_type' => $modelClass,
@@ -243,10 +244,10 @@ final readonly class Rollback
 
     private function revisionableUuidFor(Model $record): ?string
     {
-        $uuid = $record->getAttribute('uuid');
+        $uuid = RecordUuidResolver::resolve($record);
 
-        if ($uuid !== null && $uuid !== '') {
-            return (string) $uuid;
+        if ($uuid !== null) {
+            return $uuid;
         }
 
         $key = $record->getKey();
@@ -254,14 +255,7 @@ final readonly class Rollback
         return $key === null ? null : (string) $key;
     }
 
-    private function recordUuidFor(Model $record): ?string
-    {
-        $uuid = $record->getAttribute('uuid');
-
-        return $uuid === null || $uuid === '' ? null : (string) $uuid;
-    }
-
-    private function reconcileRestoredPageRelations(Model $targetRow, ?Model $currentLive): void
+    private function reconcileRestoredPageRelations(Model $targetRow, ?Model $currentLive, Version $targetVersion): void
     {
         if (! $targetRow instanceof Page || ! $currentLive instanceof Page) {
             return;
@@ -281,8 +275,11 @@ final readonly class Rollback
             ->where('workspace_id', 0)
             ->update(['pageable_id' => $targetId]);
 
+        // Only inherited target translations need relinking. Newer covered-language
+        // rows must not collide with the historical translations restored below.
         Translation::query()
             ->withoutGlobalScopes()
+            ->whereIn((new Translation)->getKeyName(), $targetVersion->manifestIdsFor(Translation::class))
             ->where('translatable_type', $targetRow->getMorphClass())
             ->where('translatable_id', $currentLiveId)
             ->where('workspace_id', 0)

@@ -78,12 +78,6 @@ function seedPublishingStudioBridgeSettings(bool $packageEnabled = true): void
     app()->forgetInstance(PublishingStudioSettings::class);
 }
 
-function invokePublishingStudioProviderMethod(object $provider, string $method): void
-{
-    $reflection = new ReflectionMethod($provider, $method);
-    $reflection->invoke($provider);
-}
-
 function resetPublishingStudioAdminBridgeState(): void
 {
     app()->forgetInstance(CapellAdminManager::class);
@@ -138,11 +132,11 @@ function publishingStudioBridgeRelationManagerTable(): Table
 it('registers and hydrates publishing studio settings', function (): void {
     $registry = resolve(SettingsSchemaRegistry::class);
     $components = PublishingStudioSettingsSchema::make(Schema::make());
+    throw_unless($components[0] instanceof Toggle, RuntimeException::class, 'Expected the bridge visibility setting to be a toggle.');
 
     expect(resolve(PublishingStudioSettings::class)->enable_user_resource_bridge)->toBeTrue()
         ->and($registry->getSettingsClass('publishing_studio'))->toBe(PublishingStudioSettings::class)
         ->and($registry->getSchema('publishing_studio', 'PublishingStudioSettingsSchema'))->toBe(PublishingStudioSettingsSchema::class)
-        ->and($components[0])->toBeInstanceOf(Toggle::class)
         ->and($components[0]->getName())->toBe('enable_user_resource_bridge');
 });
 
@@ -184,7 +178,8 @@ it('keeps the legacy admin fallback when the bridge host is unavailable', functi
     CapellAdmin::swap($host);
 
     try {
-        invokePublishingStudioProviderMethod(new AdminServiceProvider(app()), 'registerFilamentExtensions');
+        new ReflectionMethod(AdminServiceProvider::class, 'registerFilamentExtensions')
+            ->invoke(new AdminServiceProvider(app()));
 
         $taggedBridges = collect(app()->tagged(UserResourceBridge::TAG))
             ->map(fn (object $bridge): string => $bridge::class);
@@ -300,7 +295,7 @@ it('builds publishing studio user relation manager tables for the bridge surface
         $instance = new $relationManager;
         $table = $instance->table(publishingStudioBridgeRelationManagerTable());
 
-        expect($relationManager::getTitle($user, 'edit'))->toBeString()
+        expect(trim($relationManager::getTitle($user, 'edit')))->not->toBeEmpty()
             ->and($table->getColumns())->not->toBeEmpty();
     }
 });

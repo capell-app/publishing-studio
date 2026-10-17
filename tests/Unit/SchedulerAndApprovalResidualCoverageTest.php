@@ -28,6 +28,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
@@ -99,38 +100,37 @@ it('filters and sorts scheduled publishing table records from scheduler events',
         scheduledFor: CarbonImmutable::parse('2026-05-23 10:00:00', 'UTC'),
     );
 
-    $records = new ReflectionMethod(ScheduledPublishingTable::class, 'records');
-
-    $allRecords = $records->invoke(null, ['source_type' => ['value' => 'workspace']], 'release', 'title', 'desc');
-    $failedRecords = $records->invoke(null, [
+    $allRecords = scheduledPublishingRecords(['source_type' => ['value' => 'workspace']], 'release', 'title', 'desc');
+    $failedRecords = scheduledPublishingRecords([
         'source_type' => 'workspace',
         'quick' => 'failed',
     ], null, 'scheduled_for', 'asc');
-    $blockedRecords = $records->invoke(null, [
+    $blockedRecords = scheduledPublishingRecords([
         'source_type' => 'workspace',
         'quick' => 'blocked',
     ], null, 'scheduled_for', 'asc');
-    $unpublishRecords = $records->invoke(null, [
+    $unpublishRecords = scheduledPublishingRecords([
         'source_type' => 'workspace',
         'quick' => 'automatic_unpublishes',
     ], null, 'status', 'asc');
-    $reviewRecords = $records->invoke(null, [
+    $reviewRecords = scheduledPublishingRecords([
         'source_type' => 'workspace',
         'quick' => 'review_reminders_due',
     ], null, 'scheduled_for', 'asc');
 
     expect($allRecords->pluck('id')->all())->toContain('scheduler-event-' . $scheduled->id, 'scheduler-event-' . $failed->id)
         ->and($failedRecords)->toHaveCount(1)
-        ->and($failedRecords->first()['id'])->toBe('scheduler-event-' . $failed->id)
+        ->and($failedRecords->sole()['id'])->toBe('scheduler-event-' . $failed->id)
         ->and($blockedRecords)->toHaveCount(1)
-        ->and($blockedRecords->first()['id'])->toBe('scheduler-event-' . $blocked->id)
+        ->and($blockedRecords->sole()['id'])->toBe('scheduler-event-' . $blocked->id)
         ->and($unpublishRecords)->toHaveCount(1)
-        ->and($unpublishRecords->first()['event_type'])->toBe(SchedulerEventTypeEnum::Unpublish->value)
+        ->and($unpublishRecords->sole()['event_type'])->toBe(SchedulerEventTypeEnum::Unpublish->value)
         ->and($reviewRecords)->toHaveCount(1)
-        ->and($reviewRecords->first()['event_type'])->toBe(SchedulerEventTypeEnum::ReviewReminder->value);
+        ->and($reviewRecords->sole()['event_type'])->toBe(SchedulerEventTypeEnum::ReviewReminder->value);
 });
 
 it('builds scheduled publishing table helper values and safe details markup', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-20 09:00:00', 'UTC'));
     $workspace = Workspace::factory()->create(['name' => 'Details Workspace']);
     $event = schedulerEventForCoverage(
         workspace: $workspace,
@@ -140,15 +140,7 @@ it('builds scheduled publishing table helper values and safe details markup', fu
         scheduledFor: CarbonImmutable::parse('2026-05-21 12:00:00', 'UTC'),
     );
 
-    $sortValue = new ReflectionMethod(ScheduledPublishingTable::class, 'sortValue');
-
-    $filterValue = new ReflectionMethod(ScheduledPublishingTable::class, 'filterValue');
-
-    $eventFromRecord = new ReflectionMethod(ScheduledPublishingTable::class, 'eventFromRecord');
-
-    $canUseSite = new ReflectionMethod(ScheduledPublishingTable::class, 'canUseSite');
-
-    $details = new ReflectionMethod(ScheduledPublishingTable::class, 'details');
+    $table = ScheduledPublishingTable::configure(publishingStudioTableForCoverage());
 
     $record = [
         'id' => 'scheduler-event-' . $event->id,
@@ -161,16 +153,16 @@ it('builds scheduled publishing table helper values and safe details markup', fu
         'failure' => '<broken>',
     ];
 
-    $markup = $details->invoke(null, $record);
+    $detailsAction = publishingStudioTableActionForCoverage($table, 'details')->record($record);
+    $markup = $detailsAction->getModalContent();
+    throw_unless($markup instanceof HtmlString, RuntimeException::class);
+    $nestedStateRecords = scheduledPublishingRecords(['source_type' => 'workspace', 'state' => ['value' => SchedulerEventStateEnum::Scheduled->value]], null, 'title', 'asc');
+    $blankStateRecords = scheduledPublishingRecords(['source_type' => 'workspace', 'state' => ''], null, 'unknown', 'asc');
+    $retry = publishingStudioTableActionForCoverage($table, 'retry')->record(['id' => 'page-1-publish', 'state' => SchedulerEventStateEnum::Failed->value]);
 
-    expect($sortValue->invoke(null, ['title' => 'Zebra'], 'title'))->toBe('zebra')
-        ->and($sortValue->invoke(null, ['scheduled_for' => '2026-05-21'], 'unknown'))->toBe('2026-05-21')
-        ->and($filterValue->invoke(null, ['state' => ['value' => SchedulerEventStateEnum::Scheduled->value]], 'state'))->toBe(SchedulerEventStateEnum::Scheduled->value)
-        ->and($filterValue->invoke(null, ['state' => ''], 'state'))->toBeNull()
-        ->and($eventFromRecord->invoke(null, ['id' => 'page-1-publish']))->toBeNull()
-        ->and($eventFromRecord->invoke(null, $record))->toBeInstanceOf(SchedulerEvent::class)
-        ->and($canUseSite->invoke(null, null))->toBeTrue()
-        ->and($markup)->toBeInstanceOf(HtmlString::class)
+    expect($nestedStateRecords->pluck('id')->all())->toContain('scheduler-event-' . $event->id)
+        ->and($blankStateRecords->pluck('id')->all())->toContain('scheduler-event-' . $event->id)
+        ->and($retry->isVisible())->toBeFalse()
         ->and($markup->toHtml())->toContain('&lt;Publish&gt;')
         ->and($markup->toHtml())->toContain('&lt;broken&gt;');
 });
@@ -242,21 +234,25 @@ it('renders page approval status for review and rejected workspaces', function (
 
     $reviewView = $widget->render();
 
-    $visibleFor = new ReflectionMethod(PageApprovalStatus::class, 'isVisibleFor');
-
-    $titleFor = new ReflectionMethod(PageApprovalStatus::class, 'titleFor');
-
-    $approvalsFor = new ReflectionMethod(PageApprovalStatus::class, 'approvalsFor');
-
+    $emptyView = (new PageApprovalStatus)->render();
     expect($reviewView->getData()['visible'])->toBeTrue()
         ->and($reviewView->getData()['title'])->toBeString()
         ->and($reviewView->getData()['approvals'])->toHaveCount(1)
-        ->and($visibleFor->invoke($widget, null, null))->toBeFalse()
-        ->and($visibleFor->invoke($widget, $openWorkspace, WorkspaceApprovalActionEnum::Rejected))->toBeTrue()
-        ->and($titleFor->invoke($widget, WorkspaceStatusEnum::Approved, null))->toBeString()
-        ->and($titleFor->invoke($widget, WorkspaceStatusEnum::Open, WorkspaceApprovalActionEnum::ChangesRequested))->toBeString()
-        ->and($titleFor->invoke($widget, WorkspaceStatusEnum::Open, null))->toBe('')
-        ->and($approvalsFor->invoke($widget, null))->toHaveCount(0);
+        ->and($emptyView->getData()['visible'])->toBeFalse()
+        ->and($emptyView->getData()['title'])->toBe('')
+        ->and($emptyView->getData()['approvals'])->toHaveCount(0);
+
+    foreach ([WorkspaceStatusEnum::Approved, WorkspaceStatusEnum::Open] as $status) {
+        $workspace = Workspace::factory()->create(['status' => $status]);
+        $page = Page::factory()->create(['workspace_id' => $workspace->id]);
+        $statusWidget = new PageApprovalStatus;
+        $statusWidget->record = $page;
+        if ($status === WorkspaceStatusEnum::Open) {
+            WorkspaceApproval::factory()->workspace($workspace)->actionable($reviewer)->create(['action' => WorkspaceApprovalActionEnum::ChangesRequested]);
+        }
+        $view = $statusWidget->render();
+        expect($view->getData()['visible'])->toBeTrue()->and($view->getData()['title'])->not->toBe('');
+    }
 
     $openWidget = new PageApprovalStatus;
     $openWidget->record = $openPage;
@@ -280,12 +276,10 @@ it('loads workspace approval history for mounted records only', function (): voi
     $component = new WorkspaceApprovalHistory;
     $component->mount();
 
-    $loadApprovals = new ReflectionMethod(WorkspaceApprovalHistory::class, 'loadApprovals');
-
-    $emptyApprovals = $loadApprovals->invoke($component);
+    $emptyApprovals = $component->render()->getData()['approvals'];
 
     $component->mount($workspace);
-    $approvals = $loadApprovals->invoke($component);
+    $approvals = $component->render()->getData()['approvals'];
 
     expect($emptyApprovals)->toHaveCount(0)
         ->and($component->workspaceId)->toBe($workspace->id)
@@ -587,4 +581,17 @@ function pageAlertsWidgetForCoverage(?Page $page): PageAlertsFilamentWidget
             $this->record = $page;
         }
     };
+}
+
+/**
+ * @param  array<string, mixed>  $filters
+ * @return Collection<int, array<string, mixed>>
+ */
+function scheduledPublishingRecords(array $filters, ?string $search, ?string $sortColumn, ?string $sortDirection): Collection
+{
+    $table = ScheduledPublishingTable::configure(publishingStudioTableForCoverage());
+    $source = $table->getDataSource();
+    throw_unless($source instanceof Closure, RuntimeException::class);
+
+    return $table->evaluate($source, compact('filters', 'search', 'sortColumn', 'sortDirection'));
 }

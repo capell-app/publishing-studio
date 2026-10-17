@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Contracts\Extensions\ContributesWorkflowAttention;
+use Capell\Admin\Contracts\Extenders\PageEditExtender;
 use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowAttentionItemsAction;
+use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowCommandCenterAction;
+use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
+use Filament\Actions\Action;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 it('owns the advanced editorial collaboration models', function (): void {
     expect(PublishingStudioServiceProvider::ADVANCED_EDITORIAL_MODELS)->toBe([
@@ -58,25 +62,35 @@ it('contributes workflow attention through the foundation manifest contract', fu
         throw new RuntimeException('Expected the Publishing Studio manifest to declare required packages.');
     }
 
-    expect($workflowContribution)->toBeArray()
-        ->and($workflowContribution['class'] ?? null)->toBe(BuildPublishingWorkflowAttentionItemsAction::class)
-        ->and((new ReflectionClass(BuildPublishingWorkflowAttentionItemsAction::class))->implementsInterface(ContributesWorkflowAttention::class))->toBeTrue()
+    expect($workflowContribution['class'] ?? null)->toBe(BuildPublishingWorkflowAttentionItemsAction::class)
         ->and($requirements)->toContain('capell-app/admin', 'capell-app/core');
 });
 
-it('uses extension seams without declaring ownership of foundation publication state', function (): void {
-    $provider = file_get_contents(dirname(__DIR__, 2) . '/src/Providers/PublishingStudioServiceProvider.php');
-    $source = file_get_contents(dirname(__DIR__, 2) . '/src/Actions/Workflow/BuildPublishingWorkflowAttentionItemsAction.php');
+it('offers editorial form actions through the registered page edit seam', function (): void {
+    $actions = collect(app()->tagged(PageEditExtender::TAG))
+        ->flatMap(static fn (PageEditExtender $extender): array => $extender->getFormActions());
 
-    expect($provider)->toContain(
-        'PageEditExtender::TAG',
-        'PageTableExtender::TAG',
-        'ReleaseWorkspaceItemRegistry::class',
-    )->and($source)->toContain(
-        'ContributesWorkflowAttention',
-        'WorkflowAttentionItemData',
-    )->and($provider)->not->toContain(
-        'class PublicationTransitionRequestData',
-        'class PublishVisibilityStateEnum',
-    );
+    expect($actions->map(static fn (Action $action): ?string => $action->getName())->all())
+        ->toContain('saveAsDraft', 'publish', 'resubmitForReview');
+    $saveDraft = $actions->first(static fn (Action $action): bool => $action->getName() === 'saveAsDraft');
+    throw_unless($saveDraft instanceof Action, RuntimeException::class, 'Expected the save draft action.');
+    expect($saveDraft->getLabel())->toBe(__('capell-admin::button.save_as_draft'));
+});
+
+it('exposes actionable publishing attention through the workflow contract', function (): void {
+    $builder = new class
+    {
+        public function attentionCount(?Authenticatable $user = null): int
+        {
+            return 2;
+        }
+    };
+    app()->instance(BuildPublishingWorkflowCommandCenterAction::class, $builder);
+    $items = (new BuildPublishingWorkflowAttentionItemsAction)->attentionItems();
+
+    expect($items)->toHaveCount(1)
+        ->and($items[0]->count)->toBe(2)
+        ->and($items[0]->severity)->toBe('warning')
+        ->and($items[0]->label)->toBe(__('capell-publishing-studio::workflow.dashboard.label'))
+        ->and($items[0]->url)->toBe(PublishingWorkflowPage::getUrl());
 });

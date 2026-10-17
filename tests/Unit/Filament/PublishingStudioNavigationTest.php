@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-use Capell\PublishingStudio\Data\PublishReadinessData;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Site;
+use Capell\PublishingStudio\DryRunReport;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
@@ -14,14 +16,18 @@ use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\Validate
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\RebaseReport;
+use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\Tests\Fixtures\ReadinessPublisher;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\FilamentNotificationTestSupport;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -57,9 +63,11 @@ it('builds publish and rollback action surfaces from workspace state', function 
         'status' => WorkspaceStatusEnum::Open,
     ]);
 
+    $latestNumber = Version::query()->max('number') ?? 0;
+    throw_unless(is_int($latestNumber), RuntimeException::class, 'Version numbers must be integers.');
     $previousVersion = Version::query()->create([
         'uuid' => (string) Str::uuid(),
-        'number' => Version::query()->max('number') + 1,
+        'number' => $latestNumber + 1,
         'name' => 'Previous live version',
         'is_live' => false,
         'manifest' => [],
@@ -96,55 +104,25 @@ it('builds publish and rollback action surfaces from workspace state', function 
 
 it('reports validation action outcomes for failures warnings and clean dry runs', function (): void {
     $workspace = Workspace::factory()->create();
-    $notifyFromReadiness = new ReflectionMethod(ValidateAction::class, 'notifyFromReadiness');
     $action = ValidateAction::make('validate');
-    $failureReadiness = new PublishReadinessData(
-        workspaceId: (int) $workspace->getKey(),
-        wouldPublish: false,
-        totalRows: 0,
-        rowCounts: [],
-        collisions: [],
-        conflictCount: 0,
-        checkResults: [],
-        failureMessage: 'Validation failed',
-        blockingIssues: ['Validation failed'],
-        blockingIssueCount: 1,
-    );
-    $warningReadiness = new PublishReadinessData(
-        workspaceId: (int) $workspace->getKey(),
-        wouldPublish: false,
-        totalRows: 2,
-        rowCounts: [Workspace::class => 2],
-        collisions: [['site_id' => 1, 'language_id' => 1, 'url' => '/conflict']],
-        conflictCount: 1,
-        checkResults: [],
-        failureMessage: null,
-        blockingIssues: ['URL collision: /conflict.'],
-        blockingIssueCount: 1,
-    );
-    $cleanReadiness = new PublishReadinessData(
-        workspaceId: (int) $workspace->getKey(),
-        wouldPublish: true,
-        totalRows: 3,
-        rowCounts: [Workspace::class => 3],
-        collisions: [],
-        conflictCount: 0,
-        checkResults: [],
-        failureMessage: null,
-        blockingIssues: [],
-        blockingIssueCount: 0,
-    );
+    $failureReport = new DryRunReport($workspace, false, null, [], [], new RuntimeException('Validation failed'));
+    $warningReport = new DryRunReport($workspace, false, null, [
+        ['site_id' => 1, 'language_id' => 1, 'url' => '/conflict'],
+    ], [Workspace::class => 2]);
+    $cleanReport = new DryRunReport($workspace, true, null, [], [Workspace::class => 3]);
 
-    $notifyFromReadiness->invoke($action, $failureReadiness);
-    $notifyFromReadiness->invoke($action, $warningReadiness);
-    $notifyFromReadiness->invoke($action, $cleanReadiness);
-
-    expect(ValidateAction::getDefaultName())->toBe('validate')
-        ->and($failureReadiness->failureMessage)->toBe('Validation failed')
-        ->and($warningReadiness->collisions)->not->toBeEmpty()
-        ->and($warningReadiness->conflictCount)->toBe(1)
-        ->and($warningReadiness->totalRows)->toBe(2)
-        ->and($cleanReadiness->totalRows)->toBe(3);
+    foreach ([
+        [$failureReport, 'danger', 'validate_failed'],
+        [$warningReport, 'warning', 'validate_warnings'],
+        [$cleanReport, 'success', 'validate_passed'],
+    ] as [$report, $status, $title]) {
+        app()->instance(Publisher::class, new ReadinessPublisher($report));
+        publishingStudioInvokeWorkspaceAction($action, $workspace);
+        $notifications = FilamentNotificationTestSupport::pull();
+        expect($notifications)->toHaveCount(1)
+            ->and(data_get($notifications[0], 'status'))->toBe($status)
+            ->and(data_get($notifications[0], 'title'))->toBe(__('capell-admin::workspace.notifications.' . $title));
+    }
 });
 
 it('handles publish action release window and blocked report branches from workspace state', function (): void {
@@ -166,20 +144,19 @@ it('handles publish action release window and blocked report branches from works
         ->record($workspace)
         ->getSchema(Schema::make());
 
-    $conflictReport = new RebaseReport($workspace, currentLiveVersionId: null, conflicts: []);
-    $conflictReport->addConflict(Workspace::class, (string) Str::uuid());
-
-    $blockedAction = PublishAction::make('publish')
-        ->record($workspace);
-
-    publishingStudioSeedPublishActionReport(
-        $blockedAction,
-        $workspace,
-        [['site_id' => 1, 'language_id' => 1, 'url' => '/duplicate']],
-        $conflictReport,
-    );
+    $site = Site::factory()->create();
+    $language = Language::factory()->create();
+    foreach ([0 => 1, $workspace->id => 2] as $workspaceId => $pageId) {
+        DB::table('page_urls')->insert([
+            'workspace_id' => $workspaceId, 'site_id' => $site->id, 'language_id' => $language->id,
+            'url' => '/duplicate', 'pageable_type' => 'page', 'pageable_id' => $pageId,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+    $blockedAction = PublishAction::make('publish')->record($workspace);
 
     publishingStudioInvokeWorkspaceAction($blockedAction, $workspace);
+    Notification::assertNotified(__('capell-admin::workspace.notifications.publish_blocked'));
 
     Auth::logout();
 
@@ -203,9 +180,11 @@ it('reports stale publish failures without mutating the approved workspace', fun
 
     Version::query()->update(['is_live' => false]);
 
+    $latestNumber = Version::query()->max('number') ?? 0;
+    throw_unless(is_int($latestNumber), RuntimeException::class, 'Version numbers must be integers.');
     $currentVersion = Version::query()->create([
         'uuid' => (string) Str::uuid(),
-        'number' => (int) (Version::query()->max('number') ?? 0) + 1,
+        'number' => $latestNumber + 1,
         'name' => 'Current live version',
         'is_live' => true,
         'manifest' => [],
@@ -220,36 +199,12 @@ it('reports stale publish failures without mutating the approved workspace', fun
     $action = PublishAction::make('publish')
         ->record($workspace);
 
-    publishingStudioSeedPublishActionReport(
-        $action,
-        $workspace,
-        [],
-        new RebaseReport($workspace, currentLiveVersionId: $currentVersion->id, conflicts: []),
-    );
-
     publishingStudioInvokeWorkspaceAction($action, $workspace);
+    Notification::assertNotified(__('capell-admin::workspace.notifications.publish_failed'));
 
     expect($workspace->fresh()->status)->toBe(WorkspaceStatusEnum::Approved)
         ->and(Version::query()->where('source_workspace_id', $workspace->id)->exists())->toBeFalse();
 });
-
-/**
- * @param  array<int|string, mixed>  $collisions
- */
-function publishingStudioSeedPublishActionReport(
-    PublishAction $action,
-    Workspace $workspace,
-    array $collisions,
-    RebaseReport $report,
-): void {
-    $property = new ReflectionProperty(PublishAction::class, 'reportCache');
-    $property->setValue($action, [
-        $workspace->id => [
-            'collisions' => $collisions,
-            'report' => $report,
-        ],
-    ]);
-}
 
 /**
  * @param  array<string, mixed>  $data

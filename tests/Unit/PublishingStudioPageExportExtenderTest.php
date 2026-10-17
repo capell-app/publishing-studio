@@ -7,6 +7,7 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageExportExtender;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Forms\Components\Select;
 use Illuminate\Auth\Access\AuthorizationException;
 use Spatie\Permission\Models\Permission;
 
@@ -18,7 +19,7 @@ beforeEach(function (): void {
 });
 
 it('labels export workspace options with identifying metadata', function (): void {
-    $this->actingAs(test()->createUserWithPermission(['ViewAny:Workspace', 'View:Workspace']));
+    $this->actingAs($this->createUserWithPermission(['ViewAny:Workspace', 'View:Workspace']));
 
     $workspace = Workspace::factory()->create([
         'name' => 'Launch',
@@ -35,7 +36,7 @@ it('labels export workspace options with identifying metadata', function (): voi
 });
 
 it('uses prefix search for export workspace options', function (): void {
-    $this->actingAs(test()->createUserWithPermission(['ViewAny:Workspace', 'View:Workspace']));
+    $this->actingAs($this->createUserWithPermission(['ViewAny:Workspace', 'View:Workspace']));
 
     $matchingWorkspace = Workspace::factory()->create(['name' => 'Alpha launch']);
     $nonMatchingWorkspace = Workspace::factory()->create(['name' => 'The Alpha launch']);
@@ -47,7 +48,7 @@ it('uses prefix search for export workspace options', function (): void {
 });
 
 it('authorizes selected export workspace resolution', function (): void {
-    $this->actingAs(test()->createUserWithPermission('ViewAny:Workspace'));
+    $this->actingAs($this->createUserWithPermission('ViewAny:Workspace'));
 
     $workspace = Workspace::factory()->create();
 
@@ -61,10 +62,15 @@ it('authorizes selected export workspace resolution', function (): void {
  */
 function exportWorkspaceOptions(PublishingStudioPageExportExtender $extender, ?string $search = null): array
 {
-    $method = new ReflectionMethod($extender, 'workspaceOptions');
+    $field = $extender->getFormFields()[0];
+    assert($field instanceof Select);
 
-    /** @var array<int|string, string> $options */
-    $options = $method->invoke($extender, $search);
+    $options = $search === null ? $field->getOptions() : $field->getSearchResults($search);
+    foreach ($options as $label) {
+        if (! is_string($label)) {
+            throw new RuntimeException('Workspace choices must have text labels.');
+        }
+    }
 
     return $options;
 }

@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Actions;
 
 use Capell\PublishingStudio\Data\SavedRecordDraftData;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\RecordUuidResolver;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
@@ -69,9 +70,9 @@ final class SaveRecordDraftAction
             return $record;
         }
 
-        $uuid = $record->getAttribute('uuid');
+        $uuid = RecordUuidResolver::resolve($record);
 
-        if (is_string($uuid) && $uuid !== '') {
+        if ($uuid !== null) {
             $existing = $record::query()
                 ->withoutGlobalScopes()
                 ->where('workspace_id', $workspace->id)
@@ -83,12 +84,8 @@ final class SaveRecordDraftAction
             }
         }
 
-        $draft = WorkspaceRegistry::get($record::class)->cloneInto($record, $workspace);
-
-        if (! $draft->exists) {
-            $draft->save();
-        }
-
-        return $draft;
+        // The caller fills the requested changes before the first save. Persisting
+        // an unchanged clone can collide with the live record's unique identity.
+        return WorkspaceRegistry::get($record::class)->cloneInto($record, $workspace);
     }
 }

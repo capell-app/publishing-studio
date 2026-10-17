@@ -5,17 +5,15 @@ declare(strict_types=1);
 use Capell\PublishingStudio\Contracts\WorkspaceTableActionContributor;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Tables\PublishingStudioTable;
 use Filament\Actions\Action;
-
-it('defines the workspace table action contributor tag', function (): void {
-    expect(WorkspaceTableActionContributor::TAG)
-        ->toBe('capell.publishing-studio.table_action_contributors');
-});
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 
 it('inserts tagged contributor actions after preview and before validate', function (): void {
     $contributorAbstract = WorkspaceTableActionContributor::class . '.test';
 
     app()->bind($contributorAbstract, fn (): WorkspaceTableActionContributor => new class implements WorkspaceTableActionContributor
     {
+        #[Override]
         public function actions(): array
         {
             return [
@@ -26,12 +24,22 @@ it('inserts tagged contributor actions after preview and before validate', funct
 
     app()->tag([$contributorAbstract], WorkspaceTableActionContributor::TAG);
 
-    $tableReflection = new ReflectionClass(PublishingStudioTable::class);
-    $recordActionsMethod = $tableReflection->getMethod('getRecordActions');
+    $table = PublishingStudioTable::configure(Table::make(Mockery::mock(HasTable::class)));
 
-    $actionNames = capell_test_collect($recordActionsMethod->invoke(null))
-        ->filter(fn (mixed $action): bool => is_object($action) && method_exists($action, 'getName'))
-        ->map(fn (object $action): string => $action->getName())
+    $actionNames = collect($table->getRecordActions())
+        ->filter(fn (mixed $action): bool => $action instanceof Action)
+        ->map(function (mixed $action): string {
+            if (! $action instanceof Action) {
+                throw new RuntimeException('Expected a workspace action.');
+            }
+
+            $name = $action->getName();
+            if (! is_string($name)) {
+                throw new RuntimeException('Expected a named workspace action.');
+            }
+
+            return $name;
+        })
         ->values();
 
     $previewIndex = $actionNames->search('preview');
