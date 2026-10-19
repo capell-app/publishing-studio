@@ -11,6 +11,7 @@ use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\SchedulePublishAction;
+use Capell\ScreenshotFixtures\FixtureState;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Auth\User;
 
@@ -24,7 +25,12 @@ final class PreparePublishingWorkflowScreenshotAction
             && getenv('CAPELL_SCREENSHOT_FIXTURE') === 'record-state'
             && is_string($application)
             && realpath($application) === realpath(base_path())
+                && (realpath(base_path()) === realpath(dirname(__DIR__, 4) . '/vendor/orchestra/testbench-core/laravel')
+                    || str_starts_with((string) realpath(base_path()), dirname(__DIR__, 4) . '/tmp/testbench-skeletons/'))
             && $actor instanceof User && SiteScope::isGlobalActor($actor), 403);
+
+        require_once dirname(__DIR__, 4) . '/scripts/screenshots/FixtureState.php';
+        FixtureState::boot();
         abort_unless(in_array($state, ['dashboard', 'in_review', 'approved', 'scheduled'], true), 404);
 
         $notifications = config('capell.publishing-studio.notifications.enabled', true);
@@ -44,8 +50,21 @@ final class PreparePublishingWorkflowScreenshotAction
         return match ($state) {
             'dashboard' => $admin . '/publishing-studio/publishing-workflow',
             'scheduled' => $admin . '/publishing-studio/scheduled-publishing',
-            default => $admin . '/publishing-studio/workspaces?activeTab=' . $state,
+            default => $admin . '/publishing-studio/workspaces?tab=' . $state,
         };
+    }
+
+    private function preparePublicDescription(Page $page): void
+    {
+        foreach ($page->translations()->get() as $translation) {
+            $translation->meta = [
+                ...($translation->meta ?? []),
+                'description' => 'Explore the studio programme, upcoming workshops and plans for the next season.',
+            ];
+            if ($translation->isDirty()) {
+                $translation->save();
+            }
+        }
     }
 
     private function prepare(WorkspaceStatusEnum $status, User $actor): void
@@ -54,6 +73,10 @@ final class PreparePublishingWorkflowScreenshotAction
         $workspace = Workspace::query()->where('slug', $slug)->first();
         if ($workspace !== null) {
             abort_unless($workspace->status === $status, 409, 'The screenshot workspace has changed state. Use a fresh disposable application.');
+            $page = Page::query()->withoutGlobalScopes()
+                ->where('workspace_id', 0)->where('shadowed_by_workspace_id', $workspace->id)
+                ->where('site_id', Site::query()->firstOrFail()->getKey())->whereNull('deleted_at')->sole();
+            $this->preparePublicDescription($page);
 
             return;
         }
@@ -65,6 +88,7 @@ final class PreparePublishingWorkflowScreenshotAction
         };
         $page = Page::factory()->site(Site::query()->firstOrFail())
             ->withTranslations(data: ['title' => $name])->create(['name' => $name]);
+        $this->preparePublicDescription($page);
         $workspace = SaveRecordDraftAction::run($page, ['name' => $name . ' — draft'], $actor)->workspace;
         $workspace->forceFill(['slug' => $slug, 'name' => $name, 'settings' => ['requiredApprovalLevels' => 1]])->save();
         $workspace->submitForApproval($actor, 'Programme copy is ready for editorial review.');

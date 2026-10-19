@@ -299,7 +299,7 @@ Screenshot contract: `docs/screenshots.json`.
 ### Scheduled commands
 
 - `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`
-- `capell:publishing-studio:prune (manifest declared)`
+- `capell:publishing-studio:prune (package registered)`
 
 ### Console command classes
 
@@ -358,7 +358,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Core record references in migrations: `sites via site_id`, `languages via language_id`.
 - Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`, `2026_07_12_000000_widen_preview_link_token_before_encryption.php`, `2026_07_12_000001_protect_preview_link_tokens.php`, `2026_07_12_000002_widen_preview_link_token_storage.php`, `2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
-- Deletion/retention behaviour: migrations declare cascade-on-delete relationships and null-on-delete relationships; retention is scheduled through `capell:publishing-studio:prune` (declared in the manifest).
+- Deletion/retention behaviour: migrations declare cascade-on-delete relationships and null-on-delete relationships; retention is scheduled through `capell:publishing-studio:prune` (registered by the package provider).
 
 ## Install Impact
 
@@ -370,7 +370,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Database changes: package migrations are declared.
 - Config: `config/publishing-studio.php`.
 - Settings: `Capell\PublishingStudio\Settings\PublishingStudioSettings`.
-- Queues or schedules: scheduled commands `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (manifest declared)`.
+- Queues or schedules: scheduled commands `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (package registered)`.
 - Cache tags: none declared.
 - Commands: `capell:publishing-studio-install`, `capell:publishing-studio:load-test`, `capell:publishing-studio:prune`.
 
@@ -380,7 +380,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Run migrations before opening package resources or public routes.
 - Review package configuration before production-like verification: `config/publishing-studio.php`, `Capell\PublishingStudio\Settings\PublishingStudioSettings`.
 - Review middleware, throttling, signatures, and public-output safety in `routes/web.php` before exposing routes.
-- Keep the host Laravel scheduler running so package-registered schedules can execute: `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (manifest declared)`.
+- Keep the host Laravel scheduler running so package-registered schedules can execute: `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (package registered)`.
 
 ## Troubleshooting
 

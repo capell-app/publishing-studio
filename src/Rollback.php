@@ -9,9 +9,11 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Events\VersionRolledBack;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\RecordUuidResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -128,6 +130,28 @@ final readonly class Rollback
                     $deleteQuery->forceDelete();
                 } else {
                     $deleteQuery->delete();
+                }
+
+                // Old releases may predate publish-time claim cleanup. A snapshot
+                // retains workspace rows, so its claims must remain exclusive.
+                $owners = $modelClass::query()->withoutGlobalScopes()
+                    ->whereIn($keyName, $targetIds)
+                    ->where('workspace_id', 0)
+                    ->pluck('shadowed_by_workspace_id')->unique();
+                foreach ($owners as $ownerId) {
+                    $owner = Workspace::query()->whereKey($ownerId)->first();
+                    if ($owner?->status !== WorkspaceStatusEnum::Published) {
+                        continue;
+                    }
+
+                    $hasDrafts = array_any(array_keys($this->registry::all()), static fn (string $draftableClass): bool => $draftableClass::query()->withoutGlobalScopes()->where('workspace_id', $ownerId)->exists());
+
+                    if (! $hasDrafts) {
+                        $modelClass::query()->withoutGlobalScopes()
+                            ->whereIn($keyName, $targetIds)->where('workspace_id', 0)
+                            ->where('shadowed_by_workspace_id', $ownerId)
+                            ->update(['shadowed_by_workspace_id' => 0]);
+                    }
                 }
 
                 if ($targetIds !== [] && $this->usesSoftDeletes($modelInstance)) {
@@ -264,7 +288,7 @@ final readonly class Rollback
         $targetId = $targetRow->getKey();
         $currentLiveId = $currentLive->getKey();
 
-        if (! is_int($targetId) || ! is_int($currentLiveId)) {
+        if (! is_int($targetId) || ! is_int($currentLiveId) || $targetId === $currentLiveId) {
             return;
         }
 

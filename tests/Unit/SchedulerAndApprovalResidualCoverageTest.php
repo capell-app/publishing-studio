@@ -250,6 +250,7 @@ it('renders page approval status for review and rejected workspaces', function (
         if ($status === WorkspaceStatusEnum::Open) {
             WorkspaceApproval::factory()->workspace($workspace)->actionable($reviewer)->create(['action' => WorkspaceApprovalActionEnum::ChangesRequested]);
         }
+
         $view = $statusWidget->render();
         expect($view->getData()['visible'])->toBeTrue()->and($view->getData()['title'])->not->toBe('');
     }
@@ -497,8 +498,7 @@ function publishingStudioTableForCoverage(): Table
 
 function publishingStudioTableActionForCoverage(Table $table, string $name): Action
 {
-    $action = collect($table->getRecordActions())
-        ->first(fn (mixed $candidate): bool => $candidate instanceof Action && $candidate->getName() === $name);
+    $action = $table->getAction($name);
 
     expect($action)->toBeInstanceOf(Action::class);
 
@@ -593,5 +593,5 @@ function scheduledPublishingRecords(array $filters, ?string $search, ?string $so
     $source = $table->getDataSource();
     throw_unless($source instanceof Closure, RuntimeException::class);
 
-    return $table->evaluate($source, compact('filters', 'search', 'sortColumn', 'sortDirection'));
+    return $table->evaluate($source, ['filters' => $filters, 'search' => $search, 'sortColumn' => $sortColumn, 'sortDirection' => $sortDirection]);
 }

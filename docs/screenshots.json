@@ -58,6 +58,10 @@
             "beforeWait": [
                 {
                     "type": "click",
+                    "selector": ".fi-ta-row:has-text(\"Studio programme\") .fi-dropdown-trigger button"
+                },
+                {
+                    "type": "click",
                     "selector": ".fi-ta-row button[wire\\:click*=\"'approve'\"]"
                 }
             ],
@@ -71,7 +75,8 @@
             "surface": "frontend",
             "targetType": "frontend-url",
             "target": "workspace-signed-url",
-            "url": "/field-notes",
+            "url": "/screenshot-fixtures/publishing-studio/live-preview",
+            "user": "admin",
             "waitFor": "[data-workspace-preview]",
             "required": true,
             "notes": "Authentic page-specific signed preview of the Field Notes draft workspace. The visible preview-mode indicator and exit action are rendered by the production middleware path; no fixture UI is used.",
@@ -118,8 +123,8 @@
             "targetType": "admin-surface",
             "target": "WorkspaceResource",
             "required": true,
-            "notes": "Render the real authorised approval-history component for the prepared approved workspace. Require the stored Submitted and Approved decisions, actor, timestamps and notes; approved workspaces cannot open the edit action.",
-            "useCase": "An editor reviews reviewer assignments and approval decisions in timeline order.",
+            "notes": "Render the real authorised approval-history component for the prepared approved workspace inside the native authenticated Filament page shell. Require the stored Submitted and Approved decisions, actor, timestamps and notes; approved workspaces cannot open the edit action.",
+            "useCase": "An editor reviews recorded approval decisions, actors and notes in timeline order.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/approval-history.png",
             "url": "/screenshot-fixtures/publishing-studio/approval-history",
             "scenario": "admin-index",
@@ -176,7 +181,8 @@
             "url": "/publishing-studio/stale-drafts",
             "notes": "Live populated admin capture from the seeded Publishing Studio workflow, showing an open stale workspace, its last update, and days stale.",
             "useCase": "An editor identifies stale workspaces and uses review nudges or cleanup actions.",
-            "screenshotPath": "packages/publishing-studio/docs/screenshots/stale-drafts.png"
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/stale-drafts.png",
+            "waitFor": ".fi-ta-row:has-text(\"Autumn workshop programme\")"
         },
         {
             "id": "activity-history",
@@ -200,26 +206,36 @@
             "targetType": "admin-surface",
             "target": "PageVersionHistoryPage",
             "required": true,
-            "notes": "Release-blocking live Page Version History capture after the golden Page journey performs a reviewed scheduled publish and recovery, showing the restored version, actor, rollback title, and recovery reason.",
-            "useCase": "An administrator reviews version history, rollback lineage, and the currently live version before restore.",
+            "notes": "Native Page Version History after a recorded review, scheduled publish and recovery through the complete installed model registry, showing the restored version, actor, rollback lineage and recovery reason.",
+            "useCase": "An administrator confirms recovery to a known-good release by reviewing version history, rollback lineage and the live version.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/rollback-restore.png",
             "covers": [
                 "packages/publishing-studio/src/Filament/Resources/Pages/Pages/PageVersionHistoryPage.php",
                 "packages/publishing-studio/tests/Feature/EndToEnd/PageDraftPublishFlowTest.php",
-                "scripts/release-confidence/consumer/tests/Feature/GoldenEditorJourneyTest.php"
-            ]
+                "scripts/release-confidence/consumer/tests/Feature/GoldenEditorJourneyTest.php",
+                "packages/publishing-studio/tests/Feature/EndToEnd/PublishingRollbackFullRegistryJourneyTest.php"
+            ],
+            "url": "/screenshot-fixtures/publishing-studio/rollback-restore",
+            "scenario": "admin-index",
+            "user": "admin",
+            "waitFor": ".fi-page"
         },
         {
             "id": "preview-banner",
+            "intentionalVariant": {
+                "of": "live-preview",
+                "reason": "The production indicator and exit action are part of the same signed Field Notes page. This entry documents that native indicator in both colour schemes; live-preview documents the light page preview. No separate UI state is claimed."
+            },
             "title": "Preview banner",
             "package": "publishing-studio",
             "surface": "frontend",
             "targetType": "frontend-url",
-            "target": null,
-            "url": "/screenshot-fixtures/publishing-studio/preview-banner",
-            "waitFor": ".publishing-studio-preview-banner",
+            "target": "workspace-signed-url",
+            "url": "/screenshot-fixtures/publishing-studio/live-preview",
+            "user": "admin",
+            "waitFor": "[data-workspace-preview]",
             "required": false,
-            "notes": "Optional contract illustration. This package-owned fixture explains the intended preview-banner contract but is not a live frontend draft preview, so it is excluded from release and Marketplace evidence.",
+            "notes": "The disposable fixture saves real Field Notes content changes in a page-specific workspace and redirects to its production signed preview. Capture the native preview indicator and exit action over the actual themed page; no fixture UI is rendered.",
             "useCase": "An editor sees the frontend preview banner confirming draft preview mode and offering an exit path.",
             "screenshotPath": "packages/publishing-studio/docs/screenshots/preview-banner.png"
         },

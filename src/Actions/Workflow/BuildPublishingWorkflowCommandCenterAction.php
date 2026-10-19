@@ -568,7 +568,7 @@ final class BuildPublishingWorkflowCommandCenterAction
     private function workspaceUrl(?string $activeTab = null, array $query = []): string
     {
         if ($activeTab !== null) {
-            $query = ['activeTab' => $activeTab, ...$query];
+            $query = ['tab' => $activeTab, ...$query];
         }
 
         return WorkspaceResource::getUrl() . ($query === [] ? '' : '?' . http_build_query($query));

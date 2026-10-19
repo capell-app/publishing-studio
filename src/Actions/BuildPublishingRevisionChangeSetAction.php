@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Actions;
 use Capell\Admin\Data\Activity\ActivityChangedFieldData;
 use Capell\Admin\Data\Activity\ActivityChangeSetData;
 use Capell\PublishingStudio\Models\PublishingRevision;
+use Capell\PublishingStudio\Support\WorkspaceDiffPresenter;
 use Carbon\CarbonInterface;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -22,8 +23,14 @@ final class BuildPublishingRevisionChangeSetAction
         $before = $revision->before_payload ?? [];
         $after = $revision->after_payload ?? [];
         $fields = [];
+        $presenter = new WorkspaceDiffPresenter;
 
         foreach ($comparison['changes'] as $path => $change) {
+            // Revision history retains editable metadata and its nested changes.
+            if ($path !== 'meta' && $presenter->isInternalField($path)) {
+                continue;
+            }
+
             $fields[] = new ActivityChangedFieldData(
                 path: $path,
                 beforeValue: $change['before'],

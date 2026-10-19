@@ -42,15 +42,19 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Override;
 
 class PublishingStudioTable implements TableConfigurator
 {
+    #[Override]
     public static function configure(Table $table): Table
     {
         return $table
             ->defaultSort('updated_at', 'desc')
             ->columns(static::getTableColumns())
-            ->recordActions(static::getRecordActions())
+            ->recordActions([
+                ActionGroup::make(static::getRecordActions())->color('gray'),
+            ])
             ->filters([
                 Filter::make('id')
                     ->schema([
@@ -112,6 +116,7 @@ class PublishingStudioTable implements TableConfigurator
                 DeleteAction::make(),
                 RestoreAction::make(),
             ])
+                ->dropdown(false)
                 ->color('gray'),
         ];
     }

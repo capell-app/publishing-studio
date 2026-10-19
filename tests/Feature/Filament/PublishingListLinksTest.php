@@ -70,3 +70,21 @@ it('applies the review reminder filter when loading its generated list URL', fun
     expect($page->getTableRecords())->toHaveCount($action->count);
     $component->assertDontSee($other->name);
 });
+
+it('opens only draft workspaces from the command center drafting link', function (): void {
+    $this->actingAsAdmin();
+    $draft = Workspace::factory()->open()->createOne();
+    $review = Workspace::factory()->inReview()->createOne();
+    $action = collect(BuildPublishingWorkflowCommandCenterAction::run(auth()->user()))
+        ->flatMap(fn (PublishingWorkflowPanelData $panel): array => $panel->actions)
+        ->firstWhere('label', 'Open drafts');
+    throw_unless($action instanceof PublishingWorkflowActionData, LogicException::class, 'Expected the drafting link.');
+    parse_str(str($action->url)->after('?')->toString(), $query);
+
+    Livewire::withQueryParams($query)->test(ManagePublishingStudio::class)
+        ->assertSuccessful()
+        ->assertSet('activeTab', 'open')
+        ->assertCountTableRecords(1)
+        ->assertCanSeeTableRecords([$draft])
+        ->assertCanNotSeeTableRecords([$review]);
+});

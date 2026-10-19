@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\ManagePublishingStudio;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\ScreenshotManifest;
@@ -40,7 +42,7 @@ it('prepares real review approval and scheduler states once without sending noti
         $this->get(ScreenshotManifest::captureUrl(__DIR__ . '/../../docs/screenshots.json', $entryId))
             ->assertRedirect($state === 'scheduled'
                 ? '/admin/publishing-studio/scheduled-publishing'
-                : '/admin/publishing-studio/workspaces?activeTab=' . $state);
+                : '/admin/publishing-studio/workspaces?tab=' . $state);
     }
 
     $workspaces = Workspace::query()->where('slug', 'like', 'screenshot-workflow-%')->get();
@@ -62,7 +64,10 @@ it('prepares real review approval and scheduler states once without sending noti
     Livewire::test(ManagePublishingStudio::class)->mountTableAction('approve', $review)
         ->assertSee('notes', false);
     $this->get(ScreenshotManifest::captureUrl(__DIR__ . '/../../docs/screenshots.json', 'approval-history'))->assertOk()
-        ->assertSee('Approval history')->assertSee('Copy and links checked; approved for publication.');
+        ->assertSee('Approval history')->assertSee('Copy and links checked; approved for publication.')
+        ->assertElementExists('.fi-layout')
+        ->assertElementExists('.fi-page .capell-approval-history')
+        ->assertContainsElement('a.fi-btn', ['href' => WorkspaceResource::getUrl('index', ['tab' => 'approved'])]);
     $entry = ScreenshotManifest::entry(__DIR__ . '/../../docs/screenshots.json', 'scheduler-metadata');
     $interactions = $entry['beforeWait'] ?? null;
     throw_unless(is_array($interactions), RuntimeException::class, 'The scheduler capture must prepare its visible table search.');
@@ -88,5 +93,63 @@ it('prepares real review approval and scheduler states once without sending noti
 it('refuses workflow preparation outside its disposable application', function (): void {
     putenv('CAPELL_SCREENSHOT_FIXTURE');
     $this->get('/screenshot-fixtures/publishing-studio/workflow/approved')->assertForbidden();
+    $this->get('/screenshot-fixtures/publishing-studio/approval-history')->assertForbidden();
     expect(Workspace::query()->count())->toBe(0);
+});
+
+it('opens the native review tab from the prepared capture URL', function (): void {
+    Site::factory()->withTranslations()->create();
+    $response = $this->get(ScreenshotManifest::captureUrl(__DIR__ . '/../../docs/screenshots.json', 'editor-responsibility'));
+    $response->assertRedirect();
+
+    $target = $response->headers->get('Location');
+    throw_unless(is_string($target), RuntimeException::class, 'Expected a native workspace redirect.');
+    parse_str(parse_url($target, PHP_URL_QUERY) ?: '', $query);
+    $review = Workspace::query()->where('slug', 'screenshot-workflow-in_review')->sole();
+    $others = Workspace::query()->whereKeyNot($review->getKey())->get();
+
+    Livewire::withQueryParams($query)->test(ManagePublishingStudio::class)
+        ->assertSuccessful()
+        ->assertSet('activeTab', 'in_review')
+        ->assertCountTableRecords(1)
+        ->assertCanSeeTableRecords([$review])
+        ->assertCanNotSeeTableRecords($others);
+});
+
+it('repairs existing workflow page descriptions without changing approvals or draft content', function (): void {
+    Site::factory()->withTranslations()->create();
+    Notification::fake();
+    $url = ScreenshotManifest::captureUrl(__DIR__ . '/../../docs/screenshots.json', 'editor-responsibility');
+    $this->get($url)->assertRedirect();
+    $workspaces = Workspace::query()->where('slug', 'like', 'screenshot-workflow-%')->get();
+    expect($workspaces)->toHaveCount(3);
+    $before = $workspaces->mapWithKeys(fn (Workspace $workspace): array => [
+        $workspace->id => [$workspace->getRawOriginal(), $workspace->approvals()->get()->toArray()],
+    ])->all();
+    $drafts = Page::query()->withoutGlobalScopes()->whereIn('workspace_id', $workspaces->modelKeys())->get();
+    expect($drafts)->toHaveCount(3);
+    $draftTranslations = $drafts->map(fn (Page $page): array => $page->translations()->get()->toArray())->all();
+    foreach ($workspaces as $workspace) {
+        $page = Page::query()->withoutGlobalScopes()->where('workspace_id', 0)->where('shadowed_by_workspace_id', $workspace->id)->sole();
+        foreach ($page->translations()->get() as $translation) {
+            expect(data_get($translation->meta, 'description'))->toBe('Explore the studio programme, upcoming workshops and plans for the next season.');
+            $meta = $translation->meta ?? [];
+            unset($meta['description']);
+            $translation->update(['meta' => [...$meta, 'retained_note' => 'Keep unrelated page metadata']]);
+        }
+    }
+
+    $this->get($url)->assertRedirect();
+    foreach ($workspaces as $workspace) {
+        $page = Page::query()->withoutGlobalScopes()->where('workspace_id', 0)->where('shadowed_by_workspace_id', $workspace->id)->sole();
+        foreach ($page->translations()->get() as $translation) {
+            expect(data_get($translation->meta, 'description'))->toBe('Explore the studio programme, upcoming workshops and plans for the next season.')
+                ->and(data_get($translation->meta, 'retained_note'))->toBe('Keep unrelated page metadata');
+        }
+
+        expect([$workspace->fresh()?->getRawOriginal(), $workspace->approvals()->get()->toArray()])->toBe($before[$workspace->id]);
+    }
+
+    expect($drafts->map(fn (Page $page): array => $page->translations()->get()->toArray())->all())->toBe($draftTranslations);
+    Notification::assertNothingSent();
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Actions\ComparePublishingRevisionAction;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
@@ -14,6 +15,7 @@ use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Dom\HTMLDocument;
 use Filament\Actions\Action;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -128,6 +130,53 @@ test('version history action exists on edit page with revision count in label', 
         ->assertActionHasLabel('revisions', __('capell-admin::button.revisions', [
             'count' => PublishingRevision::query()->where('revisionable_uuid', $page->uuid)->count(),
         ]));
+});
+
+test('prioritises content changes over structural identifiers while preserving the immutable revision payload', function (): void {
+    $page = Page::factory()->create(['name' => 'Reviewed studio baseline']);
+    $before = ['id' => 901, 'uuid' => 'earlier-record', '_lft' => 31, '_rgt' => 32, 'site_id' => 41, 'workspace_id' => 51,
+        'name' => 'Scheduled studio release', 'meta' => ['seo' => ['title' => 'Scheduled studio title']]];
+    $after = ['id' => 902, 'uuid' => 'restored-record', '_lft' => 33, '_rgt' => 34, 'site_id' => 42, 'workspace_id' => 52,
+        'name' => 'Reviewed studio baseline', 'meta' => ['seo' => ['title' => 'Reviewed studio title']]];
+    $revision = RecordPublishingRevisionAction::run(
+        revisionableType: Page::class,
+        revisionableId: (int) $page->getKey(),
+        revisionableUuid: $page->uuid,
+        eventType: PublishingRevisionEventEnum::Restored,
+        beforePayload: $before,
+        afterPayload: $after,
+    );
+
+    $component = livewire(PageVersionHistoryPage::class, ['record' => $page->getRouteKey()])
+        ->assertSee('Scheduled studio release')
+        ->assertSee('Reviewed studio baseline')
+        ->assertSee('Meta / Seo / Title')
+        ->assertSee('Scheduled studio title')
+        ->assertSee('Reviewed studio title');
+    $document = HTMLDocument::createFromString($component->html(), LIBXML_NOERROR);
+    $labels = [];
+    foreach ($document->querySelectorAll('h3') as $heading) {
+        $text = $heading->textContent;
+        throw_unless(is_string($text), LogicException::class, 'Expected a history heading to contain text.');
+        $labels[] = trim($text);
+    }
+
+    $paragraphTexts = [];
+    foreach ($document->querySelectorAll('p') as $paragraph) {
+        $text = $paragraph->textContent;
+        throw_unless(is_string($text), LogicException::class, 'Expected history paragraph text.');
+        $paragraphTexts[] = trim($text);
+    }
+
+    expect($paragraphTexts)->toContain('Before this revision', 'After this revision')
+        ->not->toContain('Current published value');
+    expect($labels)->toContain('Name', 'Meta')
+        ->not->toContain('Id', 'Uuid', 'Lft', 'Rgt', 'Site Id', 'Workspace Id')
+        ->and($page->fresh()?->name)->toBe('Reviewed studio baseline')
+        ->and($revision->fresh()?->before_payload)->toBe($before)
+        ->and($revision->fresh()?->after_payload)->toBe($after)
+        ->and(ComparePublishingRevisionAction::run($revision)['changes'])
+        ->toHaveKeys(['id', 'uuid', '_lft', '_rgt', 'site_id', 'workspace_id', 'name', 'meta']);
 });
 
 test('presents nested revision changes with human-readable paths and raw details behind a disclosure', function (): void {

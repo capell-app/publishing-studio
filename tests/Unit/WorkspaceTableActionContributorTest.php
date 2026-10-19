@@ -26,7 +26,7 @@ it('inserts tagged contributor actions after preview and before validate', funct
 
     $table = PublishingStudioTable::configure(Table::make(Mockery::mock(HasTable::class)));
 
-    $actionNames = collect($table->getRecordActions())
+    $actionNames = collect($table->getFlatActions())
         ->filter(fn (mixed $action): bool => $action instanceof Action)
         ->map(function (mixed $action): string {
             if (! $action instanceof Action) {

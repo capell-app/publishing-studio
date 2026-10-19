@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Events\VersionRolledBack;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Rollback;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\ShadowableDraftableFixture;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -31,6 +34,7 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     Schema::dropIfExists('workspace_draftable_fixtures');
+    Schema::dropIfExists('shadowable_draftable_fixtures');
     WorkspaceRegistry::reset();
 });
 
@@ -216,4 +220,58 @@ it('is transactional — a failing listener leaves the database untouched', func
             ->withoutGlobalScopes()
             ->where('workspace_id', 0)
             ->count())->toBe($liveRowCountBefore);
+});
+
+it('releases obsolete completed claims on rollback while preserving active and snapshot claims', function (): void {
+    Schema::create('shadowable_draftable_fixtures', function (Blueprint $table): void {
+        $table->id();
+        $table->unsignedBigInteger('workspace_id')->default(0)->index();
+        $table->unsignedBigInteger('shadowed_by_workspace_id')->default(0)->index();
+        $table->uuid('uuid');
+        $table->string('name');
+        $table->timestamps();
+        $table->softDeletes();
+    });
+    WorkspaceRegistry::register(ShadowableDraftableFixture::class);
+    $first = Workspace::factory()->approved()->create();
+    $historical = ShadowableDraftableFixture::query()->withoutGlobalScopes()->create([
+        'uuid' => (string) Str::uuid(), 'name' => 'historical', 'workspace_id' => $first->id,
+    ]);
+    $target = (new Publisher)->publish($first);
+    $historical->refresh();
+    $completed = Workspace::factory()->approved()->create();
+    (new CopyOnWriteAction)->cloneForEdit($historical, $completed);
+    (new Publisher)->publish($completed);
+    // Reproduce persisted claims from releases before publish-time cleanup.
+    ShadowableDraftableFixture::query()->withoutGlobalScopes()->whereKey($historical->id)
+        ->update(['shadowed_by_workspace_id' => $completed->id]);
+    expect($historical->fresh()?->getAttribute('deleted_at'))->not->toBeNull();
+    $active = Workspace::factory()->open()->create();
+    $snapshot = Workspace::factory()->approved()->create();
+    $claimed = [];
+    foreach ([$active, $snapshot] as $owner) {
+        $claimed[] = ShadowableDraftableFixture::query()->withoutGlobalScopes()->create([
+            'uuid' => (string) Str::uuid(), 'name' => 'claimed', 'workspace_id' => 0,
+            'shadowed_by_workspace_id' => $owner->id,
+        ]);
+    }
+
+    (new CopyOnWriteAction)->cloneForEdit($claimed[1], $snapshot);
+    (new Publisher)->publish($snapshot, makeLive: false);
+    $target->update(['manifest' => [
+        WorkspaceDraftableFixture::class => [],
+        ShadowableDraftableFixture::class => [$historical->id, ...array_map(static fn (ShadowableDraftableFixture $row): int => $row->id, $claimed)],
+    ]]);
+    (new Rollback)->rollbackTo($target);
+    $restored = publishingStudioTestInstance($historical->fresh(), ShadowableDraftableFixture::class);
+    expect($restored->getAttribute('deleted_at'))->toBeNull();
+    $newWorkspace = Workspace::factory()->open()->create();
+    $draft = (new CopyOnWriteAction)->cloneForEdit($restored, $newWorkspace);
+    expect($draft->getKey())->not->toBe($historical->id);
+    foreach ($claimed as $row) {
+        $fresh = publishingStudioTestInstance($row->fresh(), ShadowableDraftableFixture::class);
+        expect($fresh->getAttribute('shadowed_by_workspace_id'))->toBe($row->getAttribute('shadowed_by_workspace_id'));
+        expect(fn (): Model => (new CopyOnWriteAction)->cloneForEdit($fresh, $newWorkspace))
+            ->toThrow(LogicException::class, 'already shadowed');
+    }
 });
