@@ -56,12 +56,12 @@ enum WorkspaceKindEnum: string implements HasColor, HasIcon, HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Manual => __('capell-admin::workspace.kind.manual'),
-            self::Import => __('capell-admin::workspace.kind.import'),
-            self::Restore => __('capell-admin::workspace.kind.restore'),
-            self::WordPress => __('capell-admin::workspace.kind.wordpress'),
-            self::SinglePageDraft => __('capell-admin::workspace.kind.single_page_draft'),
-            self::Release => __('capell-admin::workspace.kind.release'),
+            self::Manual => __('capell-publishing-studio::workspace.kind.manual'),
+            self::Import => __('capell-publishing-studio::workspace.kind.import'),
+            self::Restore => __('capell-publishing-studio::workspace.kind.restore'),
+            self::WordPress => __('capell-publishing-studio::workspace.kind.wordpress'),
+            self::SinglePageDraft => __('capell-publishing-studio::workspace.kind.single_page_draft'),
+            self::Release => __('capell-publishing-studio::workspace.kind.release'),
         };
     }
 

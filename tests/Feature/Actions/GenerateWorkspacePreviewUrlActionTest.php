@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\PublishingStudio\Actions\BuildPreviewLinkUrlAction;
+use Capell\PublishingStudio\Actions\ExtendPreviewLinkAction;
 use Capell\PublishingStudio\Actions\GenerateWorkspacePreviewUrlAction;
+use Capell\PublishingStudio\Actions\RevokePreviewLinkAction;
 use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
+use Dom\HTMLDocument;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\ArraySessionHandler;
@@ -186,4 +192,111 @@ it('requires preview authorization before issuing a signed preview URL', functio
         ->toThrow(AuthorizationException::class);
 
     expect(PreviewLink::query()->where('workspace_id', $workspace->getKey())->exists())->toBeFalse();
+});
+
+it('hands off a renewed signed URL to a new anonymous session beyond the original signature boundary', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-10-25 10:00:00'));
+    $workspace = Workspace::factory()->create();
+    $originalUrl = GenerateWorkspacePreviewUrlAction::run($workspace, ttlMinutes: 60);
+    $link = PreviewLink::query()->where('workspace_id', $workspace->id)->sole();
+    $actor = auth()->user();
+    throw_unless($actor instanceof Authenticatable, RuntimeException::class, 'Expected issuer.');
+
+    $this->travelTo(CarbonImmutable::parse('2026-10-25 10:30:00'));
+    $renewed = ExtendPreviewLinkAction::run($link, 60, $actor);
+    $renewedUrl = BuildPreviewLinkUrlAction::run($renewed);
+    expect($renewed->expires_at->toIso8601String())->toBe('2026-10-25T12:00:00+00:00')
+        ->and($renewed->token)->toBe($link->token);
+
+    $handoff = HTMLDocument::createFromString(view('capell-publishing-studio::preview-links.renewed', [
+        'url' => $renewedUrl, 'expiresAt' => $renewed->expires_at->toIso8601String(),
+    ])->render(), LIBXML_NOERROR, 'UTF-8');
+    expect($handoff->querySelector('a')?->getAttribute('href'))->toBe($renewedUrl)
+        ->and($handoff->querySelector('time')?->getAttribute('datetime'))->toBe($renewed->expires_at->toIso8601String());
+
+    $this->travelTo(CarbonImmutable::parse('2026-10-25 11:01:00'));
+    auth()->logout();
+    $session = new Store('testing', new ArraySessionHandler(120));
+    $session->setId('fresh-anonymous-reviewer');
+    $request = Request::create($renewedUrl);
+    $request->setLaravelSession($session);
+    $request->setUserResolver(static fn (): null => null);
+    $response = (new ResolveWorkspaceContext)->handle($request, function () use ($workspace): Response {
+        expect(WorkspaceContext::currentId())->toBe($workspace->id);
+
+        return new Response('ok');
+    });
+    expect($request->hasValidSignature())->toBeTrue()
+        ->and(Request::create($originalUrl)->hasValidSignature())->toBeFalse();
+    $cookie = publishingStudioTestInstance(collect($response->headers->getCookies())
+        ->first(fn (Cookie $cookie): bool => $cookie->getName() === ResolveWorkspaceContext::COOKIE_NAME), Cookie::class);
+
+    (new ResolveWorkspaceContext)->handle(Request::create($originalUrl), function (): Response {
+        expect(WorkspaceContext::currentId())->toBeNull();
+
+        return new Response('ok');
+    });
+
+    $this->travelTo(CarbonImmutable::parse('2026-10-25 11:59:59'));
+    (new ResolveWorkspaceContext)->handle(Request::create($renewedUrl), function () use ($workspace): Response {
+        expect(WorkspaceContext::currentId())->toBe($workspace->id);
+
+        return new Response('ok');
+    });
+
+    RevokePreviewLinkAction::run($renewed, $actor);
+    $navigation = Request::create('/next');
+    $navigation->setLaravelSession($session);
+    $navigation->setUserResolver(static fn (): null => null);
+    $navigation->cookies->set(ResolveWorkspaceContext::COOKIE_NAME, $cookie->getValue());
+    foreach ([Request::create($renewedUrl), $navigation] as $blockedRequest) {
+        (new ResolveWorkspaceContext)->handle($blockedRequest, function (): Response {
+            expect(WorkspaceContext::currentId())->toBeNull();
+
+            return new Response('ok');
+        });
+    }
+});
+
+it('renews an expired link from now and rejects revoked stale models and invalid durations', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-10-25 10:00:00'));
+    $workspace = Workspace::factory()->create();
+    GenerateWorkspacePreviewUrlAction::run($workspace, ttlMinutes: 1);
+    $link = PreviewLink::query()->where('workspace_id', $workspace->id)->sole();
+    $actor = auth()->user();
+    throw_unless($actor instanceof Authenticatable, RuntimeException::class, 'Expected issuer.');
+    $this->travelTo(CarbonImmutable::parse('2026-10-27 10:00:00'));
+
+    $renewed = ExtendPreviewLinkAction::run($link, 60, $actor);
+    $url = BuildPreviewLinkUrlAction::run($renewed);
+    expect($renewed->expires_at->toIso8601String())->toBe('2026-10-27T11:00:00+00:00')
+        ->and(Request::create($url)->hasValidSignature())->toBeTrue();
+    (new ResolveWorkspaceContext)->handle(Request::create($url), function () use ($workspace): Response {
+        expect(WorkspaceContext::currentId())->toBe($workspace->id);
+
+        return new Response('ok');
+    });
+
+    expect(fn () => ExtendPreviewLinkAction::run($renewed, 0, $actor))->toThrow(InvalidArgumentException::class);
+    expect(fn () => ExtendPreviewLinkAction::run($renewed, -1, $actor))->toThrow(InvalidArgumentException::class);
+    RevokePreviewLinkAction::run($renewed, $actor);
+    expect(fn () => ExtendPreviewLinkAction::run($link, 60, $actor))->toThrow(AuthorizationException::class);
+});
+
+it('stops a renewed anonymous preview at its displayed expiry', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-10-25 10:00:00'));
+    $workspace = Workspace::factory()->create();
+    GenerateWorkspacePreviewUrlAction::run($workspace, ttlMinutes: 60);
+    $link = PreviewLink::query()->where('workspace_id', $workspace->id)->sole();
+    $actor = auth()->user();
+    throw_unless($actor instanceof Authenticatable, RuntimeException::class, 'Expected issuer.');
+    $renewed = ExtendPreviewLinkAction::run($link, 60, $actor);
+    $url = BuildPreviewLinkUrlAction::run($renewed);
+    $this->travelTo($renewed->expires_at);
+    auth()->logout();
+    (new ResolveWorkspaceContext)->handle(Request::create($url), function (): Response {
+        expect(WorkspaceContext::currentId())->toBeNull();
+
+        return new Response('ok');
+    });
 });

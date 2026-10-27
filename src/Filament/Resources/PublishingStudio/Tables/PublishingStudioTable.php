@@ -79,8 +79,12 @@ class PublishingStudioTable implements TableConfigurator
                 TrashedFilter::make(),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make(),
-                ForceDeleteBulkAction::make(),
+                DeleteBulkAction::make()
+                    ->modalHeading(__('capell-publishing-studio::workspace.delete_bulk_modal.heading'))
+                    ->modalDescription(__('capell-publishing-studio::workspace.delete_bulk_modal.description')),
+                ForceDeleteBulkAction::make()
+                    ->modalHeading(__('capell-publishing-studio::workspace.force_delete_bulk_modal.heading'))
+                    ->modalDescription(__('capell-publishing-studio::workspace.force_delete_bulk_modal.description')),
                 RestoreBulkAction::make(),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_publishing-studio'))
@@ -113,7 +117,9 @@ class PublishingStudioTable implements TableConfigurator
             CompareAction::make(),
             RollbackAction::make(),
             ActionGroup::make([
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->modalHeading(__('capell-publishing-studio::workspace.delete_modal.heading'))
+                    ->modalDescription(__('capell-publishing-studio::workspace.delete_modal.description')),
                 RestoreAction::make(),
             ])
                 ->dropdown(false)

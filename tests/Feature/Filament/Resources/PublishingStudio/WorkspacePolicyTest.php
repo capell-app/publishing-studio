@@ -112,6 +112,30 @@ it('user without workspace permissions cannot view any workspace', function (): 
 
 // --- create ---
 
+it('denies unscoped bulk and unsupported workspace operations even with CRUD permissions', function (string $ability, bool $recordAbility): void {
+    $user = User::factory()->create();
+    $user->givePermissionTo([
+        workspacePermission('view'),
+        workspacePermission('create'),
+        workspacePermission('update'),
+        workspacePermission('delete'),
+    ]);
+    test()->actingAs($user);
+    $workspace = Workspace::factory()->create();
+    $policy = new WorkspacePolicy;
+
+    expect($policy->delete($user, $workspace))->toBeTrue()
+        ->and($recordAbility ? $policy->{$ability}($user, $workspace) : $policy->{$ability}($user))->toBeFalse();
+})->with([
+    'bulk delete' => ['deleteAny', false],
+    'restore' => ['restore', true],
+    'bulk restore' => ['restoreAny', false],
+    'force delete' => ['forceDelete', true],
+    'bulk force delete' => ['forceDeleteAny', false],
+    'replicate' => ['replicate', true],
+    'reorder' => ['reorder', false],
+]);
+
 it('user with create permission can create a workspace', function (): void {
     $user = User::factory()->create();
     $user->givePermissionTo(workspacePermission('create'));

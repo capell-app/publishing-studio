@@ -11,8 +11,6 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\URL;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -22,7 +20,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * token. The `ResolveWorkspaceContext` middleware reads both on a valid
  * signature and drops a short lived cookie so subsequent navigation stays
  * inside the preview. The token is the authoritative validity key, allowing
- * admins to revoke or extend a link after issue.
+ * admins to revoke a link or issue a newly signed URL when extending it.
  */
 class GenerateWorkspacePreviewUrlAction
 {
@@ -48,7 +46,7 @@ class GenerateWorkspacePreviewUrlAction
         $expiresAt = $now->addMinutes($ttl);
 
         $plainToken = PreviewLink::generateToken();
-        PreviewLink::query()->create([
+        $link = PreviewLink::query()->create([
             'workspace_id' => $workspace->id,
             'token' => $plainToken,
             'token_hash' => hash('sha256', $plainToken),
@@ -58,42 +56,8 @@ class GenerateWorkspacePreviewUrlAction
             'expires_at' => $expiresAt,
         ]);
 
-        $parameters = [
-            ResolveWorkspaceContext::QUERY_PARAM => $workspace->uuid,
-            ResolveWorkspaceContext::TOKEN_PARAM => $plainToken,
-        ];
+        $link->setRelation('workspace', $workspace);
 
-        $normalizedPath = ltrim($path, '/');
-
-        if ($normalizedPath === '' || $normalizedPath === 'index.php') {
-            return URL::temporarySignedRoute($this->rootRouteName(), $expiresAt, $parameters);
-        }
-
-        return URL::temporarySignedRoute(
-            'capell-frontend.page',
-            $expiresAt,
-            array_merge(['url' => $normalizedPath], $parameters),
-        );
-    }
-
-    private function rootRouteName(): string
-    {
-        Route::getRoutes()->refreshNameLookups();
-
-        $configuredRouteName = config('capell.publishing-studio.preview.home_route', 'capell-frontend.home');
-        $routeNames = array_filter([
-            is_string($configuredRouteName) && $configuredRouteName !== '' ? $configuredRouteName : null,
-            'capell-frontend.home',
-            'capell-frontend.index',
-            'capell-frontend.index.php',
-        ], static fn (?string $routeName): bool => $routeName !== null);
-
-        foreach (array_unique($routeNames) as $routeName) {
-            if (Route::has($routeName)) {
-                return $routeName;
-            }
-        }
-
-        return 'capell-frontend.index';
+        return BuildPreviewLinkUrlAction::run($link, $path);
     }
 }

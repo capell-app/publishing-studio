@@ -18,7 +18,7 @@ it('returns a label for SinglePageDraft', function (): void {
 
 it('describes release workspaces for editorial releases', function (): void {
     expect(WorkspaceKindEnum::Release->value)->toBe('release')
-        ->and(WorkspaceKindEnum::Release->getLabel())->toBe(__('capell-admin::workspace.kind.release'))
+        ->and(WorkspaceKindEnum::Release->getLabel())->toBe(__('capell-publishing-studio::workspace.kind.release'))
         ->and(WorkspaceKindEnum::Release->getColor())->toBe('success')
         ->and(WorkspaceKindEnum::Release->isAutomated())->toBeFalse();
 });

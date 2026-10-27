@@ -9,6 +9,12 @@ use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Fixtures\Models\User;
 use Carbon\CarbonImmutable;
+use Dom\HTMLDocument;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 use function Pest\Livewire\livewire;
 
@@ -131,4 +137,33 @@ it('extend action is enabled for an expired but non-revoked preview link', funct
 
     livewire(ManagePreviewLinks::class)
         ->assertTableActionEnabled('extend', $link);
+});
+
+it('includes a usable renewed URL and its new expiry in the extension success notification', function (): void {
+    Route::get('/', fn (): string => 'ok')->name('capell-frontend.index');
+    $this->travelTo(CarbonImmutable::parse('2026-10-25 10:00:00'));
+    $workspace = Workspace::factory()->create();
+    $link = PreviewLink::query()->create([
+        'workspace_id' => $workspace->id,
+        'token' => PreviewLink::generateToken(),
+        'issued_at' => CarbonImmutable::now()->subDays(3),
+        'expires_at' => CarbonImmutable::now()->subDays(2),
+    ]);
+
+    livewire(ManagePreviewLinks::class)->callTableAction('extend', $link)->assertHasNoTableActionErrors();
+    resolve(NotificationMailbox::class)->flush();
+    $notifications = new Notifications;
+    $notifications->mount();
+    $notifications->pullNotificationsFromSession();
+    $notification = publishingStudioTestInstance($notifications->notifications->last(), Notification::class);
+    $body = $notification->getBody();
+    throw_unless(is_string($body), RuntimeException::class, 'Expected renewal handoff notification body.');
+    $dom = HTMLDocument::createFromString($body, LIBXML_NOERROR, 'UTF-8');
+    $url = $dom->querySelector('a')?->getAttribute('href');
+    throw_unless(is_string($url), RuntimeException::class, 'Expected renewed preview URL.');
+    $fresh = $link->refresh();
+
+    expect(Request::create($url)->hasValidSignature())->toBeTrue()
+        ->and($fresh->expires_at->toIso8601String())->toBe('2026-10-26T10:00:00+00:00')
+        ->and($dom->querySelector('time')?->getAttribute('datetime'))->toBe($fresh->expires_at->toIso8601String());
 });

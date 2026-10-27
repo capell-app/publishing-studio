@@ -6,7 +6,7 @@
     "kind": "package",
     "capellApiVersion": "^1.0",
     "version": "1.0.0",
-    "description": "Publishing Studio adds a review-first release workflow for Capell Pages: work in an isolated workspace, assign a reviewer, approve the change, schedule or publish it atomically, inspect activity history, and recover a previous release. Capell Pages are the supported launch scope; custom draftable models use an extension contract and are not part of the supported launch scope.",
+    "description": "Prepare Capell Page changes in isolated workspaces, assign reviewers, approve releases and schedule or publish them atomically. Inspect activity and recover previous releases; custom draftable models remain outside the supported launch scope.",
     "product": {
         "group": "Capell Publishing",
         "tier": "premium",

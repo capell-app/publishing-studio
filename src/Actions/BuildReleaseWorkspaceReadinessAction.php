@@ -34,17 +34,17 @@ final class BuildReleaseWorkspaceReadinessAction
         $workspaceRowCount ??= $this->countWorkspaceRows($workspace);
 
         if ($workspaceRowCount === 0) {
-            $blockingIssues[] = __('capell-admin::workspace.release.blocking.empty_release');
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.empty_release');
         }
 
         if ($workspace->status !== WorkspaceStatusEnum::Approved && $workspace->status !== WorkspaceStatusEnum::Scheduled) {
-            $blockingIssues[] = __('capell-admin::workspace.release.blocking.not_approved', [
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.not_approved', [
                 'status' => $workspace->status->getLabel(),
             ]);
         }
 
         if ($workspace->embargo_until !== null && $workspace->embargo_until->isFuture()) {
-            $blockingIssues[] = __('capell-admin::workspace.release.blocking.embargoed', [
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.embargoed', [
                 'datetime' => $workspace->embargo_until->toDateTimeString(),
             ]);
         }
@@ -52,13 +52,13 @@ final class BuildReleaseWorkspaceReadinessAction
         $releaseWindowGuard = new ReleaseWindowGuard;
 
         if (! $releaseWindowGuard->isOpen() && ! $canBypassReleaseWindow) {
-            $blockingIssues[] = __('capell-admin::workspace.release.blocking.release_window_closed');
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.release_window_closed');
         }
 
         $collisions = resolve(Publisher::class)->detectUrlCollisions($workspace);
 
         foreach ($collisions as $collision) {
-            $blockingIssues[] = __('capell-admin::workspace.release.blocking.url_collision', [
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.url_collision', [
                 'url' => $collision['url'],
             ]);
         }
@@ -66,7 +66,7 @@ final class BuildReleaseWorkspaceReadinessAction
         $rebaseReport = resolve(Rebaser::class)->analyse($workspace);
 
         if ($rebaseReport->hasConflicts()) {
-            $blockingIssues[] = __('capell-admin::workspace.release.blocking.stale_conflicts', [
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.stale_conflicts', [
                 'count' => $rebaseReport->conflictCount(),
             ]);
         }

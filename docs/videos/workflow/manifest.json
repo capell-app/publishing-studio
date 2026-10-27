@@ -9,63 +9,97 @@
     "generated_ui": false,
     "generated_composition": true,
     "burned_captions": true,
-    "has_audio": false,
+    "has_audio": true,
     "no_music_or_sound_effects": true,
+    "voiceover_only": true,
     "public_safe": true,
     "video": "publishing-workflow.mp4",
-    "video_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
+    "video_sha256": "b52bcda0cd7efdf19043b30173bca23e536a25ccc63b41acf95c5e13863b929b",
     "captions": "publishing-workflow.srt",
-    "captions_sha256": "2755adf28f97bb73300dbd3771f735f6ea1a6a06c67ad81e8a094c917322d889",
+    "captions_sha256": "a980fab85a2dfa8e1d678f97480769a26b7212623ca3e7f8cc1e1eddf1fdc74f",
     "provenance": {
-        "application_git_commit": "b4e8511a94705624db4f77183de2f8525a3bd447",
+        "application_git_commit": "87f1f0575ebfeaba8ddfc9e092514d52254a26f9",
         "source_artifact": "sibling-package:packages/publishing-studio/docs/videos/workflow",
+        "source_frames": [
+            {
+                "step": "draft",
+                "path": "docs/screenshots/compare-readiness.png",
+                "sha256": "a62e3e5661a6927e9978a81580e93051f40faecf6cc49b763566c776a6be41bf",
+                "crop": { "width": 1440, "height": 750 },
+                "generator": "docs/screenshots.json via scripts/run-package-screenshots.js"
+            },
+            {
+                "step": "review",
+                "path": "docs/screenshots/reviewer-responsibility.png",
+                "sha256": "87e1ded8d20830fb3d3c293b4c8f4ff425e39a39a1609a2c250777821e35eba4",
+                "generator": "docs/screenshots.json via scripts/run-package-screenshots.js"
+            },
+            {
+                "step": "schedule",
+                "path": "docs/screenshots/scheduled-publishing.png",
+                "sha256": "6c7cf5333da58e4e874098adb2e5578e21d9ef86239fd93f8defcdbd9f170e78",
+                "generator": "docs/screenshots.json via scripts/run-package-screenshots.js"
+            },
+            {
+                "step": "publish",
+                "path": "docs/screenshots/approval-history.png",
+                "sha256": "24f035d26debaafa2a17fb91a88a47e0b7a2df7aa2cbbe33b3a532ed04bd4ee6",
+                "generator": "docs/screenshots.json via scripts/run-package-screenshots.js"
+            },
+            {
+                "step": "rollback",
+                "path": "docs/screenshots/rollback-restore.png",
+                "sha256": "64614c1c6e79a9c9fd3a3e86c7336b6afd5ba65372d4892a18caf4df85a2fad8",
+                "generator": "docs/screenshots.json via scripts/run-package-screenshots.js"
+            }
+        ],
         "renderer": {
             "path": "scripts/marketing/render-capell-publishing-workflow-video.mjs",
-            "sha256": "d71b859d1841da3f88d6096733b3f7cc9e6f41a8b4ca996c533597d246572f9a"
+            "sha256": "0ca036502bf8deb094e75d5c8a3eb44d1d1c9d0986a274fc155b6a61aa744993"
         },
         "output_artifacts": {
-            "docs/videos/workflow/publishing-workflow.mp4": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
-            "docs/videos/workflow/publishing-workflow.srt": "2755adf28f97bb73300dbd3771f735f6ea1a6a06c67ad81e8a094c917322d889",
-            "docs/videos/workflow/captioned/01.png": "a763fc68a674de264b951fc590b0d68641b7e983147e21f41c9c33a7a394a09c",
-            "docs/videos/workflow/captioned/02.png": "009caeaf482cb1a00e1e2628aca97e1733df2bfcf60bbc1e683f1d64ac132c0c",
-            "docs/videos/workflow/captioned/03.png": "fd6d02aa6c70b3bc10aa3aab43cf96fa170e2b7abe980c0eecd0fa16713c908a",
-            "docs/videos/workflow/captioned/04.png": "c3aff62dd3a5d4b83371663ec9efee14b6fccdac8f88d2e829b2785f478a5b26",
-            "docs/videos/workflow/captioned/05.png": "99bd9d6aebddec5b3a44b32e5b92e3405a5dabccd3fe195213602e143f7ed50e"
+            "docs/videos/workflow/publishing-workflow.mp4": "b52bcda0cd7efdf19043b30173bca23e536a25ccc63b41acf95c5e13863b929b",
+            "docs/videos/workflow/publishing-workflow.srt": "a980fab85a2dfa8e1d678f97480769a26b7212623ca3e7f8cc1e1eddf1fdc74f",
+            "docs/videos/workflow/captioned/01.png": "0f8e9c61bfd81a51d15a5133b0a207d3ce56c9dd6b80c53ddaf3674e703dcccd",
+            "docs/videos/workflow/captioned/02.png": "8a5e798a489bd10682a56d7fd58a15cf67d6de9a654ee03bd43032c0d4e509b4",
+            "docs/videos/workflow/captioned/03.png": "143144d7f05980d76d05aeb99896586e216d1418b5d547cf8fe69f063e97fcdc",
+            "docs/videos/workflow/captioned/04.png": "151e023b1b30e80a60cc89d4783f0853456f423e97aac738a4b43e60a8e89f58",
+            "docs/videos/workflow/captioned/05.png": "d024e0f12647a08d7f81162c3acceccb8bc41f36cd77d60aa378d8bb85dcbee0"
         }
     },
     "approvals": {
         "automated_audit": {
             "status": "approved",
             "report": "automated-audit.json",
-            "report_sha256": "a7e642d2a4b58a039cec723e9828e91c0b33875002edfe5dc41f2f5349198a9b"
+            "report_sha256": "70bc95ce99c937318353b435ef42667aaf7b88ea6ce067f94833b40f436a78df"
         },
         "visual_review": {
             "status": "approved",
             "reviewer": "Ben Johnson",
-            "reviewed_at": "2026-07-16T10:16:19Z",
-            "media_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
+            "reviewed_at": "2026-10-21T11:40:51Z",
+            "media_sha256": "b52bcda0cd7efdf19043b30173bca23e536a25ccc63b41acf95c5e13863b929b",
             "review_frame_sha256": {
-                "docs/videos/workflow/captioned/01.png": "a763fc68a674de264b951fc590b0d68641b7e983147e21f41c9c33a7a394a09c",
-                "docs/videos/workflow/captioned/02.png": "009caeaf482cb1a00e1e2628aca97e1733df2bfcf60bbc1e683f1d64ac132c0c",
-                "docs/videos/workflow/captioned/03.png": "fd6d02aa6c70b3bc10aa3aab43cf96fa170e2b7abe980c0eecd0fa16713c908a",
-                "docs/videos/workflow/captioned/04.png": "c3aff62dd3a5d4b83371663ec9efee14b6fccdac8f88d2e829b2785f478a5b26",
-                "docs/videos/workflow/captioned/05.png": "99bd9d6aebddec5b3a44b32e5b92e3405a5dabccd3fe195213602e143f7ed50e"
+                "docs/videos/workflow/captioned/01.png": "0f8e9c61bfd81a51d15a5133b0a207d3ce56c9dd6b80c53ddaf3674e703dcccd",
+                "docs/videos/workflow/captioned/02.png": "8a5e798a489bd10682a56d7fd58a15cf67d6de9a654ee03bd43032c0d4e509b4",
+                "docs/videos/workflow/captioned/03.png": "143144d7f05980d76d05aeb99896586e216d1418b5d547cf8fe69f063e97fcdc",
+                "docs/videos/workflow/captioned/04.png": "151e023b1b30e80a60cc89d4783f0853456f423e97aac738a4b43e60a8e89f58",
+                "docs/videos/workflow/captioned/05.png": "d024e0f12647a08d7f81162c3acceccb8bc41f36cd77d60aa378d8bb85dcbee0"
             }
         },
         "privacy_review": {
             "status": "approved",
             "reviewer": "Ben Johnson",
-            "reviewed_at": "2026-07-16T10:16:19Z",
-            "media_sha256": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2"
+            "reviewed_at": "2026-10-21T11:40:51Z",
+            "media_sha256": "b52bcda0cd7efdf19043b30173bca23e536a25ccc63b41acf95c5e13863b929b"
         }
     },
     "steps": ["draft", "review", "schedule", "publish", "rollback"],
     "frames": [
-        "frames/01-draft.png",
-        "frames/02-review.png",
-        "frames/03-schedule.png",
-        "frames/04-publish.png",
-        "frames/05-rollback.png"
+        "../../screenshots/compare-readiness.png",
+        "../../screenshots/reviewer-responsibility.png",
+        "../../screenshots/scheduled-publishing.png",
+        "../../screenshots/approval-history.png",
+        "../../screenshots/rollback-restore.png"
     ],
     "captioned_frames": [
         "captioned/01.png",
@@ -75,9 +109,9 @@
         "captioned/05.png"
     ],
     "privacy_corrections": [
-        "Replaced the failed schedule capture with the successful scheduled-publishing proof.",
-        "Masked profile initials in every source frame.",
-        "Replaced the rollback model UUID with a semantic page label."
+        "Every frame is a generated documentation screenshot of fixture records; no hand captures, load-test or placeholder workspaces.",
+        "Masked profile initials in every admin frame.",
+        "The schedule step uses the scheduled-publishing proof, not a failed capture."
     ],
     "brand": {
         "logo": "Capell wordmark",
@@ -107,16 +141,63 @@
         "video_codec": "h264",
         "pixel_format": "yuv420p",
         "color_space": "bt709",
-        "size_bytes": 4222476,
-        "black_frames": [
-            {
-                "start_seconds": 8.0,
-                "end_seconds": 8.1,
-                "duration_seconds": 0.1,
-                "disposition": "Expected scene transition between Review and Schedule; adjacent frames were inspected."
-            }
-        ],
+        "size_bytes": 4479530,
+        "black_frames": [],
         "sensitive_identifiers_masked": true,
         "unsafe_schedule_capture_replaced": true
+    },
+    "audio": {
+        "codec": "aac",
+        "sample_rate": 48000,
+        "channels": 2,
+        "integrated_lufs": -16,
+        "true_peak_dbfs": -1.5,
+        "contents": "ElevenLabs voiceover only; no music or sound effects"
+    },
+    "narration": {
+        "provider": "ElevenLabs",
+        "model_id": "eleven_multilingual_v2",
+        "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "output_format": "mp3_44100_128",
+        "voice_settings": {
+            "stability": 0.56,
+            "similarity_boost": 0.82,
+            "style": 0.16,
+            "speed": 0.94,
+            "use_speaker_boost": true
+        },
+        "seed": 20260715,
+        "language": "en",
+        "scenes": [
+            {
+                "step": "draft",
+                "starts_at_seconds": 0.3,
+                "text": "Draft a page change inside an isolated workspace."
+            },
+            {
+                "step": "review",
+                "starts_at_seconds": 4.3,
+                "text": "Review and approve the change, with notes logged."
+            },
+            {
+                "step": "schedule",
+                "starts_at_seconds": 8.3,
+                "text": "Schedule the release and choose when it goes live."
+            },
+            {
+                "step": "publish",
+                "starts_at_seconds": 12.3,
+                "text": "Publish the approved workspace as one live version."
+            },
+            {
+                "step": "rollback",
+                "starts_at_seconds": 16.3,
+                "text": "Restore the previous version without erasing history."
+            }
+        ],
+        "text_sha256": "2363c0d4a55bc45e7c3fe0453a621500419ba289ebf76b4e8cbab2299e1de845",
+        "source_audio_sha256": "f48e573a89c55532d78180a38c3cd69116356b577ab526b19f72d0dc3f87d32f",
+        "track_sha256": "75b2fd5f5caae83a04a41394606333adde783c2d7a87d5f6b507d95a613058e6",
+        "generator": "scripts/add-publishing-workflow-voiceover.mjs"
     }
 }

@@ -6,16 +6,19 @@ namespace Capell\PublishingStudio\Actions;
 
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * Extends a preview link's expiry by adding extra minutes to the current
- * expires_at timestamp. The token is never changed — existing URLs continue
- * to work for the extended window without being reissued.
+ * Keep the revocation token while renewing the stored access window.
+ * Call BuildPreviewLinkUrlAction to hand off a URL signed for the new expiry;
+ * previously issued URLs retain their original signature expiry.
  */
 class ExtendPreviewLinkAction
 {
@@ -24,15 +27,24 @@ class ExtendPreviewLinkAction
 
     public function handle(PreviewLink $link, int $extraMinutes, Authenticatable $actor): PreviewLink
     {
-        $link->loadMissing('workspace');
+        throw_if($extraMinutes <= 0, InvalidArgumentException::class, 'Extension must be positive.');
 
-        throw_unless($link->workspace instanceof Workspace, AuthorizationException::class);
+        return DB::transaction(function () use ($link, $extraMinutes, $actor): PreviewLink {
+            /** @var PreviewLink $current */
+            $current = PreviewLink::query()->lockForUpdate()->findOrFail($link->getKey());
+            $workspace = $current->workspace()->first();
 
-        Gate::forUser($actor)->authorize('preview', $link->workspace);
+            throw_unless($workspace instanceof Workspace, AuthorizationException::class);
+            Gate::forUser($actor)->authorize('preview', $workspace);
+            throw_if($current->isRevoked(), AuthorizationException::class);
 
-        $link->expires_at = $link->expires_at->addMinutes($extraMinutes);
-        $link->save();
+            $now = CarbonImmutable::now();
+            $base = $current->expires_at->greaterThan($now) ? $current->expires_at : $now;
+            $current->setRelation('workspace', $workspace);
+            $current->expires_at = $base->addMinutes($extraMinutes);
+            $current->save();
 
-        return $link;
+            return $current;
+        });
     }
 }

@@ -51,7 +51,9 @@ use Capell\PublishingStudio\Livewire\ReleaseWorkspaceSummaryPanel;
 use Capell\PublishingStudio\Livewire\WorkspaceApprovalHistory;
 use Capell\PublishingStudio\Livewire\WorkspaceContextBanner;
 use Capell\PublishingStudio\Livewire\WorkspaceSwitcher;
+use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Policies\PreviewLinkPolicy;
 use Capell\PublishingStudio\Policies\WorkspacePolicy;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
@@ -321,6 +323,7 @@ class AdminServiceProvider extends ServiceProvider
     private function registerPolicies(): self
     {
         Gate::policy(Workspace::class, WorkspacePolicy::class);
+        Gate::policy(PreviewLink::class, PreviewLinkPolicy::class);
 
         return $this;
     }

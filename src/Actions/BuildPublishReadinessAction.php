@@ -54,13 +54,13 @@ final class BuildPublishReadinessAction
         }
 
         foreach ($report->collisions as $collision) {
-            $blockingIssues[] = __('capell-admin::workspace.release.blocking.url_collision', [
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.url_collision', [
                 'url' => $collision['url'],
             ]);
         }
 
         if ($report->hasConflicts()) {
-            $blockingIssues[] = __('capell-admin::workspace.release.blocking.stale_conflicts', [
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.stale_conflicts', [
                 'count' => $report->rebaseReport?->conflictCount() ?? 0,
             ]);
         }

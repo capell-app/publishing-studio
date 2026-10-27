@@ -1,0 +1,8 @@
+{
+    "audience": "Editors and reviewers",
+    "prerequisites": "An authorised editable page and the permissions to create a release workspace; publishing and approval require their own permissions.",
+    "destination": "/admin/publishing-studio/workspaces",
+    "task": "Create a release workspace first, then edit a page inside it and inspect the staged changes.",
+    "expectedResult": "The workspace contains the draft changes while the live page remains unchanged.",
+    "nextStep": "Submit the workspace for review and publish only after the required approval."
+}

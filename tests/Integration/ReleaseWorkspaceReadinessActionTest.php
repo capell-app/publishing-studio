@@ -106,7 +106,7 @@ it('blocks release workspaces without staged items', function (): void {
     $readiness = BuildReleaseWorkspaceReadinessAction::run($workspace);
 
     expect($readiness->wouldPublish)->toBeFalse()
-        ->and($readiness->blockingIssues)->toContain(__('capell-admin::workspace.release.blocking.empty_release'));
+        ->and($readiness->blockingIssues)->toContain(__('capell-publishing-studio::workspace.release.blocking.empty_release'));
 });
 
 it('treats soft deleted workspace tombstones as staged release items', function (): void {
@@ -129,7 +129,7 @@ it('treats soft deleted workspace tombstones as staged release items', function 
 
     $readiness = BuildReleaseWorkspaceReadinessAction::run($workspace);
 
-    expect($readiness->blockingIssues)->not->toContain(__('capell-admin::workspace.release.blocking.empty_release'));
+    expect($readiness->blockingIssues)->not->toContain(__('capell-publishing-studio::workspace.release.blocking.empty_release'));
 });
 
 it('does not block a closed release window when the caller can bypass it', function (): void {
@@ -155,5 +155,5 @@ it('does not block a closed release window when the caller can bypass it', funct
 
     $readiness = BuildReleaseWorkspaceReadinessAction::run($workspace, workspaceRowCount: 1, canBypassReleaseWindow: true);
 
-    expect($readiness->blockingIssues)->not->toContain(__('capell-admin::workspace.release.blocking.release_window_closed'));
+    expect($readiness->blockingIssues)->not->toContain(__('capell-publishing-studio::workspace.release.blocking.release_window_closed'));
 });

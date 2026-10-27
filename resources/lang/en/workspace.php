@@ -10,6 +10,12 @@ return [
         'preview_modal_tooltip' => 'Preview this workspace draft in an embedded website frame.',
     ],
     'preview_links' => [
+        'renew_confirm' => 'Add 24 hours of preview access and issue a renewed URL to share. If access has expired, the new window starts now. Previously shared URLs keep their original expiry.',
+        'renewed' => 'Preview access renewed',
+        'renewed_description' => 'Share this renewed URL with the reviewer. Previously shared URLs keep their original expiry.',
+        'valid_until' => 'Valid until',
+        'copy_url' => 'Copy renewed preview URL',
+        'open' => 'Open renewed preview',
         'empty' => 'No preview links found',
         'empty_description' => 'Preview links issued from visible workspaces will appear here.',
     ],
@@ -103,7 +109,7 @@ return [
         'field_path' => 'Field',
         'issued_at' => 'Issued at',
         'level' => 'Level',
-        'live' => 'Live',
+        'live' => 'Published',
         'preview_links' => 'Preview links',
         'published_at' => 'Published at',
         'required_for' => 'Required for',
@@ -114,5 +120,17 @@ return [
         'versions' => 'Published versions',
         'workspace' => 'Workspace',
         'workspaces' => 'Workspaces',
+    ],
+    'delete_bulk_modal' => [
+        'heading' => 'Delete these workspaces?',
+        'description' => 'For each selected record: This hides the workspace from normal lists. This does not publish or roll back its changes. It can be restored from the deleted records filter.',
+    ],
+    'delete_modal' => [
+        'heading' => 'Delete this workspace?',
+        'description' => 'This hides the workspace from normal lists. This does not publish or roll back its changes. It can be restored from the deleted records filter.',
+    ],
+    'force_delete_bulk_modal' => [
+        'heading' => 'Permanently delete these workspaces?',
+        'description' => 'For each selected record: This permanently removes the workspace and its approvals. It cannot be restored from the deleted records filter. This does not publish or roll back its changes.',
     ],
 ];

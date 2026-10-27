@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Filament\Resources\PreviewLinks\Tables;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\PublishingStudio\Actions\BuildPreviewLinkUrlAction;
 use Capell\PublishingStudio\Actions\ExtendPreviewLinkAction;
 use Capell\PublishingStudio\Actions\RevokePreviewLinkAction;
 use Capell\PublishingStudio\Models\PreviewLink;
@@ -57,7 +58,7 @@ class PreviewLinksTable implements TableConfigurator
                     ->color('warning')
                     ->requiresConfirmation()
                     ->modalHeading(__('capell-admin::workspace.preview_link.actions.extend_24h'))
-                    ->modalDescription(__('capell-admin::workspace.preview_link.actions.extend_confirm'))
+                    ->modalDescription(__('capell-publishing-studio::workspace.preview_links.renew_confirm'))
                     ->disabled(fn (PreviewLink $record): bool => $record->isRevoked())
                     ->action(function (PreviewLink $record): void {
                         $actor = auth()->user();
@@ -66,10 +67,16 @@ class PreviewLinksTable implements TableConfigurator
                             return;
                         }
 
-                        ExtendPreviewLinkAction::run($record, 1440, $actor);
+                        $renewed = ExtendPreviewLinkAction::run($record, 1440, $actor);
+                        $url = BuildPreviewLinkUrlAction::run($renewed);
 
                         Notification::make()
-                            ->title(__('capell-admin::workspace.preview_link.notifications.extended'))
+                            ->title(__('capell-publishing-studio::workspace.preview_links.renewed'))
+                            ->body(view('capell-publishing-studio::preview-links.renewed', [
+                                'url' => $url,
+                                'expiresAt' => $renewed->expires_at->toIso8601String(),
+                            ])->render())
+                            ->persistent()
                             ->success()
                             ->send();
                     }),

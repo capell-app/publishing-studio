@@ -46,8 +46,9 @@ Release Workspaces are the campaign-shaped form of the same workflow: editors gr
 
 ## Annotated Workflow Screenshots
 
-These screenshots and the captioned 20-second workflow proof were captured from
-the working local Capell admin.
+These screenshots are generated from the package's screenshot fixtures, and the
+captioned 20-second workflow proof is composed from those same generated
+screenshots.
 
 <video controls preload="metadata" width="1280">
   <source src="https://docs.capell.app/packages/publishing-studio/videos/workflow/publishing-workflow.mp4" type="video/mp4" />
@@ -65,28 +66,28 @@ automated workflow tests; it does not replace them.
 The publishing workflow page is the shared command centre for open drafts,
 review pressure, scheduled releases, and stale work.
 
-![Workflow dashboard](images/screenshots/10-workflow-dashboard.png)
+![Workflow dashboard](screenshots/editorial-timeline-dashboard.png)
 
 ### 2. Editor Responsibility
 
 Editors own draft changes and submit the workspace for approval. Draft content
 stays isolated from the live page until a release action runs.
 
-![Editor responsibility](images/screenshots/11-workspaces-editor-submit.png)
+![Editor responsibility](screenshots/editor-responsibility.png)
 
 ### 3. Reviewer Responsibility
 
 Reviewers approve, reject, or request changes. Approval unlocks release controls
 but does not publish content by itself.
 
-![Reviewer responsibility](images/screenshots/12-review-approval.png)
+![Approval history for review decisions](screenshots/approval-history.png)
 
 ### 4. Preview Links
 
 Signed preview links let stakeholders inspect draft content before it becomes
 live. Expiry and revocation stay visible in the admin.
 
-![Preview links](images/screenshots/13-preview-links.png)
+![Preview links](screenshots/preview-link-management.png)
 
 ### 5. Scheduled Publishing
 
@@ -99,11 +100,11 @@ duplicate completed work. Routine reconciliation preserves retry deadlines,
 failure diagnostics and exhausted attempts. Exhausted events require the
 authorised **Retry** action in Scheduled Publishing.
 
-![Scheduled publishing](images/screenshots/14-scheduled-publishing.png)
+![Scheduled publishing](screenshots/scheduled-publishing.png)
 
 ### 6. Stale Draft Cleanup
 
 The stale-drafts view highlights unfinished work that needs review, cleanup, or
 a fresh publishing decision.
 
-![Stale draft cleanup](images/screenshots/15-stale-drafts.png)
+![Stale draft cleanup](screenshots/stale-drafts.png)

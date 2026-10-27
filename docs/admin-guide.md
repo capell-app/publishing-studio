@@ -65,7 +65,8 @@ This guide is for editors who change content under review, reviewers who approve
 1. In the workspace, create a **Preview link**.
 2. Share the link with anyone who needs to see the work before it is live.
 3. The link list shows expiry, last access, and how many times each link has been opened.
-4. Revoke the link when you no longer need it.
+4. To extend access, use **Extend 24h** in the link list and copy the renewed URL from the confirmation. Share that new URL with the reviewer: old URLs retain their original signed expiry. An expired link receives a fresh 24-hour window starting now; a revoked link cannot be renewed.
+5. Revoke the link when you no longer need it. Revocation also blocks the renewed URL and further navigation using its preview cookie.
 
 ![An editor manages issued preview links, expiry, revocation, last access, and access count.](screenshots/preview-link-management.png)
 
@@ -79,7 +80,7 @@ This guide is for editors who change content under review, reviewers who approve
 
 ### How to review the activity history
 
-1. Open the **Activity history**.
+1. Open the **Activity Trail**.
 2. It records content history across previews, comments, approvals, publishing, and rollback events.
 3. Use it to see exactly what happened to a piece of content and when, for audit purposes.
 
@@ -94,7 +95,7 @@ This guide is for editors who change content under review, reviewers who approve
 
 ### Turn on first
 
-- **Review-first publishing.** Begin with workspaces and approvals so no change reaches the live site without a second pair of eyes.
+- Review-first publishing. Begin with workspaces and approvals so no change reaches the live site without a second pair of eyes.
 
 ### Add when needed
 
@@ -112,7 +113,7 @@ This guide is for editors who change content under review, reviewers who approve
 
 | Role       | First useful screen                                                                    |
 | ---------- | -------------------------------------------------------------------------------------- |
-| Editor     | A **release workspace**: make and submit changes                                       |
+| Editor     | A release workspace: make and submit changes                                           |
 | Reviewer   | **Approvals & change requests**: approve or request changes                            |
 | Site owner | The **Content Scheduler** and **Rollback-ready versions**: oversee timing and recovery |
 

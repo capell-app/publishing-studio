@@ -4,8 +4,8 @@ Draft: update a page inside an isolated workspace.
 
 2
 00:00:04,000 --> 00:00:08,000
-Review: submit the isolated change
-with notes for reviewers.
+Review: approve the isolated change
+with notes that are logged.
 
 3
 00:00:08,000 --> 00:00:12,000

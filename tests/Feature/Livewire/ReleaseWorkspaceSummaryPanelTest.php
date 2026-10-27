@@ -50,10 +50,10 @@ it('renders release summary and readiness for release workspaces', function (): 
     ]);
 
     livewire(ReleaseWorkspaceSummaryPanel::class, ['record' => $workspace])
-        ->assertSee(__('capell-admin::workspace.release.summary_title'))
-        ->assertSee(__('capell-admin::workspace.release.item_count', ['count' => 0]))
-        ->assertSee(__('capell-admin::workspace.release.readiness_title'))
-        ->assertSee(__('capell-admin::workspace.release.blocked'));
+        ->assertSee(__('capell-publishing-studio::workspace.release.summary_title'))
+        ->assertSee(trans_choice('capell-publishing-studio::workspace.release.item_count', 0, ['count' => 0]))
+        ->assertSee(__('capell-publishing-studio::workspace.release.readiness_title'))
+        ->assertSee(__('capell-publishing-studio::workspace.release.blocked'));
 });
 
 it('does not expose release panel content for manual workspaces', function (): void {
@@ -62,7 +62,7 @@ it('does not expose release panel content for manual workspaces', function (): v
     $workspace = Workspace::factory()->create(['kind' => WorkspaceKindEnum::Manual]);
 
     livewire(ReleaseWorkspaceSummaryPanel::class, ['record' => $workspace])
-        ->assertDontSee(__('capell-admin::workspace.release.summary_title'));
+        ->assertDontSee(__('capell-publishing-studio::workspace.release.summary_title'));
 });
 
 it('authorizes workspace access inside the release panel component', function (): void {
@@ -123,7 +123,7 @@ it('renders a bounded item list with accessible metadata labels', function (): v
     livewire(ReleaseWorkspaceSummaryPanel::class, ['record' => $workspace])
         ->assertSee('Release item 1')
         ->assertDontSee('Release item 30')
-        ->assertSee(__('capell-admin::workspace.release.remaining_items', ['count' => 5]))
-        ->assertSee(__('capell-admin::workspace.release.item_source'))
-        ->assertSee(__('capell-admin::workspace.release.item_change_type'));
+        ->assertSee(__('capell-publishing-studio::workspace.release.remaining_items', ['count' => 5]))
+        ->assertSee(__('capell-publishing-studio::workspace.release.item_source'))
+        ->assertSee(__('capell-publishing-studio::workspace.release.item_change_type'));
 });

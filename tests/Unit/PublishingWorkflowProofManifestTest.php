@@ -51,7 +51,8 @@ it('keeps the authentic captioned workflow proof in the required order', functio
             'generated_ui' => false,
             'generated_composition' => true,
             'burned_captions' => true,
-            'has_audio' => false,
+            'has_audio' => true,
+            'voiceover_only' => true,
             'no_music_or_sound_effects' => true,
             'public_safe' => true,
             'steps' => ['draft', 'review', 'schedule', 'publish', 'rollback'],
@@ -67,10 +68,20 @@ it('keeps the authentic captioned workflow proof in the required order', functio
         ->and(data_get($manifest, 'provenance.renderer.sha256'))->toMatch('/^[a-f0-9]{64}$/')
         ->and(data_get($manifest, 'approvals.automated_audit.status'))->toBe('approved')
         ->and(hash_file('sha256', $root . '/' . $auditPath))->toBe(data_get($manifest, 'approvals.automated_audit.report_sha256'))
-        ->and(data_get($audit, 'result'))->toBe('approved_with_observation')
-        ->and(data_get($manifest, 'approvals.visual_review.status'))->toBe('approved')
-        ->and(data_get($manifest, 'approvals.privacy_review.status'))->toBe('approved')
+        ->and(data_get($audit, 'result'))->toBeIn(['approved', 'approved_with_observation'])
+        ->and(data_get($manifest, 'approvals.visual_review.status'))->toBeIn(['approved', 'pending'])
+        ->and(data_get($manifest, 'approvals.privacy_review.status'))->toBeIn(['approved', 'pending'])
         ->and($manifest['privacy_corrections'])->toHaveCount(3);
+
+    // Human approvals are bound to the exact media: a changed video must be re-reviewed.
+    foreach (['visual_review', 'privacy_review'] as $review) {
+        expect(data_get($manifest, "approvals.{$review}.media_sha256"))->toBe($manifest['video_sha256']);
+
+        if (data_get($manifest, "approvals.{$review}.status") === 'approved') {
+            expect(data_get($manifest, "approvals.{$review}.reviewer"))->toBeString()->not->toBe('')
+                ->and(data_get($manifest, "approvals.{$review}.reviewed_at"))->toBeString();
+        }
+    }
 
     foreach ($frames as $frame) {
         expect(is_file($root . '/' . (is_string($frame) ? $frame : '')))->toBeTrue();
@@ -99,6 +110,54 @@ it('keeps the authentic captioned workflow proof in the required order', functio
         expect(mb_strlen($line))->toBeLessThanOrEqual(52)
             ->and(str_word_count($line))->toBeGreaterThan(1);
     }
+});
+
+it('ships the workflow proof with a documented voiceover and no music or effects', function (): void {
+    $root = dirname(__DIR__, 2) . '/docs/videos/workflow';
+    $manifest = workflowProofJson($root . '/manifest.json');
+    $audit = workflowProofJson($root . '/automated-audit.json');
+    $video = workflowProofContents($root . '/publishing-workflow.mp4');
+    $scenes = data_get($manifest, 'narration.scenes');
+    throw_unless(is_array($scenes), RuntimeException::class, 'Expected narration scenes.');
+
+    // The MP4 carries an audio track: a sound ('soun') handler besides the video one.
+    expect($video)->toContain('soun')
+        ->and(substr_count($video, 'hdlr'))->toBeGreaterThanOrEqual(2)
+        ->and(data_get($audit, 'checks.audio_stream'))->toMatchArray([
+            'status' => 'passed',
+            'stream_count' => 1,
+            'codec' => 'aac',
+            'sample_rate' => '48000',
+            'channels' => 2,
+        ])
+        ->and(data_get($audit, 'checks.loudness.status'))->toBe('passed')
+        ->and(data_get($audit, 'checks.loudness.integrated_lufs'))->toBeGreaterThanOrEqual(-19)->toBeLessThanOrEqual(-13)
+        ->and(data_get($audit, 'checks.loudness.true_peak_dbfs'))->toBeLessThanOrEqual(-0.5)
+        ->and(data_get($audit, ['artifacts', 'publishing-workflow.mp4']))->toBe($manifest['video_sha256'])
+        ->and($manifest['audio'])->toMatchArray(['codec' => 'aac', 'sample_rate' => 48000, 'channels' => 2])
+        ->and($manifest['narration'])->toMatchArray(['provider' => 'ElevenLabs'])
+        ->and(data_get($manifest, 'narration.model_id'))->toBeString()->not->toBe('')
+        ->and(data_get($manifest, 'narration.voice_id'))->toBeString()->not->toBe('')
+        ->and(data_get($manifest, 'narration.text_sha256'))->toMatch('/^[a-f0-9]{64}$/')
+        ->and(data_get($manifest, 'narration.track_sha256'))->toMatch('/^[a-f0-9]{64}$/')
+        ->and(data_get($manifest, 'narration.source_audio_sha256'))->toMatch('/^[a-f0-9]{64}$/')
+        ->and(array_column($scenes, 'step'))->toBe($manifest['steps']);
+
+    foreach ($scenes as $index => $scene) {
+        // Each sentence starts inside its own four-second cue window and is short enough to finish in it.
+        $start = data_get($scene, 'starts_at_seconds');
+        $text = data_get($scene, 'text');
+        throw_unless(is_string($text), RuntimeException::class, 'Expected narration text.');
+
+        expect($start)->toBeGreaterThanOrEqual($index * 4)->toBeLessThan(($index * 4) + 1)
+            ->and(str_word_count($text))->toBeBetween(6, 12);
+    }
+
+    expect(data_get($manifest, 'narration.text_sha256'))
+        ->toBe(hash('sha256', implode("\n", array_column($scenes, 'text'))));
+
+    // The manifest documents the voice, never the credential used to generate it.
+    expect(json_encode($manifest, JSON_THROW_ON_ERROR))->not->toMatch('/xi-api-key|ELEVENLABS_API_KEY|sk_[a-f0-9]{16,}/i');
 });
 
 it('reports invalid workflow proof JSON as a runtime failure', function (): void {

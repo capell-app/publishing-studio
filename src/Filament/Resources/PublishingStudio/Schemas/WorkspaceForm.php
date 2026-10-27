@@ -22,7 +22,7 @@ class WorkspaceForm implements FormConfigurator
     public static function configure(Schema $configurator, ?ConfiguratorContextData $context = null): Schema
     {
         return $configurator->components([
-            Section::make(__('capell-admin::workspace.release.summary_title'))
+            Section::make(__('capell-publishing-studio::workspace.release.summary_title'))
                 ->icon('heroicon-o-rocket-launch')
                 ->visible(fn (?Workspace $record): bool => $record instanceof Workspace && $record->kind === WorkspaceKindEnum::Release)
                 ->schema([

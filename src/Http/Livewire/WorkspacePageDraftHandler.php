@@ -10,6 +10,7 @@ use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\CreatePageDraftWorkspaceAction;
 use Capell\PublishingStudio\Actions\DeletePageDraftAction;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
 use Filament\Notifications\Notification;
@@ -92,6 +93,29 @@ class WorkspacePageDraftHandler
             ->where('uuid', $uuid)
             ->where('workspace_id', '>', 0)
             ->count();
+    }
+
+    public function hasActiveDraft(Pageable $record): bool
+    {
+        $uuid = $record->getAttribute('uuid');
+
+        if (! is_string($uuid) || $uuid === '') {
+            return false;
+        }
+
+        // Retained draft rows are history once their workspace reaches a terminal state.
+        $activeWorkspaces = Workspace::query()
+            ->select('id')
+            ->whereNotIn('status', array_map(
+                static fn (WorkspaceStatusEnum $status): string => $status->value,
+                array_filter(WorkspaceStatusEnum::cases(), static fn (WorkspaceStatusEnum $status): bool => $status->isTerminal()),
+            ));
+
+        return Page::query()
+            ->withoutGlobalScopes()
+            ->where('uuid', $uuid)
+            ->whereIn('workspace_id', $activeWorkspaces)
+            ->exists();
     }
 
     public function redirectToLive(EditPage $editPage): void

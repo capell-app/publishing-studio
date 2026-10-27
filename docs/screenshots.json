@@ -222,6 +222,7 @@
         },
         {
             "id": "preview-banner",
+            "aliasOf": "live-preview",
             "intentionalVariant": {
                 "of": "live-preview",
                 "reason": "The production indicator and exit action are part of the same signed Field Notes page. This entry documents that native indicator in both colour schemes; live-preview documents the light page preview. No separate UI state is claimed."

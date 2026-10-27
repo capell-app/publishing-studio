@@ -60,6 +60,42 @@ class WorkspacePolicy
             && WorkspaceAccess::actorCanUseWorkspace($user, $workspace);
     }
 
+    public function deleteAny(Authenticatable $user): bool
+    {
+        // Deletion requires workspace access; an unscoped bulk grant cannot enforce it.
+        return false;
+    }
+
+    public function restore(Authenticatable $user, Workspace $workspace): bool
+    {
+        return false;
+    }
+
+    public function restoreAny(Authenticatable $user): bool
+    {
+        return false;
+    }
+
+    public function forceDelete(Authenticatable $user, Workspace $workspace): bool
+    {
+        return false;
+    }
+
+    public function forceDeleteAny(Authenticatable $user): bool
+    {
+        return false;
+    }
+
+    public function replicate(Authenticatable $user, Workspace $workspace): bool
+    {
+        return false;
+    }
+
+    public function reorder(Authenticatable $user): bool
+    {
+        return false;
+    }
+
     public function preview(Authenticatable $user, Workspace $workspace): bool
     {
         return $this->view($user, $workspace);

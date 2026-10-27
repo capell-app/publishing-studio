@@ -1,18 +1,21 @@
 {
     "schema_version": 1,
-    "audited_at": "2026-07-16T19:26:15Z",
+    "audited_at": "2026-10-21T11:32:09Z",
     "tool": {
         "name": "FFmpeg",
         "version": "8.1.1"
     },
+    "generator": {
+        "path": "scripts/marketing/render-capell-publishing-workflow-video.mjs"
+    },
     "artifacts": {
-        "publishing-workflow.mp4": "e065cc0d51b1f25d38840d6482dd7cfb72decc49b8cf909d917a7e3c7a6e6eb2",
-        "publishing-workflow.srt": "2755adf28f97bb73300dbd3771f735f6ea1a6a06c67ad81e8a094c917322d889",
-        "captioned/01.png": "a763fc68a674de264b951fc590b0d68641b7e983147e21f41c9c33a7a394a09c",
-        "captioned/02.png": "009caeaf482cb1a00e1e2628aca97e1733df2bfcf60bbc1e683f1d64ac132c0c",
-        "captioned/03.png": "fd6d02aa6c70b3bc10aa3aab43cf96fa170e2b7abe980c0eecd0fa16713c908a",
-        "captioned/04.png": "c3aff62dd3a5d4b83371663ec9efee14b6fccdac8f88d2e829b2785f478a5b26",
-        "captioned/05.png": "99bd9d6aebddec5b3a44b32e5b92e3405a5dabccd3fe195213602e143f7ed50e"
+        "publishing-workflow.mp4": "b52bcda0cd7efdf19043b30173bca23e536a25ccc63b41acf95c5e13863b929b",
+        "publishing-workflow.srt": "a980fab85a2dfa8e1d678f97480769a26b7212623ca3e7f8cc1e1eddf1fdc74f",
+        "captioned/01.png": "0f8e9c61bfd81a51d15a5133b0a207d3ce56c9dd6b80c53ddaf3674e703dcccd",
+        "captioned/02.png": "8a5e798a489bd10682a56d7fd58a15cf67d6de9a654ee03bd43032c0d4e509b4",
+        "captioned/03.png": "143144d7f05980d76d05aeb99896586e216d1418b5d547cf8fe69f063e97fcdc",
+        "captioned/04.png": "151e023b1b30e80a60cc89d4783f0853456f423e97aac738a4b43e60a8e89f58",
+        "captioned/05.png": "d024e0f12647a08d7f81162c3acceccb8bc41f36cd77d60aa378d8bb85dcbee0"
     },
     "checks": {
         "video_stream": {
@@ -24,30 +27,38 @@
             "color_space": "bt709",
             "frame_rate": "30/1",
             "duration_seconds": "20.000000",
-            "size_bytes": 4222476
+            "size_bytes": 4479530
         },
         "audio_stream": {
             "status": "passed",
-            "stream_count": 0
+            "stream_count": 1,
+            "codec": "aac",
+            "sample_rate": "48000",
+            "channels": 2,
+            "duration_seconds": "20.000000"
         },
         "black_frame_scan": {
-            "status": "passed_with_observation",
+            "status": "passed",
             "filter": "blackdetect=d=0.1:pic_th=0.98",
-            "intervals": [
-                {
-                    "start_seconds": 8.0,
-                    "end_seconds": 8.1,
-                    "duration_seconds": 0.1,
-                    "disposition": "Expected scene transition between Review and Schedule; adjacent frames were inspected."
-                }
-            ]
+            "intervals": []
         },
         "caption_artifacts": {
             "status": "passed",
             "burned_caption_frames": 5,
             "sidecar_captions_present": true
+        },
+        "loudness": {
+            "status": "passed",
+            "filter": "ebur128=peak=true",
+            "integrated_lufs": -16,
+            "true_peak_dbfs": -1.5,
+            "accepted_integrated_lufs": [-19, -13],
+            "accepted_true_peak_dbfs_max": -0.5
         }
     },
-    "result": "approved_with_observation",
-    "scope": "Technical media integrity only. Privacy and visual suitability remain covered by their separately hash-bound human approvals."
+    "result": "approved",
+    "scope": "Technical media integrity only. Privacy and visual suitability remain covered by their separately hash-bound human approvals.",
+    "voiceover_generator": {
+        "path": "scripts/add-publishing-workflow-voiceover.mjs"
+    }
 }

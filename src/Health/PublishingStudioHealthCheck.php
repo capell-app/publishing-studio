@@ -57,7 +57,7 @@ final class PublishingStudioHealthCheck implements ChecksExtensionHealth
         $missingTables = $this->missingTables();
 
         return new DoctorCheckResultData(
-            label: 'Publishing Studio storage tables',
+            label: 'Publishing Studio: database tables present',
             passed: $missingTables === [],
             message: $missingTables === []
                 ? 'Workspace, revision, and scheduler tables are present.'
@@ -65,6 +65,7 @@ final class PublishingStudioHealthCheck implements ChecksExtensionHealth
             remediation: $missingTables === []
                 ? null
                 : 'Run the Capell migrations to create the Publishing Studio storage tables.',
+            id: 'legacy.publishing.studio.storage.tables',
         );
     }
 
@@ -77,7 +78,7 @@ final class PublishingStudioHealthCheck implements ChecksExtensionHealth
         $resolvableCheckCount = $this->resolvablePublishCheckCount();
 
         return new DoctorCheckResultData(
-            label: 'Publishing Studio publish-readiness checks',
+            label: 'Publishing Studio: publishing checks configured',
             passed: $resolvableCheckCount > 0,
             message: $resolvableCheckCount > 0
                 ? $resolvableCheckCount . ' publish-readiness check(s) are configured and resolvable.'
@@ -85,6 +86,7 @@ final class PublishingStudioHealthCheck implements ChecksExtensionHealth
             remediation: $resolvableCheckCount > 0
                 ? null
                 : 'Populate capell.publishing-studio.publish_checks with one or more PublishCheck classes.',
+            id: 'legacy.publishing.studio.publish.readiness.checks',
         );
     }
 

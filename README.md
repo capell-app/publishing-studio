@@ -393,9 +393,16 @@ Screenshot contract: `docs/screenshots.json`.
 
 ## Quick Start
 
-1. Install the package: `composer require capell-app/publishing-studio`.
-2. Run the package setup: `php artisan capell:publishing-studio-install`.
-3. Open the package admin surface at `/admin/publishing-studio/preview-links` and confirm Publishing Studio is available.
+1. Install the package: `composer require capell-app/publishing-studio`. Run the package setup: `php artisan capell:publishing-studio-install`.
+2. For Editors and reviewers: An authorised editable page and the permissions to create a release workspace; publishing and approval require their own permissions.
+3. Open `/admin/publishing-studio/workspaces`. Create a release workspace first, then edit a page inside it and inspect the staged changes.
+4. Check the result: The workspace contains the draft changes while the live page remains unchanged. Next: Submit the workspace for review and publish only after the required approval.
+
+## Upgrading
+
+No manual steps between minor versions.
+
+Read [CHANGELOG.md](CHANGELOG.md) before upgrading.
 
 ## Next Steps
 
