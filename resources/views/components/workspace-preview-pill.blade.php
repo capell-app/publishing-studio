@@ -1,6 +1,5 @@
 <?php
 
-declare(strict_types=1);
 $currentUrl = request()->fullUrl();
 $exitUrl = route('capell-frontend.preview.exit', ['redirect' => $currentUrl]);
 ?>

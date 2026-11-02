@@ -6,17 +6,28 @@ namespace Capell\PublishingStudio\Providers;
 
 use Capell\Admin\Contracts\Bridges\UserResourceBridge;
 use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
+use Capell\Admin\Contracts\Dashboard\DashboardActivityContributor;
+use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
+use Capell\Admin\Contracts\Dashboard\DashboardAttentionContributor;
+use Capell\Admin\Contracts\Dashboard\DashboardAttentionRecoveryContributor;
+use Capell\Admin\Contracts\Dashboard\DashboardPageLanguageMatcher;
+use Capell\Admin\Contracts\Dashboard\DashboardPublishingContributor;
+use Capell\Admin\Contracts\Dashboard\DashboardWorkDataProvider;
 use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
 use Capell\Admin\Contracts\Dashboard\RecentlyPublishedDataProvider;
 use Capell\Admin\Contracts\Dashboard\SiteStatsDataProvider;
 use Capell\Admin\Contracts\DashboardSettingsContributor;
 use Capell\Admin\Data\AdminSurfaceContributionData;
+use Capell\Admin\Data\Dashboard\DashboardActivityItemData;
+use Capell\Admin\Data\Dashboard\DashboardPublicationItemData;
 use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedFilamentWidget;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
+use Capell\Admin\Support\Dashboard\DashboardDeadline;
+use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
 use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
 use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
@@ -57,6 +68,13 @@ use Capell\PublishingStudio\Policies\PreviewLinkPolicy;
 use Capell\PublishingStudio\Policies\WorkspacePolicy;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardActivityContributor;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardApprovalsDataProvider;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardAttentionContributor;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardAttentionRecoveryContributor;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardPageLanguageMatcher;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardPublishingContributor;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardWorkDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceSiteStatsDataProvider;
@@ -145,6 +163,35 @@ class AdminServiceProvider extends ServiceProvider
 
     private function registerDashboardDataProviders(): self
     {
+        if (interface_exists(DashboardPageLanguageMatcher::class)) {
+            $this->app->extend(DashboardPageLanguageMatcher::class, static fn ($base) => new WorkspaceDashboardPageLanguageMatcher($base));
+        }
+        if (class_exists(DashboardSiteEvaluator::class)
+            && class_exists(DashboardDeadline::class)
+            && property_exists(DashboardPublicationItemData::class, 'readinessLabel')
+            && property_exists(DashboardActivityItemData::class, 'eventLabel')) {
+            foreach ([
+                DashboardAttentionContributor::class => interface_exists(DashboardAttentionRecoveryContributor::class)
+                    ? WorkspaceDashboardAttentionRecoveryContributor::class : WorkspaceDashboardAttentionContributor::class,
+                DashboardPublishingContributor::class => WorkspaceDashboardPublishingContributor::class,
+                DashboardActivityContributor::class => WorkspaceDashboardActivityContributor::class,
+            ] as $contract => $contributor) {
+                if (interface_exists($contract)) {
+                    $this->app->tag([$contributor], $contract::TAG);
+                }
+            }
+        }
+
+        if (interface_exists(DashboardApprovalsDataProvider::class) && class_exists(DashboardSiteEvaluator::class)
+            && class_exists(DashboardDeadline::class)) {
+            $this->app->bind(DashboardApprovalsDataProvider::class, WorkspaceDashboardApprovalsDataProvider::class);
+        }
+
+        if (interface_exists(DashboardWorkDataProvider::class) && class_exists(DashboardSiteEvaluator::class)
+            && class_exists(DashboardDeadline::class)) {
+            $this->app->bind(DashboardWorkDataProvider::class, WorkspaceDashboardWorkDataProvider::class);
+        }
+
         $this->app->bind(
             ContentHealthDataProvider::class,
             fn (): ContentHealthDataProvider => WorkspaceSchema::isReady()

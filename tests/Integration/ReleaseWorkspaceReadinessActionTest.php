@@ -11,6 +11,7 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\ShadowableDraftableFixture;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
@@ -156,4 +157,32 @@ it('does not block a closed release window when the caller can bypass it', funct
     $readiness = BuildReleaseWorkspaceReadinessAction::run($workspace, workspaceRowCount: 1, canBypassReleaseWindow: true);
 
     expect($readiness->blockingIssues)->not->toContain(__('capell-publishing-studio::workspace.release.blocking.release_window_closed'));
+});
+
+it('evaluates a future release window at the scheduled time', function (): void {
+    config()->set('capell.publishing-studio.release_windows.enabled', true);
+    config()->set('capell.publishing-studio.release_windows.timezone', 'UTC');
+    config()->set('capell.publishing-studio.release_windows.windows', [['days' => ['mon'], 'start' => '09:00', 'end' => '12:00']]);
+    config()->set('capell.publishing-studio.publish_checks', []);
+    $workspace = Workspace::factory()->inReview()->create(['base_version_id' => Version::liveId()]);
+    $open = BuildReleaseWorkspaceReadinessAction::run($workspace, workspaceRowCount: 1, allowPendingReview: true, effectiveAt: CarbonImmutable::parse('2026-11-02 10:00 UTC'));
+    $closed = BuildReleaseWorkspaceReadinessAction::run($workspace, workspaceRowCount: 1, allowPendingReview: true, effectiveAt: CarbonImmutable::parse('2026-11-02 18:00 UTC'));
+    $windowReason = __('capell-publishing-studio::workspace.release.blocking.release_window_closed');
+    expect($open->blockingIssues)->not->toContain($windowReason)
+        ->and($closed->blockingIssues)->toContain($windowReason);
+});
+
+it('blocks an older base even when rebasing has no conflicts', function (): void {
+    $base = Version::currentLive();
+    if (! $base instanceof Version) {
+        $base = Version::query()->create(['uuid' => (string) Str::uuid(), 'number' => 1, 'name' => 'Base', 'is_live' => true, 'manifest' => [], 'published_at' => now()]);
+    }
+    $workspace = Workspace::factory()->approved()->create(['base_version_id' => $base->id]);
+    Version::query()->where('is_live', true)->update(['is_live' => false]);
+    $maxNumber = Version::query()->max('number');
+    $nextNumber = is_numeric($maxNumber) ? (int) $maxNumber + 1 : 1;
+    Version::query()->create(['uuid' => (string) Str::uuid(), 'number' => $nextNumber, 'name' => 'New live', 'is_live' => true, 'manifest' => [], 'published_at' => now()]);
+    config()->set('capell.publishing-studio.publish_checks', []);
+    $result = BuildReleaseWorkspaceReadinessAction::run($workspace, workspaceRowCount: 1, canBypassReleaseWindow: true);
+    expect($result->wouldPublish)->toBeFalse()->and($result->blockingIssues)->toContain(__('capell-publishing-studio::workspace.release.blocking.stale_base'));
 });

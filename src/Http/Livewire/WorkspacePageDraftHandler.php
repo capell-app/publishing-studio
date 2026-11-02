@@ -52,11 +52,22 @@ class WorkspacePageDraftHandler
 
         $editPage->stripCountAttributes($editPage->record);
 
-        WorkspaceContext::runWith($target, function () use ($editPage): void {
-            $editPage->save(shouldRedirect: false);
-        });
+        // The save below runs its after-save hooks against the page held by
+        // the editor. Copy-on-write would shadow the live row mid-save and
+        // leave the editor holding a row the workspace can no longer see, so
+        // the editor holds the workspace's own copy while it saves. It is
+        // handed back afterwards because the caller finishes its own work in
+        // the live context, where the editor's page is the live row.
+        $liveRecord = $editPage->record;
+        $editPage->record = $this->draftFor($liveRecord, $target);
 
-        $this->ensureDraftExists($editPage->record, $target);
+        try {
+            WorkspaceContext::runWith($target, function () use ($editPage): void {
+                $editPage->save(shouldRedirect: false);
+            });
+        } finally {
+            $editPage->record = $liveRecord;
+        }
 
         Notification::make('saved-as-draft')
             ->title(__('capell-admin::message.saved_as_draft_in', ['workspace' => $target->name]))
@@ -126,20 +137,20 @@ class WorkspacePageDraftHandler
         );
     }
 
-    private function ensureDraftExists(Pageable $record, Workspace $workspace): void
+    private function draftFor(Page $record, Workspace $workspace): Page
     {
-        if (! $record instanceof Page || blank($record->uuid)) {
-            return;
+        if (blank($record->uuid)) {
+            return $record;
         }
 
-        $draftExists = Page::query()
+        $draft = Page::query()
             ->withoutGlobalScopes()
             ->where('uuid', $record->uuid)
             ->where('workspace_id', $workspace->id)
-            ->exists();
+            ->first();
 
-        if ($draftExists) {
-            return;
+        if ($draft instanceof Page) {
+            return $draft;
         }
 
         $live = Page::query()
@@ -149,10 +160,12 @@ class WorkspacePageDraftHandler
             ->first();
 
         if (! $live instanceof Page) {
-            return;
+            return $record;
         }
 
-        (new CopyOnWriteAction)->cloneForEdit($live, $workspace);
+        $clone = (new CopyOnWriteAction)->cloneForEdit($live, $workspace);
+
+        return $clone instanceof Page ? $clone : $record;
     }
 
     private function createDraftWorkspace(EditPage $editPage, AuthenticatedUser $user): Workspace

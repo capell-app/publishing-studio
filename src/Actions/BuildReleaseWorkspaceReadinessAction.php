@@ -13,6 +13,7 @@ use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Rebaser;
 use Capell\PublishingStudio\ReleaseWindowGuard;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -29,6 +30,8 @@ final class BuildReleaseWorkspaceReadinessAction
         Workspace $workspace,
         ?int $workspaceRowCount = null,
         bool $canBypassReleaseWindow = false,
+        bool $allowPendingReview = false,
+        ?CarbonImmutable $effectiveAt = null,
     ): ReleaseWorkspaceReadinessData {
         $blockingIssues = [];
         $workspaceRowCount ??= $this->countWorkspaceRows($workspace);
@@ -37,13 +40,14 @@ final class BuildReleaseWorkspaceReadinessAction
             $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.empty_release');
         }
 
-        if ($workspace->status !== WorkspaceStatusEnum::Approved && $workspace->status !== WorkspaceStatusEnum::Scheduled) {
+        if ($workspace->status !== WorkspaceStatusEnum::Approved && $workspace->status !== WorkspaceStatusEnum::Scheduled
+            && ! ($allowPendingReview && in_array($workspace->status, [WorkspaceStatusEnum::Open, WorkspaceStatusEnum::InReview], true))) {
             $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.not_approved', [
                 'status' => $workspace->status->getLabel(),
             ]);
         }
 
-        if ($workspace->embargo_until !== null && $workspace->embargo_until->isFuture()) {
+        if ($workspace->embargo_until !== null && $workspace->embargo_until->greaterThan($effectiveAt ?? CarbonImmutable::now())) {
             $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.embargoed', [
                 'datetime' => $workspace->embargo_until->toDateTimeString(),
             ]);
@@ -51,7 +55,7 @@ final class BuildReleaseWorkspaceReadinessAction
 
         $releaseWindowGuard = new ReleaseWindowGuard;
 
-        if (! $releaseWindowGuard->isOpen() && ! $canBypassReleaseWindow) {
+        if (! $releaseWindowGuard->isOpen($effectiveAt) && ! $canBypassReleaseWindow) {
             $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.release_window_closed');
         }
 
@@ -64,6 +68,10 @@ final class BuildReleaseWorkspaceReadinessAction
         }
 
         $rebaseReport = resolve(Rebaser::class)->analyse($workspace);
+
+        if ($workspace->isStale()) {
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.stale_base');
+        }
 
         if ($rebaseReport->hasConflicts()) {
             $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.stale_conflicts', [

@@ -312,6 +312,10 @@ it('builds page alerts for draft cache status deleted site and canonical referen
         ->canonicalPage($page)
         ->create();
 
+    $site->delete();
+
+    // Deleting a site withdraws its content, which clears the cached copies, so
+    // the cached copy this alert reports is recorded after the withdrawal.
     CachedModelUrl::query()->create([
         'url' => 'https://example.test/draft',
         'url_hash' => CachedModelUrl::hashUrl('https://example.test/draft'),
@@ -323,8 +327,6 @@ it('builds page alerts for draft cache status deleted site and canonical referen
         'cached_at' => CarbonImmutable::parse('2026-05-20 08:30:00', 'UTC'),
         'last_seen_at' => CarbonImmutable::parse('2026-05-20 08:45:00', 'UTC'),
     ]);
-
-    $site->delete();
 
     $widget = pageAlertsWidgetForCoverage($page->fresh());
     $widget->mount();

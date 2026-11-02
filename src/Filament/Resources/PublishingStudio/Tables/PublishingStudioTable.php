@@ -9,6 +9,11 @@ use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\PublishingStudio\Actions\Dashboard\ScopeWorkspaceReviewQueueAction;
 use Capell\PublishingStudio\Contracts\WorkspaceTableActionContributor;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
@@ -26,6 +31,7 @@ use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\SubmitFo
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\UnscheduleAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\ValidateAction;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardPages;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -33,6 +39,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -41,6 +48,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Override;
 
@@ -65,9 +73,57 @@ class PublishingStudioTable implements TableConfigurator
                     ->indicateUsing(fn (array $data): ?string => filled($data['value'] ?? null)
                         ? __('capell-admin::table.id') . ': ' . $data['value']
                         : null),
+                ...(class_exists(DashboardSiteEvaluator::class) ? [Filter::make('dashboard_scope')
+                    ->schema([
+                        Select::make('site_id')->label(__('capell-admin::form.site'))
+                            ->options(fn (): array => SiteAccess::current()->query(Site::class)->orderBy('name')->pluck('name', 'id')->all()),
+                        Select::make('language')->label(__('capell-admin::form.language'))
+                            ->options(fn (): array => Language::query()->enabled()->orderBy('name')->pluck('name', 'code')->all()),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $siteId = $data['site_id'] ?? null;
+                        $language = $data['language'] ?? null;
+                        if (blank($siteId) && blank($language)) {
+                            return $query;
+                        }
+                        if (($siteId !== null && $siteId !== '' && (! is_numeric($siteId) || (int) $siteId < 1))
+                            || ($language !== null && $language !== '' && ! is_string($language))) {
+                            return $query->whereRaw('1 = 0');
+                        }
+                        $actor = auth()->user();
+                        if (! $actor instanceof Authenticatable) {
+                            return $query->whereRaw('1 = 0');
+                        }
+                        $siteIds = SiteAccess::current()->query(Site::class)
+                            ->when(filled($siteId), fn (Builder $sites): Builder => $sites->whereKey((int) $siteId))
+                            ->pluck('id');
+                        $workspaceIds = [];
+                        foreach ($siteIds as $allowedSiteId) {
+                            if (! is_numeric($allowedSiteId)) {
+                                continue;
+                            }
+                            $items = resolve(DashboardSiteEvaluator::class)->run($actor, (int) $allowedSiteId, fn (): array => resolve(WorkspaceDashboardPages::class)->forSite($actor, (int) $allowedSiteId, filled($language) ? $language : null));
+                            foreach ($items as $item) {
+                                $workspaceIds[] = $item['workspace']->id;
+                            }
+                        }
+
+                        return $query->whereIn('id', array_unique($workspaceIds));
+                    })] : []),
                 SelectFilter::make('status')
                     ->label(__('capell-admin::table.status'))
                     ->options(WorkspaceStatusEnum::class),
+                SelectFilter::make('review_assignment')
+                    ->label(__('capell-publishing-studio::workspace.dashboard_review_assignment'))
+                    ->options([
+                        'assigned' => __('capell-publishing-studio::workspace.dashboard_assigned_reviews'),
+                        'shared' => __('capell-publishing-studio::workspace.dashboard_shared_reviews'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => ScopeWorkspaceReviewQueueAction::run(
+                        $query,
+                        auth()->user(),
+                        is_string($data['value'] ?? null) ? $data['value'] : '',
+                    )),
                 SelectFilter::make('kind')
                     ->label(__('capell-publishing-studio::workspace.kind_label'))
                     ->options(WorkspaceKindEnum::class),

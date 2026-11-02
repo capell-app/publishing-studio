@@ -175,6 +175,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 ### Policies
 
+- `PreviewLinkPolicy`
 - `WorkspacePolicy`
 
 ### Extension contracts
@@ -200,6 +201,7 @@ Screenshot contract: `docs/screenshots.json`.
 
 - `BuildEditorialCalendarEventsAction`
 - `BuildEditorialTimelineAction`
+- `BuildPreviewLinkUrlAction`
 - `BuildPublishReadinessAction`
 - `BuildPublishingRevisionChangeSetAction`
 - `BuildReleaseWorkspaceReadinessAction`
@@ -213,11 +215,14 @@ Screenshot contract: `docs/screenshots.json`.
 - `CreateRecordDraftWorkspaceAction`
 - `CreateSchedulerIcalTokenAction`
 - `BuildContentHealthAction`
+- `BuildDashboardApprovalsAction`
+- `BuildDashboardWorkAction`
 - `BuildMyWorkQueueAction`
 - `BuildRecentlyPublishedAction`
 - `BuildSiteStatsAction`
 - `BuildWorkspaceActivityAction`
 - `BuildWorkspaceMergeHistoryAction`
+- `ScopeWorkspaceReviewQueueAction`
 - `BuildActivityTrailQueryAction`
 - `BuildContentSchedulerEventsAction`
 - `BuildScheduledPublishingQueryAction`
@@ -346,6 +351,7 @@ Screenshot contract: `docs/screenshots.json`.
 - `packages/publishing-studio/resources/views/livewire/header/workspace-switcher.blade.php`
 - `packages/publishing-studio/resources/views/livewire/publish-status-panel.blade.php`
 - `packages/publishing-studio/resources/views/livewire/release-workspace-summary-panel.blade.php`
+- `packages/publishing-studio/resources/views/preview-links/renewed.blade.php`
 - `packages/publishing-studio/resources/views/widgets/content-scheduler-calendar.blade.php`
 - `packages/publishing-studio/resources/views/widgets/workspace-activity.blade.php`
 - `packages/publishing-studio/resources/views/widgets/workspace-merge-history.blade.php`
@@ -365,7 +371,7 @@ Screenshot contract: `docs/screenshots.json`.
 - Required packages: `capell-app/admin`, `capell-app/core`, `capell-app/html-cache`, `capell-app/migration-assistant`, `capell-app/navigation`.
 - Admin navigation: declares `admin-page: ActivityTrailPageContribution`, `admin-page: PublishingWorkflowPageContribution`, `admin-page: ScheduledPublishingPageContribution`, `admin-page: StaleDraftsPageContribution`, `admin-resource: PublishingStudioAdminResourcesContribution`; each Filament page or resource controls its own navigation visibility.
 - Admin/editor extensions: `dashboard-widget: PublishingStudioDashboardFilamentWidgetsContribution`, `overview-stat: ContentSchedulerOverviewStatsContribution`, `workflow-attention: BuildPublishingWorkflowAttentionItemsAction`.
-- Permissions: `submit_workspace_for_approval`, `approve_workspace`, `publish_workspace`, `rollback_workspace`, `publish_outside_release_window`, `View:ActivityTrailPage`, `View:PublishingWorkflowPage`, `View:ScheduledPublishingPage`, `View:StaleDraftsPage`; Shield-generated page permissions for `Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage`, `Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage`, `Capell\PublishingStudio\Filament\Pages\StaleDraftsPage` (names and grants depend on host Shield configuration); access also governed by package policies: `WorkspacePolicy`.
+- Permissions: `submit_workspace_for_approval`, `approve_workspace`, `publish_workspace`, `rollback_workspace`, `publish_outside_release_window`, `View:ActivityTrailPage`, `View:PublishingWorkflowPage`, `View:ScheduledPublishingPage`, `View:StaleDraftsPage`; Shield-generated page permissions for `Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage`, `Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage`, `Capell\PublishingStudio\Filament\Pages\StaleDraftsPage` (names and grants depend on host Shield configuration); access also governed by package policies: `PreviewLinkPolicy`, `WorkspacePolicy`.
 - Public routes: loads `routes/web.php`; registers `PublishingStudioRoutesContribution`.
 - Database changes: package migrations are declared.
 - Config: `config/publishing-studio.php`.

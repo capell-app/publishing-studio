@@ -3,6 +3,20 @@
 declare(strict_types=1);
 
 return [
+    'dashboard_readiness_blocked' => 'Publication checks need attention',
+    'dashboard_missed_review' => 'Review was not completed before the planned publication.',
+    'dashboard_publish_failed' => 'The scheduled publication failed.',
+    'dashboard_activity_published' => 'published',
+    'dashboard_not_submitted' => 'Not submitted for review',
+    'dashboard_awaiting_review' => 'Awaiting review',
+    'dashboard_activity_submitted' => 'submitted for review',
+    'dashboard_activity_approved' => 'approved',
+    'dashboard_activity_rejected' => 'rejected',
+    'dashboard_activity_changes_requested' => 'requested changes to',
+    'dashboard_unknown_submitter' => 'Submitter unavailable',
+    'dashboard_review_assignment' => 'Review assignment',
+    'dashboard_assigned_reviews' => 'Assigned to you',
+    'dashboard_shared_reviews' => 'Available to your team',
     'cache_clear_queued' => 'Cache clear queued. Cached pages may still be served until it finishes.',
     'actions' => [
         'preview_modal' => 'Preview in modal',
@@ -95,6 +109,7 @@ return [
             'release_window_closed' => 'Release window is currently closed.',
             'subscriber_blocked' => 'A publishing subscriber blocked this release.',
             'url_collision' => 'URL collision: :url.',
+            'stale_base' => 'The workspace is based on an older version. Rebase it before publishing.',
             'stale_conflicts' => ':count stale workspace conflicts need review.',
         ],
     ],

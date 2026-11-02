@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace Capell\PublishingStudio\Tests;
+
 use Capell\Core\Contracts\Extensions\ChecksExtensionHealth;
 use Capell\Core\Contracts\Extensions\ExtensionContribution;
 use Capell\Core\Contracts\Extensions\RegistersExtensionSetting;
@@ -28,6 +30,7 @@ use Capell\PublishingStudio\Manifest\PublishingWorkflowPageContribution;
 use Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution;
 use Capell\PublishingStudio\Manifest\ScheduledPublishingPageContribution;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
+use RuntimeException;
 
 it('declares the publishing workflow as manifest contributions', function (): void {
     $manifest = publishingStudioLifecycleManifest();
