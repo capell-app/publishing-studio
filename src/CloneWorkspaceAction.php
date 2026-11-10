@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Exception;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,6 +61,7 @@ class CloneWorkspaceAction
 
             if ($options->copyDrafts) {
                 $this->copyDraftableRows($source, $clone);
+                new WorkspaceForkRevisions()->copy($source, $clone);
             }
 
             // Dispatch afterClone event

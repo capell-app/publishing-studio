@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Models;
 
+use Capell\Core\Concerns\HasCapellTable;
 use Capell\PublishingStudio\Database\Factories\WorkspaceApprovalFactory;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 use Carbon\CarbonImmutable;
@@ -31,6 +32,8 @@ use Override;
  */
 class WorkspaceApproval extends Model
 {
+    use HasCapellTable;
+
     /** @use HasFactory<WorkspaceApprovalFactory> */
     use HasFactory;
 

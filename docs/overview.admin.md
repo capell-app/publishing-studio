@@ -6,8 +6,8 @@ The package keeps coordinated Page changes away from the live site until they ha
 
 ## Where to work
 
-- **Publishing Workflow** is the command centre for open drafts, review work, schedules, publishing risks, history, and recovery queues.
-- **Publishing Studio** lists active workspaces under **Open**, **In review**, **Approved**, and **Scheduled** tabs. Workspace actions include compare, validate, submit, approve, request changes, reject, schedule, preview, and publish when the current state and permissions allow them.
+- **Publishing Studio** is the command centre for open drafts, review work, schedules, publishing risks, history, and recovery queues.
+- **Workspaces** lists active workspaces under **Open**, **In review**, **Approved**, and **Scheduled** tabs. Workspace actions include compare, validate, submit, approve, request changes, reject, schedule, preview, and publish when the current state and permissions allow them.
 - **Content Scheduler** shows page visibility dates and durable workspace events. Use its **Failed**, **Stuck**, and **Blocked** quick filters when a timed action has not completed.
 - **Preview Links** shows the workspace, issuer, expiry, status, and open count for links already issued from a workspace.
 - **Stale Drafts** lists Open or In review workspaces untouched for at least 14 days by default. You can change the threshold, request review in bulk, or discard eligible drafts.
@@ -17,7 +17,7 @@ The package keeps coordinated Page changes away from the live site until they ha
 
 The normal package installation publishes and runs the migrations, then creates three additive roles:
 
-- `workspace_editor` can submit work and open the Publishing Workflow and Stale Drafts pages.
+- `workspace_editor` can submit work and open the Publishing Studio and Stale Drafts pages.
 - `workspace_reviewer` also receives `approve_workspace`, which covers approval, rejection, and change requests.
 - `workspace_release_manager` also receives publish, rollback, release-window bypass, and Content Scheduler permissions.
 
@@ -59,7 +59,7 @@ Treat the URL as sensitive and revoke it when review ends. The token is encrypte
 
 ## Roll back and remove old work
 
-The **Rollback-ready versions** item in Publishing Workflow is a recovery queue, not a standalone version-selection screen. Full-release rollback support is permission-gated and immediate when a host exposes the workspace action: it requires confirmation and a reason, targets the published version immediately preceding that workspace's version, and restores the whole registered manifest atomically. Content introduced after the target version is removed. The action refuses an unpublished, already-live, empty, or incomplete target before changing live data.
+The **Rollback-ready versions** item in Publishing Studio is a recovery queue, not a standalone version-selection screen. Full-release rollback support is permission-gated and immediate when a host exposes the workspace action: it requires confirmation and a reason, targets the published version immediately preceding that workspace's version, and restores the whole registered manifest atomically. Content introduced after the target version is removed. The action refuses an unpublished, already-live, empty, or incomplete target before changing live data.
 
 The package's current Workspace resource lists active states only, so do not assume published workspaces are available there for one-click full-release rollback. Capell Admin **Page History** compares immutable page revisions and offers a permission-controlled, validated Page restore that appends to history. Publishing Studio adds coordinated publishing and full-release recovery on top of that; confirm that your host application exposes the full-release action before relying on Publishing Studio for incident recovery.
 

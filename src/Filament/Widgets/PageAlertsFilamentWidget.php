@@ -16,6 +16,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Contracts\Blueprintable;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\TableName;
 use Capell\HtmlCache\Actions\ClearCachedUrlsForModelAction;
 use Capell\HtmlCache\Models\CachedModelUrl;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
@@ -47,19 +48,16 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
     public function clearCacheAction(): Action
     {
         return Action::make('clearCache')
-            ->label(__('capell-admin::button.clear_cache'))
-            ->icon('heroicon-c-trash')
+            ->label(__('capell-publishing-studio::workspace.refresh_page_for_visitors'))
+            ->icon('heroicon-o-arrow-path')
             ->color('warning')
             ->link()
             ->size(Size::Small)
+            ->visible(fn (): bool => self::hasHtmlCacheIntegration() && $this->pageRecord() instanceof Page)
             ->action(function (): void {
                 $record = $this->pageRecord();
 
-                if (! $record instanceof Page) {
-                    return;
-                }
-
-                if (! self::hasHtmlCacheIntegration()) {
+                if (! $record instanceof Page || ! self::hasHtmlCacheIntegration()) {
                     return;
                 }
 
@@ -252,7 +250,7 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
     private static function hasHtmlCacheIntegration(): bool
     {
         return CapellCore::isPackageInstalled('capell-app/html-cache')
-            && Schema::hasTable('cached_model_urls')
+            && Schema::hasTable(TableName::resolve('cached_model_urls'))
             && class_exists(CachedModelUrl::class)
             && class_exists(ClearCachedUrlsForModelAction::class);
     }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -10,14 +11,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('publishing_scheduler_events', function (Blueprint $table): void {
+        Schema::create(TableName::resolve('publishing_scheduler_events'), function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('event_type', 64);
             $table->string('state', 64)->default('scheduled');
             $table->string('source_type', 128);
             $table->unsignedBigInteger('source_id');
-            $table->foreignId('workspace_id')->nullable()->constrained('workspaces')->nullOnDelete();
+            $table->foreignId('workspace_id')->nullable()->constrained(TableName::resolve('workspaces'))->nullOnDelete();
             $table->unsignedBigInteger('site_id')->nullable()->index();
             $table->unsignedBigInteger('owner_id')->nullable()->index();
             $table->string('owner_type', 128)->nullable();
@@ -41,14 +42,14 @@ return new class extends Migration
 
             $table->index(['state', 'scheduled_for']);
             $table->index(['event_type', 'state', 'scheduled_for']);
-            $table->index(['workspace_id', 'event_type', 'scheduled_for'], 'pub_sched_events_workspace_type_for_idx');
+            $table->index(['workspace_id', 'event_type', 'scheduled_for'], TableName::namedIndex('publishing_scheduler_events', 'pub_sched_events_workspace_type_for_idx'));
             $table->index(['site_id', 'state', 'scheduled_for']);
             $table->index(['source_type', 'source_id']);
         });
 
-        Schema::create('publishing_scheduler_deliveries', function (Blueprint $table): void {
+        Schema::create(TableName::resolve('publishing_scheduler_deliveries'), function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('scheduler_event_id')->constrained('publishing_scheduler_events')->cascadeOnDelete();
+            $table->foreignId('scheduler_event_id')->constrained(TableName::resolve('publishing_scheduler_events'))->cascadeOnDelete();
             $table->string('state', 64)->default('pending');
             $table->string('recipient_type', 128);
             $table->unsignedBigInteger('recipient_id');
@@ -60,10 +61,10 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['scheduler_event_id', 'state']);
-            $table->index(['recipient_type', 'recipient_id'], 'pub_sched_deliveries_recipient_idx');
+            $table->index(['recipient_type', 'recipient_id'], TableName::namedIndex('publishing_scheduler_deliveries', 'pub_sched_deliveries_recipient_idx'));
         });
 
-        Schema::create('publishing_scheduler_ical_tokens', function (Blueprint $table): void {
+        Schema::create(TableName::resolve('publishing_scheduler_ical_tokens'), function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->string('token_hash', 128)->unique();
@@ -82,8 +83,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('publishing_scheduler_ical_tokens');
-        Schema::dropIfExists('publishing_scheduler_deliveries');
-        Schema::dropIfExists('publishing_scheduler_events');
+        Schema::dropIfExists(TableName::resolve('publishing_scheduler_ical_tokens'));
+        Schema::dropIfExists(TableName::resolve('publishing_scheduler_deliveries'));
+        Schema::dropIfExists(TableName::resolve('publishing_scheduler_events'));
     }
 };

@@ -93,6 +93,12 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
+        // The registry is process-wide static state, but every application boot repeats the
+        // registrations: start each boot clean so models registered by an application booted
+        // earlier in this process (a sharded test run) never leak into this one. Other packages
+        // register their draftables while booting, after every provider has registered.
+        WorkspaceRegistry::reset();
+
         $this->mergeConfigFrom(__DIR__ . '/../../config/publishing-studio.php', 'capell.publishing-studio');
 
         $this->app->register(AdminServiceProvider::class);
@@ -365,7 +371,12 @@ final class PublishingStudioServiceProvider extends ServiceProvider
         // Translation is registered AFTER Page so that Publisher processes Page first
         // during publish. Page's finalizeOnPublish retargets and deletes conflicting
         // live translations before Translation rows are flipped to workspace_id = 0.
-        $this->registerDraftableModel(Translation::class);
+        // Translations have no uuid; the unique key identifies the live row a
+        // workspace translation replaces (inline-editor approvals fork only
+        // the translation, not the page).
+        if (! WorkspaceRegistry::isRegistered(Translation::class)) {
+            WorkspaceRegistry::register(Translation::class, naturalKey: ['language_id', 'translatable_type', 'translatable_id']);
+        }
 
         return $this;
     }

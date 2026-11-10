@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Actions\Workflow;
 use Aimeos\Nestedset\QueryBuilder;
 use Capell\Admin\Support\SiteScope;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildStaleDraftsQueryAction;
 use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowActionData;
 use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowPanelData;
@@ -380,7 +381,7 @@ final class BuildPublishingWorkflowCommandCenterAction
 
     private function reviewReminderCount(?Authenticatable $user): int
     {
-        if (! WorkspaceSchema::hasTable('publishing_scheduler_events')) {
+        if (! WorkspaceSchema::hasTable(TableName::resolve('publishing_scheduler_events'))) {
             return 0;
         }
 

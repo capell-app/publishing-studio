@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions;
 
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Models\SchedulerEvent;
@@ -83,7 +84,7 @@ final class RunDueSchedulerEventsAction
 
     private function syncLegacyDueEvents(int $limit, bool $includePublish): void
     {
-        if (! WorkspaceSchema::hasWorkspaceTable() || ! Schema::hasTable('publishing_scheduler_events')) {
+        if (! WorkspaceSchema::hasWorkspaceTable() || ! Schema::hasTable(TableName::resolve('publishing_scheduler_events'))) {
             return;
         }
 
@@ -111,12 +112,12 @@ final class RunDueSchedulerEventsAction
                 ->whereNotExists(function (QueryBuilder $query) use ($column, $type, $workspaceMorphClass): void {
                     $query
                         ->selectRaw('1')
-                        ->from('publishing_scheduler_events')
-                        ->where('publishing_scheduler_events.source_type', $workspaceMorphClass)
-                        ->whereColumn('publishing_scheduler_events.source_id', 'workspaces.id')
-                        ->where('publishing_scheduler_events.event_type', $type->value)
-                        ->whereColumn('publishing_scheduler_events.scheduled_for', 'workspaces.' . $column)
-                        ->where('publishing_scheduler_events.state', '!=', SchedulerEventStateEnum::Cancelled->value);
+                        ->from(TableName::resolve('publishing_scheduler_events'))
+                        ->where(TableName::resolve('publishing_scheduler_events') . '.source_type', $workspaceMorphClass)
+                        ->whereColumn(TableName::resolve('publishing_scheduler_events') . '.source_id', TableName::resolve('workspaces') . '.id')
+                        ->where(TableName::resolve('publishing_scheduler_events') . '.event_type', $type->value)
+                        ->whereColumn(TableName::resolve('publishing_scheduler_events') . '.scheduled_for', TableName::resolve('workspaces') . '.' . $column)
+                        ->where(TableName::resolve('publishing_scheduler_events') . '.state', '!=', SchedulerEventStateEnum::Cancelled->value);
                 })
                 ->orderBy($column)
                 ->limit($remaining)

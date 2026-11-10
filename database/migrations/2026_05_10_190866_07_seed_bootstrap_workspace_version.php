@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -18,17 +19,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (! Schema::hasTable('versions')) {
+        if (! Schema::hasTable(TableName::resolve('versions'))) {
             return;
         }
 
-        if (DB::table('versions')->where('is_live', true)->exists()) {
+        if (DB::table(TableName::resolve('versions'))->where('is_live', true)->exists()) {
             return;
         }
 
         $now = now();
 
-        DB::table('versions')->insert([
+        DB::table(TableName::resolve('versions'))->insert([
             'uuid' => (string) Str::uuid(),
             'number' => 1,
             'name' => 'Bootstrap',
@@ -46,11 +47,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (! Schema::hasTable('versions')) {
+        if (! Schema::hasTable(TableName::resolve('versions'))) {
             return;
         }
 
-        DB::table('versions')
+        DB::table(TableName::resolve('versions'))
             ->where('name', 'Bootstrap')
             ->where('number', 1)
             ->delete();

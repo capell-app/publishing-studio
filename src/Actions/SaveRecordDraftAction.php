@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Actions;
 use Capell\PublishingStudio\Data\SavedRecordDraftData;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\RecordUuidResolver;
+use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
@@ -33,16 +34,25 @@ final class SaveRecordDraftAction
     ): SavedRecordDraftData {
         $workspace ??= CreateRecordDraftWorkspaceAction::run($record, $user);
 
-        $draft = DB::transaction(function () use ($record, $data, $workspace, $saveRelationships): Model {
+        $forkedFromLive = (int) $record->getAttribute('workspace_id') === 0;
+
+        $draft = DB::transaction(function () use ($record, $data, $workspace, $saveRelationships, $forkedFromLive): Model {
             $draft = $this->resolveDraft($record, $workspace);
             $draft->fill($data);
             $draft->save();
+
+            // Record the live row's state at fork time so publishing can detect
+            // live edits made afterwards. The first fork wins, so re-saving an
+            // existing draft keeps the original baseline.
+            if ($forkedFromLive) {
+                new WorkspaceForkRevisions()->recordFork($record, $workspace);
+            }
 
             if ($saveRelationships !== null) {
                 $saveRelationships($draft, $workspace);
             }
 
-            if ((int) $record->getAttribute('workspace_id') === 0) {
+            if ($forkedFromLive) {
                 DB::table($record->getTable())
                     ->where($record->getKeyName(), $record->getKey())
                     ->where('workspace_id', 0)

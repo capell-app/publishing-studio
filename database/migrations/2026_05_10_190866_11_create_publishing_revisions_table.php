@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -10,13 +11,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('publishing_revisions', function (Blueprint $table): void {
+        Schema::create(TableName::resolve('publishing_revisions'), function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->morphs('revisionable');
             $table->string('revisionable_uuid')->nullable()->index();
-            $table->foreignId('workspace_id')->nullable()->constrained('workspaces')->nullOnDelete();
-            $table->foreignId('version_id')->nullable()->constrained('versions')->nullOnDelete();
+            $table->foreignId('workspace_id')->nullable()->constrained(TableName::resolve('workspaces'))->nullOnDelete();
+            $table->foreignId('version_id')->nullable()->constrained(TableName::resolve('versions'))->nullOnDelete();
             $table->unsignedBigInteger('version')->index();
             $table->string('event_type', 32)->index();
             $table->json('before_payload')->nullable();
@@ -25,7 +26,7 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->timestamps();
 
-            $table->index(['revisionable_type', 'revisionable_uuid', 'version'], 'publishing_revisions_type_uuid_version_idx');
+            $table->index(['revisionable_type', 'revisionable_uuid', 'version'], TableName::namedIndex('publishing_revisions', 'publishing_revisions_type_uuid_version_idx'));
             $table->index(['workspace_id', 'event_type']);
             $table->index(['version_id', 'event_type']);
         });
@@ -33,6 +34,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('publishing_revisions');
+        Schema::dropIfExists(TableName::resolve('publishing_revisions'));
     }
 };

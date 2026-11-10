@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Models;
 
+use Capell\Core\Concerns\HasCapellTable;
 use Capell\Core\Models\Concerns\HasUserstamps;
 use Capell\Core\Models\Contracts\Userstampable;
 use Capell\Core\Support\Activity\ActivityLogCompat;
@@ -64,6 +65,8 @@ use Override;
  */
 class Workspace extends Model implements Userstampable
 {
+    use HasCapellTable;
+
     /** @use HasFactory<WorkspaceFactory> */
     use HasFactory;
 

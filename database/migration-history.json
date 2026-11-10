@@ -1,0 +1,92 @@
+{
+    "create_preview_links_table": {
+        "names": [
+            "2026_05_10_190866_01_create_preview_links_table"
+        ],
+        "sha256": [
+            "787d9247b3ee8c45643b6a160a8372f78222fbc558d65bbcefde010a097cd4e0",
+            "c58bd3255155a842d7806732498ab5e2389f3e99abf8e0073346e66fb6e03405"
+        ]
+    },
+    "create_publishing-studio_table": {
+        "names": [
+            "2026_04_20_000001_create_publishing-studio_table",
+            "2026_05_10_190866_02_create_publishing-studio_table"
+        ],
+        "sha256": [
+            "4281b89239691bc7691ba2491e987e327f9f61bc0581794e6bbd9f58d7d60318",
+            "6c6dc3774795e74db76c72b4af355f1e3664bb1db4d47c328fceac90885adaeb",
+            "f86438d6b5718d4c5a3611ec2c68e4493a3beda16d06c2b7117014918d69e3b3"
+        ]
+    },
+    "create_publishing_revisions_table": {
+        "names": [
+            "2026_05_10_190866_11_create_publishing_revisions_table"
+        ],
+        "sha256": [
+            "418e8335d974d966241d3c95a42df0aa55d17366765b3a2ab3eaba10319246c0",
+            "50261d1302e0effbc436ea6b52216d2271e76a19b2e2a19d8f70b13dedf16320"
+        ]
+    },
+    "create_publishing_scheduler_tables": {
+        "names": [
+            "2026_05_10_190866_12_create_publishing_scheduler_tables"
+        ],
+        "sha256": [
+            "284db71c7e623da205296d11943f81950bdabe62d4433851d648275a6f556edf",
+            "ad180927c1b020b0626bd5c50ba96bf4b627ad53dac7f03f5d258bc331963c1b",
+            "c89686de7444986f3dbd2daf299479260dd8dd566edf1269bf0a70ba26605c08"
+        ]
+    },
+    "create_versions_table": {
+        "names": [
+            "2026_04_20_000002_create_versions_table",
+            "2026_05_10_190866_03_create_versions_table"
+        ],
+        "sha256": [
+            "484255ad48597cdc34066c3c29e74f110a0ab934cbffaca27b269ad4fe2a61a6",
+            "747125ec55e47204cec5824387394be592ca91fd14abe39a6b6296d8fbe588fd",
+            "878e7ef1c3dc3b9e22eb1a2eb183e334026938d5da1e422f7e394effdbdf66c4",
+            "8d4ec3e70ab46eabf8ecc451f47267eacd24f7c7555656841de834a93a6d4387"
+        ]
+    },
+    "create_workspace_approvals_table": {
+        "names": [
+            "2026_05_10_190866_04_create_workspace_approvals_table"
+        ],
+        "sha256": [
+            "56968a3dfdcb0f890e74035f84f78b53a8e9018895fc72e978f72ea29c9a9807",
+            "8f9bccc0a3d773035c9b20dec76052c34025c6626166c37a24b755902139b192",
+            "97cb7a7b51ccf7f2ec3ef27c78617ff4b0cb21b5b570f4a8981b6b17448b5741"
+        ]
+    },
+    "create_workspace_field_comments_table": {
+        "names": [
+            "2026_05_10_190866_05_create_workspace_field_comments_table"
+        ],
+        "sha256": [
+            "03e154f4b0e1c6683ccd67d5efbd4db8c7eafebca59f6c19d3d9ae772e8ba958",
+            "ae7dc372f65f684bb5adb30882e8b5b95e8d2044c84b312193e34b2a41d03fe5"
+        ]
+    },
+    "create_workspace_fork_revisions_table": {
+        "names": [
+            "2026_11_01_120000_create_workspace_fork_revisions_table"
+        ],
+        "sha256": [
+            "1bbbcb65cf5e131072c85fa0c9514e5e1e9c893c20da62715ba76fbaf2044371",
+            "27c49b5a35047e253582ed52e82d2bb5786ed701479eb9fe3e82658ee67813fd"
+        ]
+    },
+    "create_workspace_review_assignments_table": {
+        "names": [
+            "2026_05_10_190866_06_create_workspace_review_assignments_table"
+        ],
+        "sha256": [
+            "410dc279ad7fe92d673adc36d743ff8fd2e1043f3b2c42915c3ee57674e867ee",
+            "b5327aed2de83caa638058092a49c0a75d4ee2ea647e0daafd7f245517691855",
+            "e15e0573de09a07879afc027402f602102f5bb903ebd9468de05c2ce06afe73d",
+            "ed36d9e460acb90f5be67d7e21f76a8b1e4c2f3a5249f32da07606376ce1c859"
+        ]
+    }
+}

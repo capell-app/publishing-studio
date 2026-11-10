@@ -22,6 +22,7 @@ final class WorkspaceRegistry
     private static array $registered = [];
 
     /**
+     * @param  list<string>  $naturalKey  columns (besides workspace_id) of a unique key a model without a uuid uses to identify its live counterpart
      * @param  class-string<Model>  $modelClass
      * @param  null|callable(Model, Workspace): Model  $cloneUsing
      * @param  null|callable(Model): Model  $finalizeOnPublish
@@ -30,11 +31,13 @@ final class WorkspaceRegistry
         string $modelClass,
         ?callable $cloneUsing = null,
         ?callable $finalizeOnPublish = null,
+        array $naturalKey = [],
     ): void {
         self::$registered[$modelClass] = new RegisteredDraftable(
             modelClass: $modelClass,
             cloneUsing: $cloneUsing,
             finalizeOnPublish: $finalizeOnPublish,
+            naturalKey: $naturalKey,
         );
     }
 

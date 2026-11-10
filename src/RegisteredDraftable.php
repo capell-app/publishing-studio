@@ -20,11 +20,14 @@ final readonly class RegisteredDraftable
      * @param  class-string<Model>  $modelClass
      * @param  null|callable(Model, Workspace): Model  $cloneUsing
      * @param  null|callable(Model): Model  $finalizeOnPublish
+     * @param  list<string>  $naturalKey  unique-key columns (besides workspace_id) that identify the live
+     *                                    counterpart of a model without a uuid; publish replaces that row
      */
     public function __construct(
         public string $modelClass,
         private mixed $cloneUsing,
         private mixed $finalizeOnPublish,
+        public array $naturalKey = [],
     ) {}
 
     /**

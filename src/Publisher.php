@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio;
 
-use Capell\Core\Contracts\Pageable;
+use Capell\Core\Models\Page;
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Actions\InvalidatePublishedWorkspaceFrontendCacheAction;
+use Capell\PublishingStudio\Actions\RecordPublishedPageVersionsAction;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Checks\PublishCheckPipeline;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
@@ -14,12 +16,14 @@ use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Exceptions\EmbargoActiveException;
+use Capell\PublishingStudio\Exceptions\LiveEditConflictException;
 use Capell\PublishingStudio\Exceptions\PublishBlockedByChecksException;
 use Capell\PublishingStudio\Exceptions\ReleaseWindowClosedException;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Exceptions\UrlCollisionException;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Carbon\CarbonImmutable;
 use Exception;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -36,7 +40,8 @@ use Throwable;
  *
  * Steps, all inside a single DB transaction:
  *
- *   1. Assert the workspace is approved and not stale.
+ *   1. Assert the workspace is approved, not stale, and that no live row it
+ *      replaces was edited after the workspace forked it.
  *   2. Collect every workspace-scoped record across registered draftable models.
  *   3. URL collision precheck against live page_urls.
  *   4. Delete the live rows that share a `uuid` with workspace rows (drafts
@@ -51,6 +56,12 @@ use Throwable;
  */
 class Publisher
 {
+    /**
+     * Polymorphic owner columns through which a published row belongs to a
+     * page: translations, page URLs and layout widgets, asset attachments.
+     */
+    private const array PAGE_OWNER_MORPHS = ['translatable', 'pageable', 'related'];
+
     public function __construct(private readonly WorkspaceRegistry $registry = new WorkspaceRegistry) {}
 
     public function publish(
@@ -114,6 +125,13 @@ class Publisher
                 && $lockedLiveId !== null
                 && $workspace->base_version_id < $lockedLiveId, StaleWorkspaceException::class, $workspace, $lockedLiveId);
 
+            // Direct live edits create no Version, so the pointer checks above
+            // cannot see them. Compare each replaced live row with its fork
+            // baseline, holding the rows locked until the flip commits.
+            $liveEditConflicts = new Rebaser($this->registry)->analyse($workspace, lockLive: true);
+
+            throw_if($liveEditConflicts->hasConflicts(), LiveEditConflictException::class, $workspace, $lockedLiveId, $liveEditConflicts->conflicts());
+
             $workspace->status = WorkspaceStatusEnum::Publishing;
             $workspace->save();
 
@@ -144,7 +162,9 @@ class Publisher
                     ->where('workspace_id', $workspace->id)
                     ->get();
 
-                if ($makeLive && $modelInstance instanceof Pageable) {
+                // Every published row, not only pages: a translation, URL or
+                // media row changes the public page that owns it.
+                if ($makeLive) {
                     $publishedModelIds[$modelClass] = array_merge(
                         $publishedModelIds[$modelClass] ?? [],
                         array_map(intval(...), $workspaceRows->modelKeys()),
@@ -183,6 +203,10 @@ class Publisher
 
                             $liveDeleteQuery->delete();
                         }
+                    }
+
+                    if (! $hasUuid && $registeredDraftable->naturalKey !== []) {
+                        $beforePayload = $this->replaceNaturalKeyCounterpart($workspaceRow, $registeredDraftable->naturalKey, $makeLive);
                     }
 
                     $pendingRevisions[] = [
@@ -229,6 +253,13 @@ class Publisher
                 $manifest[$modelClass] = array_map(intval(...), $liveIds);
             }
 
+            if ($makeLive) {
+                RecordPublishedPageVersionsAction::run(
+                    $this->publishedPageUuids($pendingRevisions),
+                    $versionName ?? $workspace->name,
+                );
+            }
+
             if ($makeLive && $currentLive instanceof Version) {
                 $currentLive->is_live = false;
                 $currentLive->save();
@@ -265,6 +296,10 @@ class Publisher
             $workspace->status = WorkspaceStatusEnum::Published;
             $workspace->published_at = CarbonImmutable::now();
             $workspace->save();
+
+            if ($makeLive) {
+                new WorkspaceForkRevisions()->forgetWorkspace($workspace);
+            }
 
             return $newVersion;
         });
@@ -351,12 +386,12 @@ class Publisher
      */
     public function detectUrlCollisions(Workspace $workspace): array
     {
-        if (! $this->tableHasColumn('page_urls', 'workspace_id')) {
+        if (! $this->tableHasColumn(TableName::resolve('page_urls'), 'workspace_id')) {
             return [];
         }
 
-        return DB::table('page_urls as workspace_urls')
-            ->join('page_urls as live_urls', function (JoinClause $join): void {
+        return DB::table(TableName::resolve('page_urls') . ' as workspace_urls')
+            ->join(TableName::resolve('page_urls') . ' as live_urls', function (JoinClause $join): void {
                 $join->on('live_urls.site_id', '=', 'workspace_urls.site_id')
                     ->on('live_urls.language_id', '=', 'workspace_urls.language_id')
                     ->on('live_urls.url', '=', 'workspace_urls.url')
@@ -428,6 +463,38 @@ class Publisher
         return $counts;
     }
 
+    /**
+     * A model without a uuid (translations) is matched to its live row by a
+     * unique key that includes workspace_id. The live row must leave that key
+     * before the flip or the flip violates it, and a soft-deleted row still
+     * holds the key, so it is removed outright. Its state is kept as the
+     * publish revision's before payload. Returns that payload.
+     *
+     * @param  list<string>  $naturalKey
+     * @return array<string, mixed>|null
+     */
+    private function replaceNaturalKeyCounterpart(Model $workspaceRow, array $naturalKey, bool $makeLive): ?array
+    {
+        $query = $workspaceRow::query()->withoutGlobalScopes()->where('workspace_id', 0);
+
+        foreach ($naturalKey as $column) {
+            $query->where($column, $workspaceRow->getAttribute($column));
+        }
+
+        $liveRow = (clone $query)
+            ->when($this->tableHasColumn($workspaceRow->getTable(), 'deleted_at'), fn ($builder) => $builder->whereNull('deleted_at'))
+            ->first();
+        $beforePayload = $liveRow instanceof Model ? RecordPublishingRevisionAction::payloadFor($liveRow) : null;
+
+        if ($makeLive) {
+            DB::table($workspaceRow->getTable())
+                ->whereIn($workspaceRow->getKeyName(), (clone $query)->pluck($workspaceRow->getKeyName()))
+                ->delete();
+        }
+
+        return $beforePayload;
+    }
+
     private function tableHasColumn(string $table, string $column): bool
     {
         return DB::getSchemaBuilder()->hasColumn($table, $column);
@@ -456,5 +523,61 @@ class Publisher
         $key = $record->getKey();
 
         return $key === null ? null : (string) $key;
+    }
+
+    /**
+     * Pages whose content this publish changed: published page rows, plus the
+     * page that owns any other published row (translations, URLs, layout
+     * widgets, asset attachments), since those publishes change the page
+     * without touching its own row. Both the before and after payloads are
+     * read, so removing a page-owned row also counts.
+     *
+     * @param  list<array{revisionable_type: class-string<Model>, revisionable_id: int, revisionable_uuid: string|null, before_payload: array<mixed>|null, after_payload: array<string, mixed>}>  $pendingRevisions
+     * @return list<string>
+     */
+    private function publishedPageUuids(array $pendingRevisions): array
+    {
+        $uuids = [];
+        $pageIds = [];
+        $pageMorph = new Page()->getMorphClass();
+
+        foreach ($pendingRevisions as $pendingRevision) {
+            if (is_a($pendingRevision['revisionable_type'], Page::class, true)) {
+                if (is_string($pendingRevision['revisionable_uuid'])) {
+                    $uuids[] = $pendingRevision['revisionable_uuid'];
+                }
+
+                continue;
+            }
+
+            foreach ([$pendingRevision['after_payload'], $pendingRevision['before_payload'] ?? []] as $payload) {
+                foreach (self::PAGE_OWNER_MORPHS as $morph) {
+                    if (($payload[$morph . '_type'] ?? null) !== $pageMorph) {
+                        continue;
+                    }
+
+                    $owner = $payload[$morph . '_id'] ?? null;
+
+                    if (is_int($owner) || (is_string($owner) && ctype_digit($owner))) {
+                        $pageIds[] = (int) $owner;
+                    } elseif (is_string($owner) && $owner !== '') {
+                        $uuids[] = $owner;
+                    }
+                }
+            }
+        }
+
+        if ($pageIds !== []) {
+            $uuids = [
+                ...$uuids,
+                ...Page::query()->withoutGlobalScopes()->whereKey(array_unique($pageIds))->get(['id', 'uuid'])
+                    ->map(static fn (Page $page): ?string => $page->uuid)
+                    ->filter(static fn (?string $uuid): bool => $uuid !== null && $uuid !== '')
+                    ->values()
+                    ->all(),
+            ];
+        }
+
+        return array_values(array_unique($uuids));
     }
 }

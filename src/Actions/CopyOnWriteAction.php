@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions;
 
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,8 @@ use LogicException;
  *      model events) so the workspace scope hides live behind the clone.
  *   3. For deletes, soft-delete the freshly cloned workspace row so publish
  *      carries the deletion through.
+ *   4. Record the live row's stored state as the fork baseline, so publish
+ *      can refuse to overwrite a live edit made after the fork.
  *
  * Shadow maintenance is a direct DB update on purpose: it keeps observer /
  * activitylog noise off the live row (editors haven't touched live — they
@@ -75,6 +78,7 @@ final readonly class CopyOnWriteAction
 
             $clone->save();
 
+            new WorkspaceForkRevisions()->recordFork($liveRecord, $workspace);
             $this->stampShadow($liveRecord, $workspace);
 
             return $clone;
@@ -107,6 +111,7 @@ final readonly class CopyOnWriteAction
             $clone->save();
             $clone->delete();
 
+            new WorkspaceForkRevisions()->recordFork($liveRecord, $workspace);
             $this->stampShadow($liveRecord, $workspace);
 
             return $clone;

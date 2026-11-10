@@ -17,7 +17,8 @@ return [
     'dashboard_review_assignment' => 'Review assignment',
     'dashboard_assigned_reviews' => 'Assigned to you',
     'dashboard_shared_reviews' => 'Available to your team',
-    'cache_clear_queued' => 'Cache clear queued. Cached pages may still be served until it finishes.',
+    'cache_clear_queued' => 'This page\'s cached copy is being refreshed. Visitors see the new version within a minute.',
+    'refresh_page_for_visitors' => 'Refresh this page for visitors',
     'actions' => [
         'preview_modal' => 'Preview in modal',
         'preview_modal_title' => 'Workspace preview',
@@ -56,7 +57,7 @@ return [
         'system_actor' => 'System',
         'rollback_release_action' => 'Roll back entire release',
         'rollback_release_heading' => 'Roll back release :version?',
-        'rollback_release_description' => 'This affects all published content in the release, including other pages. Content added after this release will be permanently deleted from the live site. A recovery record is created and the previous release remains in history.',
+        'rollback_release_description' => 'This affects all published content in the release, including other pages. Content that later releases published is removed from the live site, and can be restored by rolling forward. Content saved directly on the live site is kept. A recovery record is created and the previous release remains in history.',
         'rollback_release_confirm' => 'Roll back entire release',
         'rollback_release_success' => 'The entire release was rolled back.',
         'rollback_release_failed' => 'The release could not be rolled back.',
@@ -111,6 +112,7 @@ return [
             'url_collision' => 'URL collision: :url.',
             'stale_base' => 'The workspace is based on an older version. Rebase it before publishing.',
             'stale_conflicts' => ':count stale workspace conflicts need review.',
+            'live_edit_conflicts' => ':count records were changed on the live site after this workspace copied them. Review each one and keep your version or take the live version before publishing.',
         ],
     ],
     'user_bridge' => [

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Http\Middleware;
 
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
@@ -147,7 +148,7 @@ final class ResolveWorkspaceContext
             $uuid = $request->query(self::QUERY_PARAM);
             if (is_string($uuid) && $uuid !== '') {
                 $token = $request->query(self::TOKEN_PARAM);
-                $previewLinksAvailable = $this->tableExists('preview_links');
+                $previewLinksAvailable = $this->tableExists(TableName::resolve('preview_links'));
 
                 if (is_string($token) && $token !== '' && $previewLinksAvailable) {
                     $link = PreviewLink::query()->where('token_hash', hash('sha256', $token))->first();

@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Actions;
 use Capell\PublishingStudio\Checks\PublishCheckResult;
 use Capell\PublishingStudio\Data\PublishReadinessData;
 use Capell\PublishingStudio\DryRunReport;
+use Capell\PublishingStudio\Exceptions\LiveEditConflictException;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Exceptions\UrlCollisionException;
 use Capell\PublishingStudio\Models\Workspace;
@@ -59,7 +60,11 @@ final class BuildPublishReadinessAction
             ]);
         }
 
-        if ($report->hasConflicts()) {
+        if ($report->failure instanceof LiveEditConflictException) {
+            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.live_edit_conflicts', [
+                'count' => $report->rebaseReport?->conflictCount() ?? 0,
+            ]);
+        } elseif ($report->hasConflicts()) {
             $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.stale_conflicts', [
                 'count' => $report->rebaseReport?->conflictCount() ?? 0,
             ]);

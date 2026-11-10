@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Actions\DashboardReports;
 
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -160,7 +161,7 @@ final class BuildContentSchedulerEventsAction
         ?string $ownerType,
         int $limit,
     ): Collection {
-        if (! WorkspaceSchema::hasTable('publishing_scheduler_events')) {
+        if (! WorkspaceSchema::hasTable(TableName::resolve('publishing_scheduler_events'))) {
             return collect();
         }
 
@@ -181,7 +182,7 @@ final class BuildContentSchedulerEventsAction
             ->when($ownerId !== null, fn (Builder $query): Builder => $query->where('owner_id', $ownerId))
             ->when($ownerType !== null, fn (Builder $query): Builder => $query->where('owner_type', $ownerType))
             ->orderBy('scheduled_for')
-            ->when(! $state instanceof SchedulerEventStateEnum, fn (Builder $query): Builder => $query->orderByRaw(
+            ->unless($state instanceof SchedulerEventStateEnum, fn (Builder $query): Builder => $query->orderByRaw(
                 'CASE WHEN state IN (?, ?, ?, ?, ?) THEN 0 ELSE 1 END',
                 [
                     SchedulerEventStateEnum::Scheduled->value,

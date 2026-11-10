@@ -23,7 +23,9 @@ class ExitWorkspacePreviewController
     {
         $target = trim($redirect);
 
-        if ($target === '' || str_starts_with($target, '//') || str_starts_with($target, '\\')) {
+        // Browsers read a backslash as a slash and drop control characters, so
+        // "/\host" and "/\t/host" are scheme-relative jumps to another host.
+        if ($target === '' || str_starts_with($target, '//') || str_contains($target, '\\') || preg_match('/[\x00-\x1F\x7F]/', $target) === 1) {
             return '/';
         }
 

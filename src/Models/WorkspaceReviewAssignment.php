@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Models;
 
+use Capell\Core\Concerns\HasCapellTable;
 use Capell\PublishingStudio\Database\Factories\WorkspaceReviewAssignmentFactory;
 use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
 use Carbon\CarbonImmutable;
@@ -33,6 +34,8 @@ use Override;
  */
 class WorkspaceReviewAssignment extends Model
 {
+    use HasCapellTable;
+
     /** @use HasFactory<WorkspaceReviewAssignmentFactory> */
     use HasFactory;
 

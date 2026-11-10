@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Models;
 
+use Capell\Core\Concerns\HasCapellTable;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -38,6 +39,8 @@ use Override;
  */
 class PublishingRevision extends Model
 {
+    use HasCapellTable;
+
     /** @use HasFactory<Factory<static>> */
     use HasFactory;
 

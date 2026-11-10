@@ -24,6 +24,7 @@ return new class extends Migration
                 continue;
             }
 
+            // capell-security-scan: dynamic-table the table comes from this migration's list of external tables that gain a workspace id
             Schema::table($tableName, function (Blueprint $table) use ($tableName): void {
                 if (! Schema::hasColumn($tableName, 'workspace_id')) {
                     $table->unsignedBigInteger('workspace_id')->default(0)->index();
@@ -43,6 +44,7 @@ return new class extends Migration
                 continue;
             }
 
+            // capell-security-scan: dynamic-table the table comes from this migration's list of external tables that gain a workspace id
             Schema::table($tableName, function (Blueprint $table) use ($tableName): void {
                 if (Schema::hasColumn($tableName, 'shadowed_by_workspace_id')) {
                     $table->dropIndex([sprintf('%s_shadowed_by_workspace_id_index', $tableName)]);

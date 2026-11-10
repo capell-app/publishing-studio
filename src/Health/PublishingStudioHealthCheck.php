@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Health;
 
 use Capell\Core\Contracts\Extensions\ChecksExtensionHealth;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Checks\PublishCheck;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Config;
@@ -96,7 +97,7 @@ final class PublishingStudioHealthCheck implements ChecksExtensionHealth
     public function missingTables(): array
     {
         return array_values(array_filter(
-            self::REQUIRED_TABLES,
+            array_map(TableName::resolve(...), self::REQUIRED_TABLES),
             static fn (string $tableName): bool => ! Schema::hasTable($tableName),
         ));
     }

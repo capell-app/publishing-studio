@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Support;
 
+use Capell\Core\Support\TableName;
 use Capell\MigrationAssistant\Contracts\PageCollisionDetector;
 use Capell\MigrationAssistant\Data\PageReviewRow;
 use Illuminate\Support\Facades\DB;
@@ -13,14 +14,14 @@ final class PublishingStudioPageUrlCollisionDetector implements PageCollisionDet
 {
     public function detect(array $urls, ?int $resolvedSiteId): array
     {
-        $hasWorkspaceId = Schema::hasColumn('page_urls', 'workspace_id');
+        $hasWorkspaceId = Schema::hasColumn(TableName::resolve('page_urls'), 'workspace_id');
 
         foreach ($urls as $urlData) {
             $url = $urlData['url'];
             $siteId = $urlData['site_id'] ?? $resolvedSiteId;
             $languageId = $urlData['language_id'];
 
-            $query = DB::table('page_urls')
+            $query = DB::table(TableName::resolve('page_urls'))
                 ->where('url', $url)
                 ->whereNull('deleted_at');
 

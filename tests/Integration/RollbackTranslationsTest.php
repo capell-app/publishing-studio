@@ -199,7 +199,9 @@ it('restores covered and inherited translations through a complete release rollb
                     ->and($translation->content)->toBe('Baseline copy');
             }
 
-            expect(Translation::query()->withoutGlobalScopes()->whereIn('id', array_diff($newTranslationIds, $baselineIds))->exists())->toBeFalse()
+            // Rows the undone release put live leave live but stay recoverable for a roll-forward.
+            expect(Translation::query()->withoutGlobalScopes()->whereIn('id', array_diff($newTranslationIds, $baselineIds))->whereNull('deleted_at')->exists())->toBeFalse()
+                ->and(Translation::query()->withoutGlobalScopes()->whereIn('id', array_diff($newTranslationIds, $baselineIds))->whereNotNull('deleted_at')->exists())->toBeTrue()
                 ->and(PageUrl::query()->withoutGlobalScopes()->whereIn('id', $baselineUrls)->pluck('pageable_id')->unique()->all())->toBe([$baselinePage->id])
                 ->and(PublishingRevision::query()->where('version_id', $rollback->id)->where('event_type', PublishingRevisionEventEnum::Restored->value)->exists())->toBeTrue()
                 ->and(PublishingRevision::query()->where('version_id', $rollback->id)

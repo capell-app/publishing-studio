@@ -1,4 +1,4 @@
-# PublishingStudio Publishing Workflow
+# Publishing Studio publishing workflow
 
 This focused guide extends [Overview](overview.md) for the PublishingStudio package.
 

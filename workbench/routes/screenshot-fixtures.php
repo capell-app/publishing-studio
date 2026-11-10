@@ -23,10 +23,11 @@ Route::middleware(['web', 'auth'])->get(
 resolve(Factory::class)->addNamespace('capell-screenshot-publishing-studio', __DIR__ . '/../resources/views');
 Livewire::component('capell-screenshot-publishing-approval-history', PublishingApprovalHistoryScreenshotPage::class);
 $approvalPanel = Filament::getPanel('admin');
+// The panel's own stack and security run first, as on every admin route; the fixture guard follows.
 Route::middleware([
-    RequireDisposableScreenshotEnvironment::class,
     ...$approvalPanel->getMiddleware(),
     ...$approvalPanel->getAuthMiddleware(),
+    RequireDisposableScreenshotEnvironment::class,
 ])->get('/screenshot-fixtures/publishing-studio/approval-history', PublishingApprovalHistoryScreenshotPage::class)
     ->name('filament.admin.pages.screenshot-fixtures.publishing-approval-history');
 

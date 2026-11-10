@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Checks;
 
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -34,7 +35,7 @@ class SeoMetaCheck implements PublishCheck
             return $seoToolsResult;
         }
 
-        if (! Schema::hasColumn('pages', 'meta_title') || ! Schema::hasColumn('pages', 'meta_description')) {
+        if (! Schema::hasColumn(TableName::resolve('pages'), 'meta_title') || ! Schema::hasColumn(TableName::resolve('pages'), 'meta_description')) {
             return new PublishCheckResult(
                 identifier: $this->identifier(),
                 label: $this->label(),
@@ -44,11 +45,11 @@ class SeoMetaCheck implements PublishCheck
 
         $columns = ['id'];
 
-        if (Schema::hasColumn('pages', 'slug')) {
+        if (Schema::hasColumn(TableName::resolve('pages'), 'slug')) {
             $columns[] = 'slug';
         }
 
-        $pages = DB::table('pages')
+        $pages = DB::table(TableName::resolve('pages'))
             ->where('workspace_id', $workspace->id)
             ->whereRaw("(meta_title IS NULL OR meta_title = '' OR meta_description IS NULL OR meta_description = '')")
             ->select($columns)

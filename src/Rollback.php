@@ -7,11 +7,13 @@ namespace Capell\PublishingStudio;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
+use Capell\PublishingStudio\Actions\InvalidatePublishedWorkspaceFrontendCacheAction;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Events\VersionRolledBack;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
+use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\RecordUuidResolver;
@@ -33,16 +35,18 @@ use LogicException;
  *   1. Assert the target is a real, published, non-live version.
  *   2. Re-lock the current live id and bail if it has shifted since the
  *      target was inspected (prevents two simultaneous rollbacks).
- *   3. For every registered draftable, delete the live rows whose ids
- *      are NOT in the target's manifest — those were added by publishes
- *      that happened after the target and are being un-done.
+ *   3. For every registered draftable, delete the live rows that publishes
+ *      after the target put live and the target does not contain (soft
+ *      delete where supported, so a roll-forward can restore them). Rows
+ *      created directly on live are not part of any release and are kept.
  *   4. Restore (undelete) rows referenced by the target manifest that
  *      were soft-deleted by later publishes.
  *   5. Flip `is_live` on versions so the target is live again and the
  *      formerly-live version is demoted.
  *   6. Persist a new audit-trail Version row referencing the target via
  *      `rollback_of_version_id`.
- *   7. Dispatch {@see VersionRolledBack} outside the transaction.
+ *   7. Dispatch {@see VersionRolledBack} and clear the public page cache
+ *      for every page whose rows changed, outside the transaction.
  */
 final readonly class Rollback
 {
@@ -84,6 +88,7 @@ final readonly class Rollback
                 : Version::query()->whereKey($lockedLiveId)->first();
 
             $pendingRevisions = [];
+            $changedModelIds = [];
 
             foreach ($this->registry::all() as $modelClass => $registeredDraftable) {
                 unset($registeredDraftable);
@@ -118,19 +123,28 @@ final readonly class Rollback
                     }
                 }
 
-                $deleteQuery = $modelClass::query()
-                    ->withoutGlobalScopes()
-                    ->where('workspace_id', 0);
+                // Only undo rows that later publishes put live. Rows created
+                // directly on live (uploads, saves with no workspace) are not
+                // part of any release and are left alone. Deletion is soft
+                // where the model allows it, so rolling forward can restore it.
+                $undoneIds = $this->idsPublishedAfter($target, $modelClass, $targetIds);
 
-                if ($targetIds !== []) {
-                    $deleteQuery->whereNotIn($keyName, $targetIds);
+                if ($undoneIds !== []) {
+                    $deleteQuery = $modelClass::query()
+                        ->withoutGlobalScopes()
+                        ->where('workspace_id', 0)
+                        ->whereIn($keyName, $undoneIds);
+
+                    if ($this->usesSoftDeletes($modelInstance)) {
+                        $deleteQuery->whereNull('deleted_at')->update(['deleted_at' => now()]);
+                    } else {
+                        $deleteQuery->delete();
+                    }
+
+                    $changedModelIds[$modelClass] = [...$changedModelIds[$modelClass] ?? [], ...$undoneIds];
                 }
 
-                if ($this->usesSoftDeletes($modelInstance)) {
-                    $deleteQuery->forceDelete();
-                } else {
-                    $deleteQuery->delete();
-                }
+                $changedModelIds[$modelClass] = [...$changedModelIds[$modelClass] ?? [], ...array_map(intval(...), $targetIds)];
 
                 // Old releases may predate publish-time claim cleanup. A snapshot
                 // retains workspace rows, so its claims must remain exclusive.
@@ -208,10 +222,12 @@ final readonly class Rollback
                 );
             }
 
-            return [$rollbackRecord, $previousLive];
+            return [$rollbackRecord, $previousLive, $changedModelIds];
         });
 
-        [$rollbackRecord, $previousLive] = $result;
+        [$rollbackRecord, $previousLive, $changedModelIds] = $result;
+
+        InvalidatePublishedWorkspaceFrontendCacheAction::run($changedModelIds);
 
         event(new VersionRolledBack(
             version: $rollbackRecord,
@@ -222,6 +238,41 @@ final readonly class Rollback
         ));
 
         return $rollbackRecord;
+    }
+
+    /**
+     * Ids of rows a publish after the target put live, excluding the
+     * target's own rows. Read from the publish revisions each release
+     * records, so rows that never went through a release are never chosen.
+     *
+     * @param  class-string<Model>  $modelClass
+     * @param  array<int, int>  $targetIds
+     * @return list<int>
+     */
+    private function idsPublishedAfter(Version $target, string $modelClass, array $targetIds): array
+    {
+        $laterVersionIds = Version::query()
+            ->where('number', '>', $target->number)
+            ->whereNull('rollback_of_version_id')
+            ->pluck('id');
+
+        if ($laterVersionIds->isEmpty()) {
+            return [];
+        }
+
+        $query = PublishingRevision::query()
+            ->where('revisionable_type', $modelClass)
+            ->where('event_type', PublishingRevisionEventEnum::Published->value)
+            ->whereIn('version_id', $laterVersionIds);
+
+        if ($targetIds !== []) {
+            $query->whereNotIn('revisionable_id', $targetIds);
+        }
+
+        return array_values(array_unique(array_map(
+            static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0,
+            $query->pluck('revisionable_id')->all(),
+        )));
     }
 
     private function lockCurrentLiveVersionId(): ?int

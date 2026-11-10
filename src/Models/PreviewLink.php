@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Models;
 
+use Capell\Core\Concerns\HasCapellTable;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,6 +35,8 @@ use Override;
  */
 class PreviewLink extends Model
 {
+    use HasCapellTable;
+
     /** @use HasFactory<Factory<static>> */
     use HasFactory;
 
@@ -86,6 +89,7 @@ class PreviewLink extends Model
         return ! $this->isRevoked() && ! $this->isExpired($now);
     }
 
+    #[Override]
     protected static function booted(): void
     {
         static::saving(function (self $previewLink): void {

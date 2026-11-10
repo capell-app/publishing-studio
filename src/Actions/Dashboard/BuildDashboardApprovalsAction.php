@@ -205,11 +205,11 @@ final class BuildDashboardApprovalsAction
             assignedReviewCount: $assignedCount,
             teamReviewCount: $teamCount,
             teamReviewUrl: WorkspaceResource::getUrl('index', [
-                'tableFilters' => ['review_assignment' => ['value' => 'shared']],
+                'filters' => ['review_assignment' => ['value' => 'shared']],
             ]),
             items: array_slice($items, 0, max(0, $limit)),
             assignedReviewUrl: WorkspaceResource::getUrl('index', [
-                'tableFilters' => ['review_assignment' => ['value' => 'assigned']],
+                'filters' => ['review_assignment' => ['value' => 'assigned']],
             ]),
         );
     }

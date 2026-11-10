@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -10,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('workspace_review_assignments', function (Blueprint $table): void {
+        Schema::create(TableName::resolve('workspace_review_assignments'), function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('workspace_id')->index();
             $table->nullableMorphs('reviewer');
@@ -22,13 +23,13 @@ return new class extends Migration
 
             $table->index(
                 ['reviewer_type', 'reviewer_id', 'decision'],
-                'workspace_review_reviewer_decision_index',
+                TableName::namedIndex('workspace_review_assignments', 'workspace_review_reviewer_decision_index'),
             );
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('workspace_review_assignments');
+        Schema::dropIfExists(TableName::resolve('workspace_review_assignments'));
     }
 };

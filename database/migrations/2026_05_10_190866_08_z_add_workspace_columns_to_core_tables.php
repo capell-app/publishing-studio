@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -25,11 +26,12 @@ return new class extends Migration
 
     public function up(): void
     {
-        foreach ($this->tablesToUpdate as $table) {
+        foreach (array_map(TableName::resolve(...), $this->tablesToUpdate) as $table) {
             if (! Schema::hasTable($table)) {
                 continue;
             }
 
+            // capell-security-scan: dynamic-table the table comes from this migration's list of tables that gain workspace columns
             Schema::table($table, function (Blueprint $configurator): void {
                 if (! Schema::hasColumn($configurator->getTable(), 'workspace_id')) {
                     $configurator->unsignedBigInteger('workspace_id')->default(0)->index();
@@ -44,13 +46,13 @@ return new class extends Migration
         // The translations table has a unique constraint on (language_id, translatable_type,
         // translatable_id). Workspace-scoped clones share the same translatable_id as their
         // live counterpart, so workspace_id must be part of the key to avoid conflicts.
-        if (Schema::hasTable('translations')) {
-            Schema::table('translations', function (Blueprint $configurator): void {
-                $configurator->index('language_id', 'translations_language_id_index');
-                $configurator->dropUnique('translations_key_unique');
+        if (Schema::hasTable(TableName::resolve('translations'))) {
+            Schema::table(TableName::resolve('translations'), function (Blueprint $configurator): void {
+                $configurator->index('language_id', TableName::namedIndex('translations', 'translations_language_id_index'));
+                $configurator->dropUnique(TableName::namedIndex('translations', 'translations_key_unique'));
                 $configurator->unique(
                     ['language_id', 'translatable_type', 'translatable_id', 'workspace_id'],
-                    'translations_workspace_key_unique',
+                    TableName::namedIndex('translations', 'translations_workspace_key_unique'),
                 );
             });
         }
@@ -58,21 +60,22 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (Schema::hasTable('translations')) {
-            Schema::table('translations', function (Blueprint $configurator): void {
-                $configurator->dropUnique('translations_workspace_key_unique');
+        if (Schema::hasTable(TableName::resolve('translations'))) {
+            Schema::table(TableName::resolve('translations'), function (Blueprint $configurator): void {
+                $configurator->dropUnique(TableName::namedIndex('translations', 'translations_workspace_key_unique'));
                 $configurator->unique(
                     ['language_id', 'translatable_type', 'translatable_id'],
-                    'translations_key_unique',
+                    TableName::namedIndex('translations', 'translations_key_unique'),
                 );
             });
         }
 
-        foreach ($this->tablesToUpdate as $table) {
+        foreach (array_map(TableName::resolve(...), $this->tablesToUpdate) as $table) {
             if (! Schema::hasTable($table)) {
                 continue;
             }
 
+            // capell-security-scan: dynamic-table the table comes from this migration's list of tables that gain workspace columns
             Schema::table($table, function (Blueprint $configurator): void {
                 if (Schema::hasColumn($configurator->getTable(), 'workspace_id')) {
                     // Index naming convention: {table_name}_{column_name}_index

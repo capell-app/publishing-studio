@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Checks;
 
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -22,7 +23,7 @@ class AccessibilityCheck implements PublishCheck
 
     public function run(Workspace $workspace): PublishCheckResult
     {
-        if (! Schema::hasColumn('pages', 'body')) {
+        if (! Schema::hasColumn(TableName::resolve('pages'), 'body')) {
             return new PublishCheckResult(
                 identifier: $this->identifier(),
                 label: $this->label(),
@@ -32,11 +33,11 @@ class AccessibilityCheck implements PublishCheck
 
         $columns = ['uuid', 'body'];
 
-        if (Schema::hasColumn('pages', 'slug')) {
+        if (Schema::hasColumn(TableName::resolve('pages'), 'slug')) {
             $columns[] = 'slug';
         }
 
-        $pages = DB::table('pages')
+        $pages = DB::table(TableName::resolve('pages'))
             ->where('workspace_id', $workspace->id)
             ->whereNotNull('body')
             ->select($columns)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Checks;
 
+use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class BrokenLinkCheck implements PublishCheck
 
     public function run(Workspace $workspace): PublishCheckResult
     {
-        if (! Schema::hasTable('page_urls') || ! Schema::hasColumn('pages', 'body')) {
+        if (! Schema::hasTable(TableName::resolve('page_urls')) || ! Schema::hasColumn(TableName::resolve('pages'), 'body')) {
             return new PublishCheckResult(
                 identifier: $this->identifier(),
                 label: $this->label(),
@@ -32,11 +33,11 @@ class BrokenLinkCheck implements PublishCheck
         }
 
         $columns = ['uuid', 'body'];
-        if (Schema::hasColumn('pages', 'slug')) {
+        if (Schema::hasColumn(TableName::resolve('pages'), 'slug')) {
             $columns[] = 'slug';
         }
 
-        $pages = DB::table('pages')
+        $pages = DB::table(TableName::resolve('pages'))
             ->where('workspace_id', $workspace->id)
             ->whereNotNull('body')
             ->select($columns)
@@ -61,7 +62,7 @@ class BrokenLinkCheck implements PublishCheck
         $entityRefs = [];
 
         if ($allHrefs !== []) {
-            $existingUrls = DB::table('page_urls')
+            $existingUrls = DB::table(TableName::resolve('page_urls'))
                 ->whereIn('url', array_keys($allHrefs))
                 ->where(function (QueryBuilder $query) use ($workspace): void {
                     $query->where('workspace_id', 0)

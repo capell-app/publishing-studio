@@ -338,11 +338,25 @@ test('page history discloses and performs a rollback of the entire release inclu
         $unrelated->delete();
         $replacement = Page::factory()->create(['name' => 'Later unrelated page']);
         $added = Page::factory()->create(['name' => 'Added after the target release']);
+        $savedOnLive = Page::factory()->create(['name' => 'Saved directly on live']);
         $liveVersion = Version::currentLive();
         expect($liveVersion)->toBeInstanceOf(Version::class);
         $liveVersion?->update([
+            'number' => 21,
             'manifest' => [Page::class => [$page->getKey(), $replacement->getKey(), $added->getKey()]],
         ]);
+
+        foreach ([$replacement, $added] as $publishedLater) {
+            RecordPublishingRevisionAction::run(
+                revisionableType: Page::class,
+                revisionableId: (int) $publishedLater->getKey(),
+                revisionableUuid: $publishedLater->uuid,
+                eventType: PublishingRevisionEventEnum::Published,
+                beforePayload: null,
+                afterPayload: ['name' => $publishedLater->name],
+                version: $liveVersion,
+            );
+        }
 
         RecordPublishingRevisionAction::run(
             revisionableType: Page::class,
@@ -360,7 +374,8 @@ test('page history discloses and performs a rollback of the entire release inclu
                 expect($action->getModalHeading())->toBe('Roll back release 20?')
                     ->and($action->getModalDescription())
                     ->toContain('This affects all published content in the release, including other pages.')
-                    ->toContain('Content added after this release will be permanently deleted from the live site.')
+                    ->toContain('Content that later releases published is removed from the live site')
+                    ->toContain('Content saved directly on the live site is kept.')
                     ->not->toContain('Nothing is deleted.')
                     ->and($action->getModalSubmitActionLabel())->toBe('Roll back entire release');
 
@@ -373,8 +388,9 @@ test('page history discloses and performs a rollback of the entire release inclu
 
         expect(Version::liveId())->toBe($target->getKey())
             ->and(Page::query()->whereKey($unrelated->getKey())->exists())->toBeTrue()
-            ->and(Page::query()->withoutGlobalScopes()->whereKey($replacement->getKey())->exists())->toBeFalse()
-            ->and(Page::query()->withoutGlobalScopes()->whereKey($added->getKey())->exists())->toBeFalse()
+            ->and(Page::query()->withoutGlobalScopes()->whereKey($replacement->getKey())->whereNull('deleted_at')->exists())->toBeFalse()
+            ->and(Page::query()->withoutGlobalScopes()->whereKey($added->getKey())->whereNull('deleted_at')->exists())->toBeFalse()
+            ->and(Page::query()->withoutGlobalScopes()->whereKey($savedOnLive->getKey())->exists())->toBeTrue()
             ->and(Version::query()->where('rollback_of_version_id', $target->getKey())->exists())->toBeTrue();
     } finally {
         WorkspaceRegistry::reset();

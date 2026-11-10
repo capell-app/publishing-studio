@@ -32,7 +32,9 @@
         "conflicts": []
     },
     "providers": {
-        "metadata": [],
+        "metadata": [
+            "Capell\\PublishingStudio\\Providers\\MigrationMetadataServiceProvider"
+        ],
         "install": [
             "Capell\\PublishingStudio\\Providers\\ConsoleServiceProvider"
         ],
@@ -191,7 +193,8 @@
                 "2026_07_12_000000_widen_preview_link_token_before_encryption",
                 "2026_07_12_000001_protect_preview_link_tokens",
                 "2026_07_12_000002_widen_preview_link_token_storage",
-                "2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio"
+                "2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio",
+                "2026_11_01_120000_create_workspace_fork_revisions_table"
             ]
         }
     ],
@@ -208,7 +211,8 @@
             "publishing_revisions",
             "publishing_scheduler_events",
             "publishing_scheduler_deliveries",
-            "publishing_scheduler_ical_tokens"
+            "publishing_scheduler_ical_tokens",
+            "workspace_fork_revisions"
         ]
     },
     "commands": {
@@ -277,15 +281,17 @@
         "riskTier": "sensitive",
         "publicSurface": {
             "routeNames": [
-                "capell-frontend.preview.exit",
-                "capell-publishing-studio.scheduler.ical"
+                "GET /capell/preview/exit (capell-frontend.preview.exit)",
+                "GET /capell/publishing-studio/scheduler/ical/{token} (capell-publishing-studio.scheduler.ical)"
             ],
             "auth": "public",
             "csrfExemptRoutes": [],
             "signedRoutes": [],
-            "tokenizedRoutes": ["capell-publishing-studio.scheduler.ical"],
+            "tokenizedRoutes": [],
             "webhookRoutes": [],
-            "throttledRoutes": ["capell-publishing-studio.scheduler.ical"]
+            "throttledRoutes": [
+                "GET /capell/publishing-studio/scheduler/ical/{token} (capell-publishing-studio.scheduler.ical)"
+            ]
         },
         "sensitiveData": {
             "encryptedFields": [
@@ -322,6 +328,12 @@
                 "View:ScheduledPublishingPage",
                 "View:StaleDraftsPage"
             ]
+        },
+        "manual": {
+            "description": "Declared, unverified: these routes check their signature or token inside their own code. The declaration is reviewed in the Capell packages repository; it is not verified from the route middleware and never counts as a signed or tokenized route.",
+            "tokenizedRoutes": [
+                "GET /capell/publishing-studio/scheduler/ical/{token} (capell-publishing-studio.scheduler.ical)"
+            ]
         }
     },
     "performance": {
@@ -353,6 +365,22 @@
     },
     "marketplace": {
         "summary": "Publishing Studio adds a review-first release workflow for Capell Pages. Capell Pages are the supported launch scope; custom draftable models use an extension contract and are not part of the supported launch scope.",
+        "problem": "Our editors risk changing live pages before reviewers have approved the work.",
+        "outcome": "Our team has a reviewable page release with a recoverable publication history.",
+        "faq": [
+            {
+                "question": "Which content uses the supported release workflow?",
+                "answer": "Capell Pages are the supported launch scope. Custom draftable models use an extension contract outside that scope."
+            },
+            {
+                "question": "Can editors prepare changes without affecting live pages?",
+                "answer": "Editors prepare page changes in isolated workspaces away from the live record."
+            },
+            {
+                "question": "How can a team reverse a publication?",
+                "answer": "Editors can recover a previous release when a publication needs to be reversed."
+            }
+        ],
         "screenshots": [
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",
@@ -366,28 +394,28 @@
             },
             {
                 "path": "docs/screenshots/editorial-timeline-dashboard.png",
-                "alt": "Populated Publishing Workflow dashboard with drafting, review, scheduling, and publishing-risk queues",
-                "caption": "Publishing Workflow command centre with live seeded queue counts and actions"
+                "alt": "Publishing Studio dashboard listing drafts, reviews, scheduled releases and publishing risks",
+                "caption": "See drafts, reviews, schedules and publishing risks in one dashboard"
             },
             {
                 "path": "docs/screenshots/live-preview.png",
-                "alt": "Signed draft preview of a page with the Publishing Studio preview indicator",
-                "caption": "Preview draft page content through an authentic signed frontend route"
+                "alt": "Draft page previewed with the Publishing Studio indicator",
+                "caption": "Preview a draft page as visitors will see it, from a private link"
             },
             {
                 "path": "docs/screenshots/preview-link-management.png",
-                "alt": "Populated Preview Links table with workspace, issuer, expiry, access count, and status columns",
-                "caption": "Issued preview links with expiry, access tracking, and active status"
+                "alt": "Table of preview links with workspace, creator, expiry, views and status",
+                "caption": "Track who issued each preview link, when it expires and how often it was opened"
             },
             {
                 "path": "docs/screenshots/scheduled-publishing.png",
-                "alt": "Populated Content Scheduler calendar and event table for an approved workspace",
-                "caption": "Scheduled publishing event with release time, source, state, and description"
+                "alt": "Calendar and table of scheduled releases for an approved draft",
+                "caption": "See when each approved change goes live, where it came from and its state"
             },
             {
                 "path": "docs/screenshots/stale-drafts.png",
-                "alt": "Populated Stale Drafts table showing an open workspace and days stale",
-                "caption": "Stale workspace detection with status, last update, and age"
+                "alt": "Table of drafts that have not been updated recently",
+                "caption": "Spot drafts left untouched, with their status and how many days stale"
             }
         ],
         "categories": ["admin", "console", "publishing-pro"]

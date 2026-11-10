@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\PublishingStudio\Http\Controllers\ExitWorkspacePreviewController;
+use Illuminate\Http\Request;
+
+it('keeps the exit redirect on the current site for backslash and control-character targets', function (string $redirect): void {
+    $request = Request::create('https://site.test/capell/preview/exit', parameters: ['redirect' => $redirect]);
+
+    $response = (new ExitWorkspacePreviewController)($request);
+
+    expect($response->getTargetUrl())->toBe(url('/'));
+})->with([
+    'slash then backslash' => ['/\\evil.example'],
+    'leading backslash' => ['\\evil.example'],
+    'tab after slash' => ["/\t/evil.example"],
+    'protocol relative' => ['//evil.example'],
+    'other host' => ['https://evil.example/x'],
+]);
+
+it('still honours a same-site path', function (): void {
+    $request = Request::create('https://site.test/capell/preview/exit', parameters: ['redirect' => '/about?x=1']);
+
+    expect((new ExitWorkspacePreviewController)($request)->getTargetUrl())->toBe(url('/about?x=1'));
+});

@@ -398,6 +398,18 @@ it('reports page alert cache invalidation as queued until it executes', function
     Notification::assertNotified(Notification::make()->title(__('capell-publishing-studio::workspace.cache_clear_queued'))->info());
 });
 
+it('names the page-scoped cache action for editors and shows it only when a page can be refreshed', function (): void {
+    $page = Page::factory()->withTranslations()->create();
+    $widget = pageAlertsWidgetForCoverage($page);
+    $widget->mount();
+
+    $action = $widget->clearCacheAction();
+
+    expect($action->getLabel())->toBe(__('capell-publishing-studio::workspace.refresh_page_for_visitors'))
+        ->and($action->getLabel())->not->toContain('Clear')
+        ->and($action->isVisible())->toBeTrue();
+});
+
 it('hydrates page alerts from route and record keys while running widget actions', function (): void {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-20 09:00:00', 'UTC'));
     Storage::fake('page_cache');

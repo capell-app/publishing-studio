@@ -65,7 +65,8 @@ it('saves UUID-less drafts and retains the key identity when rolling back', func
 
     expect($revision->revisionable_uuid)->toBe((string) $live->id)
         ->and($live->fresh()?->getAttribute('name'))->toBe('Live name')
-        ->and($extra->fresh())->toBeNull();
+        // Created directly on live, not by a release: a rollback leaves it alone.
+        ->and($extra->fresh()?->getAttribute('name'))->toBe('Later addition');
 });
 
 it('leaves an unpersisted model without a UUID alone without querying', function (): void {

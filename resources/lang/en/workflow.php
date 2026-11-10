@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'action_aria_label' => ':action :label, :count item(s)',
+    'action_aria_label' => ':action :label, items: :count',
     'activity_trail' => 'Activity Trail',
     'activity_trail_table' => [
         'actor' => 'Actor',
@@ -50,7 +50,7 @@ return [
         'title' => 'No active publishing work',
     ],
     'navigation' => [
-        'label' => 'Publishing Workflow',
+        'label' => 'Publishing Studio',
     ],
     'next_actions' => [
         'continue_drafting' => 'Continue',
@@ -84,7 +84,13 @@ return [
         'warning' => 'Needs review',
     ],
     'subheading' => 'Draft, review, schedule, publish, and recover content from one workflow.',
-    'title' => 'Publishing Workflow',
+    'title' => 'Publishing Studio',
+    'widgets' => [
+        'workspace_merge_history' => [
+            'empty' => 'No recent merges.',
+            'heading' => 'Recent merges',
+        ],
+    ],
     'layout_widgets' => [
         'workspace_activity' => [
             'heading' => 'Workspace activity',
@@ -95,7 +101,7 @@ return [
             'stuck_open' => 'Stuck (>7 days open)',
         ],
         'workspace_merge_history' => [
-            'empty' => 'No merged publishing-studio found.',
+            'empty' => 'No merged workspaces found.',
             'heading' => 'Workspace merge history',
         ],
     ],
