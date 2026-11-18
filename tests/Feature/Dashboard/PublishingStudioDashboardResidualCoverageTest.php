@@ -16,21 +16,22 @@ use Capell\PublishingStudio\Actions\Dashboard\BuildRecentlyPublishedAction;
 use Capell\PublishingStudio\Actions\Dashboard\BuildSiteStatsAction;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceSiteStatsDataProvider;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 
 it('covers publishing dashboard data providers and their action branches', function (): void {
     $owner = $this->createUser();
-    $reviewer = $this->createUser();
+    Role::findOrCreate('super_admin', 'web');
+    $reviewer = $this->createUserWithRole('super_admin');
     $site = Site::factory()->withTranslations()->create(['name' => 'Main Site']);
 
     $publishedWorkspace = Workspace::factory()->published()->create(['published_at' => now()->subDay()]);
     $draftWorkspace = Workspace::factory()->open()->create(['created_by' => $owner->id]);
-    $reviewWorkspace = Workspace::factory()->inReview()->create();
+    $reviewWorkspace = Workspace::factory()->inReview()->create(['created_by' => $owner->id]);
     $scheduledWorkspace = Workspace::factory()->scheduled(now()->addDays(2))->create(['created_by' => $owner->id]);
 
     $publishedPage = Page::factory()->site($site)->create([
@@ -48,13 +49,6 @@ it('covers publishing dashboard data providers and their action branches', funct
             'title' => 'Home',
             'meta' => ['description' => ''],
         ]);
-
-    WorkspaceReviewAssignment::factory()->create([
-        'workspace_id' => $reviewWorkspace->id,
-        'reviewer_type' => $reviewer->getMorphClass(),
-        'reviewer_id' => $reviewer->id,
-        'decision' => null,
-    ]);
 
     Version::query()->create([
         'uuid' => (string) Str::uuid(),

@@ -15,7 +15,6 @@ use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\PublishingStudio\Bridges\PublishingStudioAdminBridge;
-use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 use Capell\PublishingStudio\Extenders\PublishingStudioUserSchemaExtender;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
@@ -28,7 +27,6 @@ use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\PreviewLin
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\VersionsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceApprovalsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceFieldCommentsRelationManager;
-use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceReviewAssignmentsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspacesRelationManager;
 use Capell\PublishingStudio\Filament\Settings\PublishingStudioSettingsSchema;
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityFilamentWidget;
@@ -37,7 +35,6 @@ use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Providers\AdminServiceProvider;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
@@ -216,13 +213,6 @@ it('adds content workflow sidebar summaries and relation managers when both brid
     $user = User::factory()->create();
     $workspace = createPublishingStudioBridgeWorkspaceFor($user, 'bridge-workspace');
 
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $workspace->getKey(),
-        'reviewer_type' => $user->getMorphClass(),
-        'reviewer_id' => $user->getKey(),
-        'required_for' => 'publish',
-        'decision' => ReviewDecisionEnum::Approved,
-    ]);
     WorkspaceApproval::query()->create([
         'workspace_id' => $workspace->getKey(),
         'actionable_type' => $user->getMorphClass(),
@@ -266,14 +256,12 @@ it('adds content workflow sidebar summaries and relation managers when both brid
         ->and($sidebarComponents)->toHaveCount(1)
         ->and($sidebarComponents[0])->toBeInstanceOf(Section::class)
         ->and($relationManagers)->toContain(WorkspacesRelationManager::class)
-        ->and($relationManagers)->toContain(WorkspaceReviewAssignmentsRelationManager::class)
         ->and($relationManagers)->toContain(WorkspaceApprovalsRelationManager::class)
         ->and($relationManagers)->toContain(WorkspaceFieldCommentsRelationManager::class)
         ->and($relationManagers)->toContain(PreviewLinksRelationManager::class)
         ->and($relationManagers)->toContain(VersionsRelationManager::class);
 
     expect(WorkspacesRelationManager::scopedQueryForUser($user)->count())->toBe(1)
-        ->and(WorkspaceReviewAssignmentsRelationManager::scopedQueryForUser($user)->count())->toBe(1)
         ->and(WorkspaceApprovalsRelationManager::scopedQueryForUser($user)->count())->toBe(1)
         ->and(WorkspaceFieldCommentsRelationManager::scopedQueryForUser($user)->count())->toBe(1)
         ->and(PreviewLinksRelationManager::scopedQueryForUser($user)->count())->toBe(1)
@@ -284,7 +272,6 @@ it('builds publishing studio user relation manager tables for the bridge surface
     $user = User::factory()->create();
     $relationManagers = [
         WorkspacesRelationManager::class,
-        WorkspaceReviewAssignmentsRelationManager::class,
         WorkspaceApprovalsRelationManager::class,
         WorkspaceFieldCommentsRelationManager::class,
         PreviewLinksRelationManager::class,
@@ -347,18 +334,6 @@ it('relation managers only include records connected to the edited user', functi
     $ownedWorkspace = createPublishingStudioBridgeWorkspaceFor($editedUser, 'owned-workspace');
     $otherWorkspace = createPublishingStudioBridgeWorkspaceFor($otherUser, 'other-workspace');
 
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $ownedWorkspace->getKey(),
-        'reviewer_type' => $editedUser->getMorphClass(),
-        'reviewer_id' => $editedUser->getKey(),
-        'required_for' => 'publish',
-    ]);
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $otherWorkspace->getKey(),
-        'reviewer_type' => $otherUser->getMorphClass(),
-        'reviewer_id' => $otherUser->getKey(),
-        'required_for' => 'publish',
-    ]);
     WorkspaceApproval::query()->create([
         'workspace_id' => $ownedWorkspace->getKey(),
         'actionable_type' => $editedUser->getMorphClass(),
@@ -425,7 +400,6 @@ it('relation managers only include records connected to the edited user', functi
     ]);
 
     expect(WorkspacesRelationManager::scopedQueryForUser($editedUser)->pluck('id')->all())->toBe([$ownedWorkspace->getKey()])
-        ->and(WorkspaceReviewAssignmentsRelationManager::scopedQueryForUser($editedUser)->pluck('reviewer_id')->all())->toBe([$editedUser->getKey()])
         ->and(WorkspaceApprovalsRelationManager::scopedQueryForUser($editedUser)->pluck('actionable_id')->all())->toBe([$editedUser->getKey()])
         ->and(WorkspaceFieldCommentsRelationManager::scopedQueryForUser($editedUser)->pluck('author_id')->all())->toBe([$editedUser->getKey()])
         ->and(PreviewLinksRelationManager::scopedQueryForUser($editedUser)->pluck('issued_by_id')->all())->toBe([$editedUser->getKey()])

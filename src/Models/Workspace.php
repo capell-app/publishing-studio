@@ -18,8 +18,10 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Exceptions\InvalidWorkspaceApprovalException;
 use Capell\PublishingStudio\WorkspaceContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,8 +30,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Override;
 
@@ -137,10 +141,31 @@ class Workspace extends Model implements Userstampable
         return $this->hasMany(WorkspaceApproval::class);
     }
 
-    /** @return HasMany<WorkspaceReviewAssignment, $this> */
-    public function reviewAssignments(): HasMany
+    /**
+     * Workspaces whose current review round holds an approval from this user.
+     *
+     * @param  Builder<Workspace>  $query
+     * @return Builder<Workspace>
+     */
+    public function scopeApprovedInCurrentRoundBy(Builder $query, Authenticatable $user): Builder
     {
-        return $this->hasMany(WorkspaceReviewAssignment::class);
+        $table = (new WorkspaceApproval)->getTable();
+        $workspaces = $this->getTable();
+
+        return $query->whereExists(function (QueryBuilder $approvals) use ($table, $workspaces, $user): void {
+            $approvals->selectRaw('1')
+                ->from($table, 'round_approvals')
+                ->whereColumn('round_approvals.workspace_id', $workspaces . '.id')
+                ->where('round_approvals.action', WorkspaceApprovalActionEnum::Approved->value)
+                ->where('round_approvals.actionable_type', $user instanceof Model ? $user->getMorphClass() : $user::class)
+                ->where('round_approvals.actionable_id', $user->getAuthIdentifier())
+                ->where('round_approvals.id', '>', function (QueryBuilder $query) use ($table, $workspaces): void {
+                    $query->selectRaw('coalesce(max(submissions.id), 0)')
+                        ->from($table, 'submissions')
+                        ->whereColumn('submissions.workspace_id', $workspaces . '.id')
+                        ->where('submissions.action', WorkspaceApprovalActionEnum::Submitted->value);
+                });
+        });
     }
 
     /** @return HasOne<WorkspaceApproval, $this> */
@@ -152,6 +177,12 @@ class Workspace extends Model implements Userstampable
     public function isEditable(): bool
     {
         return $this->status->isEditable();
+    }
+
+    /** A published or discarded workspace has nothing left to preview. */
+    public function isPreviewable(): bool
+    {
+        return ! $this->trashed() && ! $this->status->isTerminal();
     }
 
     public function isStale(): bool
@@ -182,27 +213,92 @@ class Workspace extends Model implements Userstampable
         event(new WorkspaceStateChanged($this, $previousStatus, $this->status, WorkspaceTransitionEnum::Submitted->value, $user, $notes));
     }
 
-    public function approve(AuthenticatedUser $user, int $level, ?string $notes = null): void
+    /**
+     * Record one sign-off for the current review round. Only approvals given since
+     * the latest submission count: sending a workspace back and resubmitting it
+     * starts a fresh round, so earlier approvals (kept as history) never approve
+     * content their reviewer did not see. Each level needs a different approver.
+     *
+     * The level is derived from the round; a caller-supplied level must match it.
+     *
+     * @throws InvalidWorkspaceApprovalException
+     */
+    public function approve(AuthenticatedUser $user, ?int $level = null, ?string $notes = null): void
     {
-        $previousStatus = $this->status;
+        $transitioned = DB::transaction(function () use ($user, $level, $notes): bool {
+            $locked = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
 
-        $this->approvals()->create([
-            'actionable_type' => $user->getMorphClass(),
-            'actionable_id' => $user->getKey(),
-            'level' => $level,
-            'action' => WorkspaceApprovalActionEnum::Approved->value,
-            'notes' => $notes,
-        ]);
+            throw_unless($locked->status === WorkspaceStatusEnum::InReview, InvalidWorkspaceApprovalException::notInReview($locked));
+            throw_if($locked->hasApprovedCurrentRound($user), InvalidWorkspaceApprovalException::alreadyApprovedThisRound($locked));
 
-        $requiredLevels = $this->settings->requiredApprovalLevels ?? 2;
+            $nextLevel = $locked->nextApprovalLevel();
 
-        if ($level >= $requiredLevels) {
+            throw_if($level !== null && $level !== $nextLevel, InvalidWorkspaceApprovalException::levelOutOfTurn($locked, $level ?? $nextLevel, $nextLevel));
+
+            $this->approvals()->create([
+                'actionable_type' => $user->getMorphClass(),
+                'actionable_id' => $user->getKey(),
+                'level' => $nextLevel,
+                'action' => WorkspaceApprovalActionEnum::Approved->value,
+                'notes' => $notes,
+            ]);
+
+            if ($nextLevel < $locked->requiredApprovalLevels()) {
+                return false;
+            }
+
             $this->status = WorkspaceStatusEnum::Approved;
             $this->approved_at = CarbonImmutable::now();
             $this->save();
 
-            event(new WorkspaceStateChanged($this, $previousStatus, $this->status, WorkspaceTransitionEnum::Approved->value, $user, $notes));
+            return true;
+        });
+
+        if ($transitioned) {
+            event(new WorkspaceStateChanged($this, WorkspaceStatusEnum::InReview, $this->status, WorkspaceTransitionEnum::Approved->value, $user, $notes));
         }
+    }
+
+    public function requiredApprovalLevels(): int
+    {
+        return max(1, $this->settings->requiredApprovalLevels ?? 2);
+    }
+
+    /** The approval level the next sign-off in the current review round would give. */
+    public function nextApprovalLevel(): int
+    {
+        return $this->currentRoundApprovals()->count() + 1;
+    }
+
+    /** Whether this user has already signed off the current review round. */
+    public function hasApprovedCurrentRound(Authenticatable $user): bool
+    {
+        $table = (new WorkspaceApproval)->getTable();
+
+        return $this->currentRoundApprovals()
+            ->where($table . '.actionable_type', $user instanceof Model ? $user->getMorphClass() : $user::class)
+            ->where($table . '.actionable_id', $user->getAuthIdentifier())
+            ->exists();
+    }
+
+    /**
+     * Approvals given since the latest submission. Rows from earlier rounds stay
+     * in the history but no longer count towards the required levels.
+     *
+     * @return HasMany<WorkspaceApproval, $this>
+     */
+    public function currentRoundApprovals(): HasMany
+    {
+        $table = (new WorkspaceApproval)->getTable();
+
+        return $this->approvals()
+            ->where($table . '.action', WorkspaceApprovalActionEnum::Approved->value)
+            ->where($table . '.id', '>', function (QueryBuilder $query) use ($table): void {
+                $query->selectRaw('coalesce(max(submissions.id), 0)')
+                    ->from($table, 'submissions')
+                    ->where('submissions.workspace_id', $this->getKey())
+                    ->where('submissions.action', WorkspaceApprovalActionEnum::Submitted->value);
+            });
     }
 
     public function reject(AuthenticatedUser $user, int $level, string $notes): void

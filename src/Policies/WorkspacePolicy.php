@@ -112,7 +112,10 @@ class WorkspacePolicy
             && $workspace->status === WorkspaceStatusEnum::Open;
     }
 
-    /** Approve a workspace that is in review (senior-level action). */
+    /**
+     * Approve a workspace that is in review (senior-level action). Each approval
+     * level in a review round needs a different approver.
+     */
     public function approve(Authenticatable $user, Workspace $workspace): bool
     {
         if (! $this->userHasPermission($user, PublishingStudioPermission::ApproveWorkspace->value)) {
@@ -120,7 +123,8 @@ class WorkspacePolicy
         }
 
         return WorkspaceAccess::actorCanUseWorkspace($user, $workspace)
-            && $workspace->status === WorkspaceStatusEnum::InReview;
+            && $workspace->status === WorkspaceStatusEnum::InReview
+            && ! $workspace->hasApprovedCurrentRound($user);
     }
 
     /** Reject a workspace that is in review (senior-level action). */

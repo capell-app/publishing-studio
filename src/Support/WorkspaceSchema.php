@@ -7,7 +7,6 @@ namespace Capell\PublishingStudio\Support;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -24,7 +23,6 @@ final class WorkspaceSchema
         try {
             return self::hasWorkspaceTable()
                 && self::hasTable((new Version)->getTable())
-                && self::hasTable((new WorkspaceReviewAssignment)->getTable())
                 && self::hasColumn((new Page)->getTable(), 'workspace_id');
         } catch (Throwable) {
             return false;

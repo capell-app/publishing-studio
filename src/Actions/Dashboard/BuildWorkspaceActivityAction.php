@@ -9,7 +9,6 @@ use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,13 +43,9 @@ final class BuildWorkspaceActivityAction
 
     private function countPendingApprovals(Authenticatable $user): int
     {
-        $morphClass = $user->getMorphClass();
-
-        return WorkspaceReviewAssignment::query()
-            ->whereIn('workspace_id', $this->visibleWorkspaces($user)->select('id'))
-            ->where('reviewer_type', $morphClass)
-            ->where('reviewer_id', $user->getAuthIdentifier())
-            ->whereNull('decision')
+        return $this->visibleWorkspaces($user)
+            ->where('status', WorkspaceStatusEnum::InReview->value)
+            ->whereNotIn('id', Workspace::query()->select('id')->approvedInCurrentRoundBy($user))
             ->count();
     }
 

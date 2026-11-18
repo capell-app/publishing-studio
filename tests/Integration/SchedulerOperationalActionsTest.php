@@ -13,6 +13,7 @@ use Capell\PublishingStudio\Actions\SendWorkspaceReviewReminderAction;
 use Capell\PublishingStudio\Actions\SetWorkspaceSchedulerMetadataAction;
 use Capell\PublishingStudio\Actions\SyncWorkspaceSchedulerEventsAction;
 use Capell\PublishingStudio\Data\SchedulerEventData;
+use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Enums\SchedulerIcalFeedScopeEnum;
@@ -22,7 +23,6 @@ use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\SchedulerIcalToken;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Notifications\WorkspaceReviewReminderNotification;
 use Capell\Tests\Fixtures\Models\User;
 use Carbon\CarbonImmutable;
@@ -450,13 +450,12 @@ it('sends review reminders once per recipient', function (): void {
     Notification::fake();
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-01 09:00:00', 'UTC'));
 
-    $reviewer = User::factory()->create();
+    Permission::findOrCreate(PublishingStudioPermission::ApproveWorkspace->value, 'web');
+    $reviewer = $this->createUserWithRole('super_admin')->givePermissionTo(PublishingStudioPermission::ApproveWorkspace->value);
+    $signedOff = $this->createUserWithRole('super_admin')->givePermissionTo(PublishingStudioPermission::ApproveWorkspace->value);
+    $bystander = User::factory()->create();
     $workspace = Workspace::factory()->inReview()->create(['name' => 'Review campaign']);
-    WorkspaceReviewAssignment::factory()->create([
-        'workspace_id' => $workspace->id,
-        'reviewer_type' => $reviewer->getMorphClass(),
-        'reviewer_id' => $reviewer->id,
-    ]);
+    $this->signOff($workspace, $signedOff);
     $event = SchedulerEvent::query()->create([
         'event_type' => SchedulerEventTypeEnum::ReviewReminder,
         'state' => SchedulerEventStateEnum::Scheduled,
@@ -471,6 +470,8 @@ it('sends review reminders once per recipient', function (): void {
     SendWorkspaceReviewReminderAction::run($event);
 
     Notification::assertSentToTimes($reviewer, WorkspaceReviewReminderNotification::class, 1);
+    Notification::assertNotSentTo($signedOff, WorkspaceReviewReminderNotification::class);
+    Notification::assertNotSentTo($bystander, WorkspaceReviewReminderNotification::class);
 });
 
 it('throttles anonymous calendar feed requests including invalid tokens', function (): void {

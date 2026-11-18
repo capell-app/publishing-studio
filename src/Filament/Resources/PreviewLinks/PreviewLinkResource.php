@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Filament\Resources\PreviewLinks;
 
 use BackedEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
+use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Pages\ManagePreviewLinks;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Tables\PreviewLinksTable;
 use Capell\PublishingStudio\Models\PreviewLink;
@@ -21,7 +22,9 @@ class PreviewLinkResource extends Resource
 {
     use HasConfiguredTable;
 
-    protected static ?string $slug = 'publishing-studio/preview-links';
+    protected static ?string $cluster = PublishingStudioCluster::class;
+
+    protected static ?string $slug = 'preview-links';
 
     protected static ?string $model = PreviewLink::class;
 
@@ -54,12 +57,6 @@ class PreviewLinkResource extends Resource
     public static function table(Table $table): Table
     {
         return static::getTableConfigurator()::configure($table);
-    }
-
-    #[Override]
-    public static function getNavigationGroup(): ?string
-    {
-        return __('capell-admin::navigation.group_workflow');
     }
 
     #[Override]

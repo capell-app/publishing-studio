@@ -17,7 +17,6 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardUrl;
 use Capell\PublishingStudio\Support\Dashboard\WorkspacePageLanguages;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
@@ -108,21 +107,11 @@ final class BuildDashboardApprovalsAction
         $workspaces = WorkspaceAccess::scopeVisibleTo(Workspace::query(), $actor)
             ->where('status', WorkspaceStatusEnum::InReview)
             ->whereIn('id', (clone $pagesQuery)->select('workspace_id'))
-            ->whereHas('reviewAssignments', function (Builder $query) use ($actor): void {
-                $query->whereNull('decision')->where(function (Builder $query) use ($actor): void {
-                    $query->where(function (Builder $query) use ($actor): void {
-                        $query->where('reviewer_type', $actor->getMorphClass())
-                            ->where('reviewer_id', $actor->getAuthIdentifier());
-                    })->orWhere(function (Builder $query): void {
-                        $query->whereNull('reviewer_type')->whereNull('reviewer_id');
-                    });
-                });
-            })
-            ->with(['creator', 'reviewAssignments'])
+            ->with(['creator'])
             ->orderBy('submitted_at')
             ->orderBy('id')
             ->get()->filter(fn (Workspace $workspace): bool => Gate::forUser($actor)->allows('view', $workspace)
-                && Gate::forUser($actor)->allows('approve', $workspace))->keyBy('id');
+                && (Gate::forUser($actor)->allows('approve', $workspace) || $workspace->hasApprovedCurrentRound($actor)))->keyBy('id');
 
         $actorId = $actor->getAuthIdentifier();
         if (! is_int($actorId) && ! is_string($actorId)) {
@@ -154,10 +143,8 @@ final class BuildDashboardApprovalsAction
                 continue;
             }
             $seenWorkspaces[$workspace->id] = true;
-            $direct = $workspace->reviewAssignments->contains(
-                fn (WorkspaceReviewAssignment $assignment): bool => $assignment->decision === null && $assignment->reviewer_type === $actor->getMorphClass()
-                    && (string) $assignment->reviewer_id === (string) $actorId,
-            );
+            // Awaiting this reviewer's sign-off; the rest are in review but already signed off by them.
+            $direct = ! $workspace->hasApprovedCurrentRound($actor);
             if (! $direct) {
                 $teamCount++;
 
@@ -179,18 +166,14 @@ final class BuildDashboardApprovalsAction
             );
         }
 
-        $hasReviewed = WorkspaceReviewAssignment::query()
-            ->where('reviewer_type', $actor->getMorphClass())
-            ->where('reviewer_id', $actor->getAuthIdentifier())
-            ->whereNotNull('decision')->exists()
-            || WorkspaceApproval::query()
-                ->where('actionable_type', $actor->getMorphClass())
-                ->where('actionable_id', $actor->getAuthIdentifier())
-                ->whereIn('action', [
-                    WorkspaceApprovalActionEnum::Approved,
-                    WorkspaceApprovalActionEnum::Rejected,
-                    WorkspaceApprovalActionEnum::ChangesRequested,
-                ])->exists();
+        $hasReviewed = WorkspaceApproval::query()
+            ->where('actionable_type', $actor->getMorphClass())
+            ->where('actionable_id', $actor->getAuthIdentifier())
+            ->whereIn('action', [
+                WorkspaceApprovalActionEnum::Approved,
+                WorkspaceApprovalActionEnum::Rejected,
+                WorkspaceApprovalActionEnum::ChangesRequested,
+            ])->exists();
 
         usort($items, static fn (DashboardApprovalItemData $left, DashboardApprovalItemData $right): int => [
             DashboardDeadline::timestamp($left->deadline), $left->submittedAt ?? '', $left->pageId,

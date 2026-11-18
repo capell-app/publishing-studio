@@ -7,6 +7,12 @@ use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
+/** @return list<string> */
+function installedWorkspaceRecordPermissions(): array
+{
+    return ['ViewAny:Workspace', 'View:Workspace', 'Create:Workspace', 'Update:Workspace'];
+}
+
 it('installs the three workspace roles with the expected permission tiers', function (): void {
     InstallWorkspaceRolesAction::run();
 
@@ -19,6 +25,7 @@ it('installs the three workspace roles with the expected permission tiers', func
             InstallWorkspaceRolesAction::PERMISSION_SUBMIT,
             PublishingStudioPermission::ViewPublishingWorkflowPage->value,
             PublishingStudioPermission::ViewStaleDraftsPage->value,
+            ...installedWorkspaceRecordPermissions(),
         ])
         ->and($reviewer->permissions->pluck('name')->all())
         ->toEqualCanonicalizing([
@@ -26,6 +33,7 @@ it('installs the three workspace roles with the expected permission tiers', func
             InstallWorkspaceRolesAction::PERMISSION_APPROVE,
             PublishingStudioPermission::ViewPublishingWorkflowPage->value,
             PublishingStudioPermission::ViewStaleDraftsPage->value,
+            ...installedWorkspaceRecordPermissions(),
         ])
         ->and($releaseManager->permissions->pluck('name')->all())
         ->toEqualCanonicalizing([
@@ -37,6 +45,7 @@ it('installs the three workspace roles with the expected permission tiers', func
             PublishingStudioPermission::ViewPublishingWorkflowPage->value,
             PublishingStudioPermission::ViewScheduledPublishingPage->value,
             PublishingStudioPermission::ViewStaleDraftsPage->value,
+            ...installedWorkspaceRecordPermissions(),
         ]);
 });
 
@@ -74,9 +83,10 @@ it('is idempotent when invoked repeatedly — no duplicate roles, permissions, o
 
     // Pivot rows are deduplicated by (role_id, permission_id) — running the
     // action a second time must not double-attach permissions to roles.
-    expect($editor->permissions()->count())->toBe(3)
-        ->and($reviewer->permissions()->count())->toBe(4)
-        ->and($releaseManager->permissions()->count())->toBe(8);
+    expect($editor->permissions()->count())->toBe(3 + count(installedWorkspaceRecordPermissions()))
+        ->and($reviewer->permissions()->count())->toBe(4 + count(installedWorkspaceRecordPermissions()))
+        ->and($releaseManager->permissions()->count())->toBe(8 + count(installedWorkspaceRecordPermissions()))
+        ->and(Permission::query()->whereIn('name', installedWorkspaceRecordPermissions())->count())->toBe(count(installedWorkspaceRecordPermissions()));
 });
 
 it('inserts every publishing-studio permission enum case', function (): void {

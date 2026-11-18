@@ -9,7 +9,6 @@ use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Filament\Actions\Action;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -19,7 +18,6 @@ it('owns the advanced editorial collaboration models', function (): void {
         Workspace::class,
         WorkspaceApproval::class,
         WorkspaceFieldComment::class,
-        WorkspaceReviewAssignment::class,
     ]);
 });
 

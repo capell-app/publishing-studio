@@ -8,6 +8,7 @@ use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleEditorialCalendarEventsAction;
+use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\Tables\ScheduledPublishingTable;
 use Capell\PublishingStudio\Filament\Widgets\ContentSchedulerCalendarFilamentWidget;
 use Capell\PublishingStudio\Filament\Widgets\ContentSchedulerOverviewFilamentWidget;
@@ -33,7 +34,9 @@ class ScheduledPublishingPage extends Page implements HasActions, HasTable
     #[Url(as: 'filters')]
     public ?array $tableFilters = null;
 
-    protected static ?string $slug = 'publishing-studio/scheduled-publishing';
+    protected static ?string $cluster = PublishingStudioCluster::class;
+
+    protected static ?string $slug = 'scheduled-publishing';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
 
@@ -47,12 +50,6 @@ class ScheduledPublishingPage extends Page implements HasActions, HasTable
     public static function getNavigationLabel(): string
     {
         return (string) __('capell-publishing-studio::scheduler.navigation.label');
-    }
-
-    #[Override]
-    public static function getNavigationGroup(): ?string
-    {
-        return (string) __('capell-admin::navigation.group_workflow');
     }
 
     #[Override]

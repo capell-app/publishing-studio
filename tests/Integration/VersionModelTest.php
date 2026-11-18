@@ -83,3 +83,19 @@ it('records polymorphic publishedBy when a user publishes the version', function
 
     expect($publishedBy->getKey())->toBe($publisher->getKey());
 });
+
+it('reads manifest entries stored as ranges and as legacy id lists', function (): void {
+    $version = Version::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'number' => 77,
+        'manifest' => [
+            'App\\Models\\Page' => ['ranges' => [[1, 3], [10, 10]]],
+            'App\\Models\\Translation' => [4, 5],
+        ],
+        'published_at' => now(),
+    ]);
+
+    expect($version->manifestIdsFor('App\\Models\\Page'))->toBe([1, 2, 3, 10])
+        ->and($version->manifestIdsFor('App\\Models\\Translation'))->toBe([4, 5])
+        ->and($version->manifestIdsFor('App\\Models\\Missing'))->toBe([]);
+});

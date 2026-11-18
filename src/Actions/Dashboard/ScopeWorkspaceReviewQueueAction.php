@@ -29,16 +29,12 @@ final class ScopeWorkspaceReviewQueueAction
             return $query->whereRaw('1 = 0');
         }
 
-        $direct = static fn (Builder $assignments): Builder => $assignments
-            ->whereNull('decision')->where('reviewer_type', $actor->getMorphClass())
-            ->where('reviewer_id', $actor->getAuthIdentifier());
-
         $query->where('status', WorkspaceStatusEnum::InReview);
 
+        // A reviewer's queue is the workspaces in review they have not yet signed off in the
+        // current round; the shared queue is the ones they have, now waiting on other approvers.
         return $scope === 'assigned'
-            ? $query->whereHas('reviewAssignments', $direct)
-            : $query->whereDoesntHave('reviewAssignments', $direct)
-                ->whereHas('reviewAssignments', static fn (Builder $assignments): Builder => $assignments
-                    ->whereNull('decision')->whereNull('reviewer_type')->whereNull('reviewer_id'));
+            ? $query->whereNotIn('id', Workspace::query()->select('id')->approvedInCurrentRoundBy($actor))
+            : $query->whereIn('id', Workspace::query()->select('id')->approvedInCurrentRoundBy($actor));
     }
 }

@@ -10,16 +10,13 @@ use Capell\Core\Models\SiteDomain;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\RunDueSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\SaveRecordDraftAction;
-use Capell\PublishingStudio\Approvals\RecordReviewDecisionAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
-use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Facades\CapellPublishingStudio;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Rollback;
 use Capell\PublishingStudio\SchedulePublishAction;
@@ -283,13 +280,7 @@ it('gates releases on the complete Capell Page review schedule publish and recov
             $actor,
         );
 
-        $assignment = WorkspaceReviewAssignment::query()->create([
-            'workspace_id' => $releaseDraft->workspace->getKey(),
-            'reviewer_type' => $actor->getMorphClass(),
-            'reviewer_id' => $actor->getKey(),
-            'required_for' => 'publish',
-        ]);
-
+        $releaseDraft->workspace->forceFill(['settings' => ['requiredApprovalLevels' => 1]])->save();
         $releaseDraft->workspace->submitForApproval($actor, 'Ready for the named reviewer.');
 
         $this->get($publicUrl)
@@ -297,12 +288,8 @@ it('gates releases on the complete Capell Page review schedule publish and recov
             ->assertSee('Original live publishing copy.')
             ->assertDontSee('Controlled publishing release');
 
-        $approvedWorkspace = RecordReviewDecisionAction::run(
-            $assignment,
-            ReviewDecisionEnum::Approved,
-            $actor,
-            'Approved for the controlled release.',
-        );
+        $releaseDraft->workspace->approve($actor, notes: 'Approved for the controlled release.');
+        $approvedWorkspace = $releaseDraft->workspace->refresh();
         $scheduledFor = CarbonImmutable::now()->addMinute();
         $scheduledWorkspace = (new SchedulePublishAction)->schedule(
             $approvedWorkspace,
@@ -312,7 +299,6 @@ it('gates releases on the complete Capell Page review schedule publish and recov
         );
 
         expect($scheduledWorkspace->status)->toBe(WorkspaceStatusEnum::Scheduled)
-            ->and($scheduledWorkspace->reviewAssignments()->count())->toBe(1)
             ->and($scheduledWorkspace->approvals()->count())->toBeGreaterThanOrEqual(1);
 
         CarbonImmutable::setTestNow($scheduledFor->addSecond());

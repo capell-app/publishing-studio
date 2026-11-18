@@ -28,12 +28,15 @@ use Capell\MigrationAssistant\Providers\MigrationAssistantServiceProvider;
 use Capell\Navigation\Providers\NavigationServiceProvider;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageEditExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageResourcePageExtender;
+use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\PreviewLinkResource;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
+use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Providers\AdminServiceProvider as PublishingStudioAdminServiceProvider;
 use Capell\PublishingStudio\Providers\ConsoleServiceProvider as PublishingStudioConsoleServiceProvider;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
@@ -97,6 +100,15 @@ class PublishingStudioTestCase extends AbstractTestCase
         WorkspaceContext::clear();
         Model::clearBootedModels();
         parent::tearDown();
+    }
+
+    /**
+     * Record that the user has signed the workspace off in its current review round, without
+     * moving the workspace out of review.
+     */
+    protected function signOff(Workspace $workspace, Model $user): WorkspaceApproval
+    {
+        return WorkspaceApproval::factory()->workspace($workspace)->actionable($user)->approved()->create();
     }
 
     #[Override]
@@ -180,6 +192,7 @@ class PublishingStudioTestCase extends AbstractTestCase
         CapellCore::forcePackageInstalled(PublishingStudioServiceProvider::$packageName);
         $app->tag([PublishingStudioPageEditExtender::class], PageEditExtender::TAG);
         $app->tag([PublishingStudioPageResourcePageExtender::class], PageResourcePageExtender::TAG);
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(PublishingStudioCluster::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(WorkspaceResource::class, group: 'Workspace'));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(PreviewLinkResource::class, group: 'PreviewLink'));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ImportSitesPage::class));

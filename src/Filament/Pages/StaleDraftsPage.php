@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Filament\Pages;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
+use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\Tables\StaleDraftsTable;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -25,7 +26,9 @@ class StaleDraftsPage extends Page implements HasActions, HasTable
     use InteractsWithActions;
     use InteractsWithTable;
 
-    protected static ?string $slug = 'publishing-studio/stale-drafts';
+    protected static ?string $cluster = PublishingStudioCluster::class;
+
+    protected static ?string $slug = 'stale-drafts';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
 
@@ -39,12 +42,6 @@ class StaleDraftsPage extends Page implements HasActions, HasTable
     public static function getNavigationLabel(): string
     {
         return (string) (__('capell-admin::navigation.stale_drafts'));
-    }
-
-    #[Override]
-    public static function getNavigationGroup(): ?string
-    {
-        return (string) (__('capell-admin::navigation.group_workflow'));
     }
 
     public static function table(Table $table): Table

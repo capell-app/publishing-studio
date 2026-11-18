@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions;
 
+use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Enums\SchedulerDeliveryStateEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\SchedulerDelivery;
 use Capell\PublishingStudio\Models\SchedulerEvent;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Notifications\WorkspaceReviewReminderNotification;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -25,20 +30,18 @@ final class SendWorkspaceReviewReminderAction
     {
         $workspace = $event->workspace;
 
-        if ($workspace === null || ! in_array($workspace->status, [WorkspaceStatusEnum::InReview, WorkspaceStatusEnum::Approved, WorkspaceStatusEnum::Scheduled], true)) {
+        if ($workspace === null || $workspace->status !== WorkspaceStatusEnum::InReview) {
             return 0;
         }
 
         $sentCount = 0;
 
-        $workspace->reviewAssignments()
-            ->whereNull('decision')
-            ->with('reviewer')
-            ->get()
-            ->each(function (WorkspaceReviewAssignment $assignment) use ($event, $workspace, &$sentCount): void {
-                $recipient = $assignment->reviewer;
+        // The reminder goes to everyone who may still sign this review round off.
+        $this->pendingReviewers($workspace)
+            ->each(function (Model $recipient) use ($event, $workspace, &$sentCount): void {
+                $recipientId = $recipient->getKey();
 
-                if ($recipient === null) {
+                if (! is_int($recipientId) && ! is_string($recipientId)) {
                     return;
                 }
 
@@ -46,15 +49,15 @@ final class SendWorkspaceReviewReminderAction
                     [
                         'dedupe_key' => implode(':', [
                             (string) $event->id,
-                            $assignment->reviewer_type ?? 'reviewer',
-                            (string) $assignment->reviewer_id,
+                            $recipient->getMorphClass(),
+                            (string) $recipientId,
                         ]),
                     ],
                     [
                         'scheduler_event_id' => $event->id,
                         'state' => SchedulerDeliveryStateEnum::Pending,
-                        'recipient_type' => (string) $assignment->reviewer_type,
-                        'recipient_id' => (int) $assignment->reviewer_id,
+                        'recipient_type' => $recipient->getMorphClass(),
+                        'recipient_id' => (int) $recipientId,
                     ],
                 );
 
@@ -80,5 +83,32 @@ final class SendWorkspaceReviewReminderAction
             });
 
         return $sentCount;
+    }
+
+    /**
+     * @return Collection<int, Authenticatable&Model>
+     */
+    private function pendingReviewers(Workspace $workspace): Collection
+    {
+        $userModel = config('auth.providers.users.model');
+
+        if (! is_string($userModel) || ! is_subclass_of($userModel, Model::class) || ! method_exists($userModel, 'scopePermission')) {
+            return collect();
+        }
+
+        $query = $userModel::query();
+        $query->scopes(['permission' => [PublishingStudioPermission::ApproveWorkspace->value]]);
+
+        $reviewers = [];
+
+        foreach ($query->get() as $user) {
+            if ($user instanceof Model && $user instanceof Authenticatable
+                && ! $workspace->hasApprovedCurrentRound($user)
+                && Gate::forUser($user)->allows('approve', $workspace)) {
+                $reviewers[] = $user;
+            }
+        }
+
+        return collect($reviewers);
     }
 }

@@ -24,7 +24,6 @@ use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -300,13 +299,10 @@ final class BuildPublishingWorkflowCommandCenterAction
             return 0;
         }
 
-        $morphClass = $user->getMorphClass();
-
-        return WorkspaceReviewAssignment::query()
-            ->whereIn('workspace_id', $this->visibleWorkspaceIdsQuery($user))
-            ->where('reviewer_type', $morphClass)
-            ->where('reviewer_id', $user->getAuthIdentifier())
-            ->whereNull('decision')
+        return Workspace::query()
+            ->whereIn('id', $this->visibleWorkspaceIdsQuery($user))
+            ->where('status', WorkspaceStatusEnum::InReview->value)
+            ->whereNotIn('id', Workspace::query()->select('id')->approvedInCurrentRoundBy($user))
             ->count();
     }
 

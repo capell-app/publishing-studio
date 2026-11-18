@@ -6,7 +6,6 @@ use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceActivityAction;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Spatie\Permission\Models\Role;
 
@@ -24,61 +23,22 @@ it("counts publishing-studio pending the user's approval", function (): void {
     $workspaceB = Workspace::factory()->inReview()->create();
     $workspaceC = Workspace::factory()->inReview()->create();
 
-    // 3 pending assignments for the user
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $workspaceA->id,
-        'reviewer_type' => $user->getMorphClass(),
-        'reviewer_id' => $user->id,
-        'decision' => null,
-        'required_for' => 'publish',
-    ]);
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $workspaceB->id,
-        'reviewer_type' => $user->getMorphClass(),
-        'reviewer_id' => $user->id,
-        'decision' => null,
-        'required_for' => 'publish',
-    ]);
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $workspaceC->id,
-        'reviewer_type' => $user->getMorphClass(),
-        'reviewer_id' => $user->id,
-        'decision' => null,
-        'required_for' => 'publish',
-    ]);
-
-    // 2 already-decided — should not be counted
+    // Workspaces A to C await the user's sign-off.
+    // Already approved: not in review, so not counted.
     $workspaceD = Workspace::factory()->approved()->create();
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $workspaceD->id,
-        'reviewer_type' => $user->getMorphClass(),
-        'reviewer_id' => $user->id,
-        'decision' => 'approved',
-        'required_for' => 'publish',
-    ]);
+    $this->signOff($workspaceD, $user);
 
+    // Signed off by the user in the current round: not counted.
     $workspaceE = Workspace::factory()->inReview()->create();
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $workspaceE->id,
-        'reviewer_type' => $user->getMorphClass(),
-        'reviewer_id' => $user->id,
-        'decision' => 'rejected',
-        'required_for' => 'publish',
-    ]);
+    $this->signOff($workspaceE, $user);
 
-    // 1 assignment for a different user — should not be counted
+    // Signed off by someone else only: still awaiting this user.
     $workspaceF = Workspace::factory()->inReview()->create();
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $workspaceF->id,
-        'reviewer_type' => $other->getMorphClass(),
-        'reviewer_id' => $other->id,
-        'decision' => null,
-        'required_for' => 'publish',
-    ]);
+    $this->signOff($workspaceF, $other);
 
     $result = BuildWorkspaceActivityAction::run($user);
 
-    expect($result->pendingApprovalsCount)->toBe(3);
+    expect($result->pendingApprovalsCount)->toBe(4);
 });
 
 it('counts stuck publishing-studio created more than threshold days ago', function (): void {

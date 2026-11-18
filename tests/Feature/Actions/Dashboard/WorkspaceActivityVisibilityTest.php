@@ -9,7 +9,6 @@ use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityFilamentWidget;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -41,7 +40,7 @@ it('scopes every activity aggregate and projection to visible workspaces', funct
     ];
 
     foreach ($scenarios as $name => [$siteIds, $creatorId]) {
-        foreach ([WorkspaceStatusEnum::Open, WorkspaceStatusEnum::Published] as $status) {
+        foreach ([WorkspaceStatusEnum::InReview, WorkspaceStatusEnum::Published] as $status) {
             $workspace = Workspace::factory()->create([
                 'name' => $name,
                 'status' => $status,
@@ -55,17 +54,6 @@ it('scopes every activity aggregate and projection to visible workspaces', funct
                     'site_id' => $siteId,
                     'workspace_id' => $workspace->id,
                 ]));
-            }
-
-            if ($status === WorkspaceStatusEnum::Open) {
-                foreach ([$northAdmin, $southAdmin, $globalAdmin] as $reviewer) {
-                    WorkspaceReviewAssignment::query()->create([
-                        'workspace_id' => $workspace->id,
-                        'reviewer_type' => $reviewer->getMorphClass(),
-                        'reviewer_id' => $reviewer->id,
-                        'required_for' => 'publish',
-                    ]);
-                }
             }
         }
     }

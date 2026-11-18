@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Concerns\HasConfiguredForm;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\CompareVersionPage;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\ManagePublishingStudio;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Schemas\WorkspaceForm;
@@ -32,6 +33,12 @@ class WorkspaceResource extends Resource
     use HasNavigationBadge {
         getNavigationBadge as protected getConfiguredNavigationBadge;
     }
+
+    protected static ?string $cluster = PublishingStudioCluster::class;
+
+    // The cluster already contributes the package segment; deriving the slug from the
+    // PublishingStudio namespace would repeat it (/admin/publishing-studio/publishing-studio).
+    protected static ?string $slug = 'workspaces';
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -105,12 +112,6 @@ class WorkspaceResource extends Resource
     public static function getModel(): string
     {
         return Workspace::class;
-    }
-
-    #[Override]
-    public static function getNavigationGroup(): ?string
-    {
-        return __('capell-admin::navigation.group_workflow');
     }
 
     #[Override]

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Resources\Pages\Actions;
 
+use Capell\Admin\Support\Notifications\BulkOutcomeTitle;
 use Capell\PublishingStudio\Actions\DiscardPublishingStudioAction;
 use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
@@ -24,8 +25,9 @@ class DiscardDraftsBulkAction extends BulkAction
             ->color('danger')
             ->tooltip(__('capell-admin::bulk_actions.discard_drafts_tooltip'))
             ->requiresConfirmation()
-            ->modalDescription(fn (Collection $records): string => __(
+            ->modalDescription(fn (Collection $records): string => trans_choice(
                 'capell-admin::bulk_actions.discard_drafts_confirm',
+                $records->count(),
                 ['count' => $records->count()],
             ))
             ->action(function (Collection $records): void {
@@ -45,10 +47,7 @@ class DiscardDraftsBulkAction extends BulkAction
                 }
 
                 Notification::make()
-                    ->title(__('capell-admin::bulk_actions.discard_drafts_success', [
-                        'count' => $result['discarded'],
-                        'skipped' => $result['skipped'],
-                    ]))
+                    ->title(BulkOutcomeTitle::make(trans_choice('capell-admin::bulk_actions.discard_drafts_success', $result['discarded'], ['count' => $result['discarded']]), $result['skipped']))
                     ->success()
                     ->send();
             });

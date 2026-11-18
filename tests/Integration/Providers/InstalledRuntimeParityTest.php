@@ -20,7 +20,6 @@ use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Providers\AdminServiceProvider;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\WorkspaceRegistry;
@@ -45,7 +44,6 @@ it('activates preloaded publishing surfaces and canonical routes once after inst
             'workspace' => Workspace::class,
             'workspace_approval' => WorkspaceApproval::class,
             'workspace_field_comment' => WorkspaceFieldComment::class,
-            'workspace_review_assignment' => WorkspaceReviewAssignment::class,
             'version' => Version::class,
             'publishing_revision' => PublishingRevision::class,
             'scheduler_delivery' => SchedulerDelivery::class,

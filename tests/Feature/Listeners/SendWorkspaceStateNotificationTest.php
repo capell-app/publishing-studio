@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Facades\CapellCore;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
@@ -9,11 +10,37 @@ use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Listeners\SendWorkspaceStateNotification;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Notifications\WorkspaceStateNotification;
+use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
     InstallWorkspaceRolesAction::run();
+});
+
+it('sends no workspace notifications while Publishing Studio is disabled, and resumes once re-enabled', function (): void {
+    Notification::fake();
+    $actor = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    $event = new WorkspaceStateChanged(
+        Workspace::factory()->open()->create(),
+        WorkspaceStatusEnum::Open,
+        WorkspaceStatusEnum::InReview,
+        WorkspaceTransitionEnum::Submitted->value,
+        $actor,
+        'Please review',
+    );
+
+    CapellCore::markPackageDisabled(PublishingStudioServiceProvider::$packageName);
+    (new SendWorkspaceStateNotification)->handle($event);
+
+    Notification::assertNothingSent();
+
+    CapellCore::markPackageInstalled(PublishingStudioServiceProvider::$packageName);
+    (new SendWorkspaceStateNotification)->handle($event);
+
+    Notification::assertSentTo($reviewer, WorkspaceStateNotification::class);
 });
 
 it('notifies reviewer and release manager on Submitted transition, excluding the actor', function (): void {

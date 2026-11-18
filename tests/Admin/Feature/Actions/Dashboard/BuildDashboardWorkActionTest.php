@@ -18,7 +18,6 @@ use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\ManagePubl
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardPageLanguageMatcher;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardWorkDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspacePageLanguages;
@@ -66,21 +65,32 @@ it('returns no work to an actor without content permissions', function (): void 
 it('provides distinct assigned and shared review lists without duplicate workspaces', function (): void {
     $this->actingAsAdmin();
     $actor = $this->authenticatedUser();
+    $other = $this->createUser();
     $direct = Workspace::factory()->inReview()->create();
-    WorkspaceReviewAssignment::factory()->create([
-        'workspace_id' => $direct->id, 'reviewer_type' => $actor->getMorphClass(), 'reviewer_id' => $actor->id,
-    ]);
-    WorkspaceReviewAssignment::factory()->create(['workspace_id' => $direct->id]);
+    $this->signOff($direct, $other);
     $shared = Workspace::factory()->inReview()->create();
-    WorkspaceReviewAssignment::factory()->create(['workspace_id' => $shared->id]);
-    $decided = Workspace::factory()->approved()->create();
-    WorkspaceReviewAssignment::factory()->create(['workspace_id' => $decided->id]);
+    $this->signOff($shared, $actor);
+    $this->signOff($shared, $other);
+    Workspace::factory()->approved()->create();
 
     $assignedIds = ScopeWorkspaceReviewQueueAction::run(Workspace::query(), $actor, 'assigned')->pluck('id')->all();
     $sharedIds = ScopeWorkspaceReviewQueueAction::run(Workspace::query(), $actor, 'shared')->pluck('id')->all();
 
     expect($assignedIds)->toBe([$direct->id])
         ->and($sharedIds)->toBe([$shared->id]);
+});
+
+it('treats a sign-off from an earlier review round as awaiting the reviewer again', function (): void {
+    $this->actingAsAdmin();
+    $actor = $this->authenticatedUser();
+    $workspace = Workspace::factory()->inReview()->create();
+    $this->signOff($workspace, $actor);
+    $workspace->submitForApproval($this->createUser());
+
+    $assigned = ScopeWorkspaceReviewQueueAction::run(Workspace::query(), $actor, 'assigned')->pluck('id')->all();
+    $shared = ScopeWorkspaceReviewQueueAction::run(Workspace::query(), $actor, 'shared')->pluck('id')->all();
+
+    expect($assigned)->toBe([$workspace->id])->and($shared)->toBe([]);
 });
 
 it('binds the scoped personal-work bridge without replacing the legacy queue', function (): void {

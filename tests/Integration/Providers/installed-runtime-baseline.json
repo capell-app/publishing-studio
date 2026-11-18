@@ -4,13 +4,13 @@
     "scenarios": {
         "default": {
             "source": {
-                "ref": "c92ce184be4d91c372f35ca125ea25f6c1308599",
-                "commit": "c92ce184be4d91c372f35ca125ea25f6c1308599",
+                "ref": "HEAD",
+                "commit": "4e8eaae89410b50df5f6c1be224c53ba707be7b9",
                 "providers": {
-                    "Providers/AdminServiceProvider.php": "75df351aabd04c03d52f97e4b14538be7be8b86c09f580801abce8643dfb52cb",
+                    "Providers/AdminServiceProvider.php": "5debf56a81f8663a3f606be07bcef78401adac9811604f6fbb29f11459b711dd",
                     "Providers/ConsoleServiceProvider.php": "3314e29b720db26844f4dbe4c71987120f8269306cec9332e54a7555547efde5",
                     "Providers/MigrationMetadataServiceProvider.php": "9d7f5bf175b791f3281b25be052c9e040e208e11e20f8df1ad80bebe8b1270e7",
-                    "Providers/PublishingStudioServiceProvider.php": "5a25afc081e15456e6b60b6717abdc91b4111405191c911ace23cb3df34931ab"
+                    "Providers/PublishingStudioServiceProvider.php": "65049558943a691f097c9894c22ee587934696a2432d2b34cf40ebcf315c3329"
                 },
                 "configure": null
             },
@@ -18,7 +18,8 @@
                 "Capell\\PublishingStudio\\Filament\\Widgets\\ContentSchedulerCalendarFilamentWidget",
                 "Capell\\PublishingStudio\\Filament\\Widgets\\ContentSchedulerOverviewFilamentWidget",
                 "Capell\\PublishingStudio\\Filament\\Widgets\\WorkspaceMergeHistoryFilamentWidget",
-                "capell:publishing-studio:prune"
+                "capell:publishing-studio:prune",
+                "Capell\\PublishingStudio\\Filament\\Clusters\\PublishingStudioCluster"
             ],
             "surfaces": {
                 "admin": [
@@ -1160,6 +1161,17 @@
                             ]
                         }
                     ],
+                    "eloquent.saving: Capell\\Core\\Models\\Language": [
+                        {
+                            "after": null,
+                            "before": "Capell\\Core\\Observers\\LanguageObserver@saving",
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                []
+                            ]
+                        }
+                    ],
                     "eloquent.saving: Capell\\Core\\Models\\Layout": [
                         {
                             "after": null,
@@ -1223,6 +1235,21 @@
                         {
                             "after": null,
                             "before": "Capell\\Core\\Observers\\ThemeObserver@saving",
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                []
+                            ]
+                        }
+                    ],
+                    "eloquent.saving: Capell\\Core\\Models\\Translation": [
+                        {
+                            "after": null,
+                            "before": [
+                                "<package:core>/src/Models/Translation.php",
+                                "static Capell\\Core\\Models\\Translation(Capell\\Core\\Models\\Translation $translation):void",
+                                []
+                            ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
                                 "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
@@ -1503,8 +1530,7 @@
                     "Version": "Capell\\PublishingStudio\\Models\\Version",
                     "Workspace": "Capell\\PublishingStudio\\Models\\Workspace",
                     "WorkspaceApproval": "Capell\\PublishingStudio\\Models\\WorkspaceApproval",
-                    "WorkspaceFieldComment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment",
-                    "WorkspaceReviewAssignment": "Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment"
+                    "WorkspaceFieldComment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment"
                 },
                 "morphs": {
                     "Capell\\PublishingStudio\\Models\\PreviewLink": "Capell\\PublishingStudio\\Models\\PreviewLink",
@@ -1516,7 +1542,6 @@
                     "Capell\\PublishingStudio\\Models\\Workspace": "Capell\\PublishingStudio\\Models\\Workspace",
                     "Capell\\PublishingStudio\\Models\\WorkspaceApproval": "Capell\\PublishingStudio\\Models\\WorkspaceApproval",
                     "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment",
-                    "Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment": "Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment",
                     "preview_link": "Capell\\PublishingStudio\\Models\\PreviewLink",
                     "publishing_revision": "Capell\\PublishingStudio\\Models\\PublishingRevision",
                     "scheduler_delivery": "Capell\\PublishingStudio\\Models\\SchedulerDelivery",
@@ -1525,8 +1550,7 @@
                     "version": "Capell\\PublishingStudio\\Models\\Version",
                     "workspace": "Capell\\PublishingStudio\\Models\\Workspace",
                     "workspace_approval": "Capell\\PublishingStudio\\Models\\WorkspaceApproval",
-                    "workspace_field_comment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment",
-                    "workspace_review_assignment": "Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment"
+                    "workspace_field_comment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment"
                 },
                 "overview-groups": {
                     "content_scheduler": {
@@ -1822,14 +1846,6 @@
                         "context"
                     ],
                     [
-                        "model",
-                        "model:Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment",
-                        "Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment",
-                        "Capell\\Core\\Support\\CapellCoreManager",
-                        "runtime",
-                        "context"
-                    ],
-                    [
                         "render-hook",
                         "workspace-preview-pill",
                         "Capell\\PublishingStudio\\Support\\RenderHooks\\WorkspacePreviewPillHook",
@@ -2003,11 +2019,6 @@
                             "model",
                             "model:Capell\\PublishingStudio\\Models\\WorkspaceFieldComment",
                             "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment"
-                        ],
-                        [
-                            "model",
-                            "model:Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment",
-                            "Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment"
                         ]
                     ],
                     "overview-stat": [
@@ -2385,8 +2396,7 @@
                             "Version": "Capell\\PublishingStudio\\Models\\Version",
                             "Workspace": "Capell\\PublishingStudio\\Models\\Workspace",
                             "WorkspaceApproval": "Capell\\PublishingStudio\\Models\\WorkspaceApproval",
-                            "WorkspaceFieldComment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment",
-                            "WorkspaceReviewAssignment": "Capell\\PublishingStudio\\Models\\WorkspaceReviewAssignment"
+                            "WorkspaceFieldComment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment"
                         }
                     },
                     "Capell\\Core\\Support\\Migration\\MigrationRootRegistry": {
@@ -2421,7 +2431,7 @@
                                     "group": "publishing_studio",
                                     "icon": "o-document-check",
                                     "label": "capell-publishing-studio::workspace.settings.group",
-                                    "navigationGroup": "capell-admin::navigation.group_system",
+                                    "navigationGroup": "settings",
                                     "navigationSort": 110,
                                     "packageName": "capell-app/publishing-studio"
                                 }
@@ -2588,8 +2598,8 @@
                 },
                 "views": {
                     "capell-publishing-studio": [
-                        "<package>/src/Providers/../../resources/views",
-                        "<package>/src/Providers/../../resources/views"
+                        "<package>/resources/views",
+                        "<package>/resources/views"
                     ]
                 }
             },
@@ -2726,9 +2736,7 @@
                     ]
                 },
                 "views": {
-                    "capell-publishing-studio": [
-                        "<package>/src/Providers/../../resources/views"
-                    ]
+                    "capell-publishing-studio": ["<package>/resources/views"]
                 }
             },
             "removableUninstalledSurfaces": []

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Http\Controllers;
 
+use Capell\Core\Support\Url\RedirectContext;
+use Capell\Core\Support\Url\RedirectTargetPolicy;
 use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,40 +23,21 @@ class ExitWorkspacePreviewController
 
     private function safeRedirectTarget(string $redirect, Request $request): string
     {
-        $target = trim($redirect);
+        $target = resolve(RedirectTargetPolicy::class)
+            ->validate(trim($redirect), RedirectContext::sameHost([$request->getHost()]))
+            ->target;
 
-        // Browsers read a backslash as a slash and drop control characters, so
-        // "/\host" and "/\t/host" are scheme-relative jumps to another host.
-        if ($target === '' || str_starts_with($target, '//') || str_contains($target, '\\') || preg_match('/[\x00-\x1F\x7F]/', $target) === 1) {
+        if ($target === null) {
             return '/';
         }
 
-        $parts = parse_url($target);
+        // Keep only the path, so an accepted same-host URL cannot switch port or scheme.
+        $path = parse_url($target, PHP_URL_PATH);
+        $query = parse_url($target, PHP_URL_QUERY);
+        $fragment = parse_url($target, PHP_URL_FRAGMENT);
 
-        if ($parts === false) {
-            return '/';
-        }
-
-        $host = $parts['host'] ?? null;
-
-        if (is_string($host)) {
-            if (! hash_equals($request->getHost(), $host)) {
-                return '/';
-            }
-
-            $path = isset($parts['path']) && is_string($parts['path']) && $parts['path'] !== ''
-                ? $parts['path']
-                : '/';
-            $query = isset($parts['query']) && is_string($parts['query']) ? '?' . $parts['query'] : '';
-            $fragment = isset($parts['fragment']) && is_string($parts['fragment']) ? '#' . $parts['fragment'] : '';
-
-            return $path . $query . $fragment;
-        }
-
-        if (isset($parts['scheme'])) {
-            return '/';
-        }
-
-        return str_starts_with($target, '/') ? $target : '/' . $target;
+        return (is_string($path) && $path !== '' ? $path : '/')
+            . (is_string($query) ? '?' . $query : '')
+            . (is_string($fragment) ? '#' . $fragment : '');
     }
 }

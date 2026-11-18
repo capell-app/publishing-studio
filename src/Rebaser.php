@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio;
 
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\TableColumnCache;
 use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ final readonly class Rebaser
     public function __construct(
         private WorkspaceRegistry $registry = new WorkspaceRegistry,
         private WorkspaceForkRevisions $forkRevisions = new WorkspaceForkRevisions,
+        private TableColumnCache $schema = new TableColumnCache,
     ) {}
 
     /**
@@ -145,6 +147,6 @@ final readonly class Rebaser
 
     private function tableHasColumn(string $table, string $column): bool
     {
-        return DB::getSchemaBuilder()->hasColumn($table, $column);
+        return $this->schema->hasColumn($table, $column);
     }
 }

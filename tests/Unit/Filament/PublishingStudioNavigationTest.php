@@ -16,6 +16,7 @@ use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\Validate
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Notifications\WorkspaceStateNotification;
 use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Tests\Fixtures\ReadinessPublisher;
 use Capell\Tests\Fixtures\Models\User;
@@ -32,13 +33,19 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 it('moves publishing workflow utilities out of content navigation', function (): void {
-    expect(WorkspaceResource::getNavigationGroup())->toBe((string) __('capell-admin::navigation.group_workflow'))
-        ->and(ScheduledPublishingPage::getNavigationGroup())->toBe((string) __('capell-admin::navigation.group_workflow'))
+    expect(WorkspaceResource::getNavigationGroup())->toBeNull()
+        ->and(ScheduledPublishingPage::getNavigationGroup())->toBeNull()
         ->and(ScheduledPublishingPage::getNavigationItems()[0]->getSort())->toBe(1)
-        ->and(StaleDraftsPage::getNavigationGroup())->toBe((string) __('capell-admin::navigation.group_workflow'))
+        ->and(StaleDraftsPage::getNavigationGroup())->toBeNull()
         ->and(StaleDraftsPage::getNavigationItems()[0]->getSort())->toBe(2)
-        ->and(PreviewLinkResource::getNavigationGroup())->toBe((string) __('capell-admin::navigation.group_workflow'))
+        ->and(PreviewLinkResource::getNavigationGroup())->toBeNull()
         ->and(PreviewLinkResource::getNavigationItems()[0]->getSort())->toBe(3);
+});
+
+it('links workspace state emails to the registered workspace list', function (): void {
+    $mail = new WorkspaceStateNotification(Workspace::factory()->create(), 'approved')->toMail(new stdClass);
+
+    expect($mail->actionUrl)->toBe(WorkspaceResource::getUrl('index', panel: 'admin'));
 });
 
 it('links the compare action to the registered workspace compare page', function (): void {

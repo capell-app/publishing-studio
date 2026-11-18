@@ -46,7 +46,7 @@ WorkspaceRegistry::register(
 );
 ```
 
-Leave `cloneUsing` and `finalizeOnPublish` null when the default copy-on-write behavior is enough.
+Leave `cloneUsing` and `finalizeOnPublish` null when the default copy-on-write behaviour is enough.
 
 ## Add Release Workspace Items
 

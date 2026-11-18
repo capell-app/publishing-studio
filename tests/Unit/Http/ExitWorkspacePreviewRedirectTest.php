@@ -24,3 +24,12 @@ it('still honours a same-site path', function (): void {
 
     expect((new ExitWorkspacePreviewController)($request)->getTargetUrl())->toBe(url('/about?x=1'));
 });
+
+it('reduces an accepted same-host URL to its path so it cannot switch port or scheme', function (string $redirect): void {
+    $request = Request::create('https://site.test/capell/preview/exit', parameters: ['redirect' => $redirect]);
+
+    expect((new ExitWorkspacePreviewController)($request)->getTargetUrl())->toBe(url('/about?x=1'));
+})->with([
+    'other port' => ['https://site.test:8081/about?x=1'],
+    'scheme downgrade' => ['http://site.test/about?x=1'],
+]);

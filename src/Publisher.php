@@ -23,6 +23,8 @@ use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Exceptions\UrlCollisionException;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\ManifestIds;
+use Capell\PublishingStudio\Support\TableColumnCache;
 use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Carbon\CarbonImmutable;
 use Exception;
@@ -45,8 +47,9 @@ use Throwable;
  *   2. Collect every workspace-scoped record across registered draftable models.
  *   3. URL collision precheck against live page_urls.
  *   4. Delete the live rows that share a `uuid` with workspace rows (drafts
- *      that are replacing live). Models without `uuid` are replaced by
- *      primary key.
+ *      that are replacing live). Models without `uuid` replace the live row
+ *      that shares their registered natural key; when none is registered,
+ *      nothing live is deleted and the workspace row simply becomes live.
  *   5. Flip `workspace_id` from the workspace's id to 0 on every remaining
  *      workspace record, making them live.
  *   6. Create a new Version row, set is_live, demote the previous live.
@@ -62,7 +65,12 @@ class Publisher
      */
     private const array PAGE_OWNER_MORPHS = ['translatable', 'pageable', 'related'];
 
-    public function __construct(private readonly WorkspaceRegistry $registry = new WorkspaceRegistry) {}
+    private readonly TableColumnCache $schema;
+
+    public function __construct(private readonly WorkspaceRegistry $registry = new WorkspaceRegistry)
+    {
+        $this->schema = new TableColumnCache;
+    }
 
     public function publish(
         Workspace $workspace,
@@ -116,6 +124,8 @@ class Publisher
 
         $publishedModelIds = [];
 
+        $this->warmSchemaCache();
+
         $version = DB::transaction(function () use ($workspace, $publishedBy, $versionName, $notes, $makeLive, $currentLive, &$publishedModelIds): Version {
             $lockedLiveId = $this->lockCurrentLiveVersionId();
 
@@ -128,7 +138,7 @@ class Publisher
             // Direct live edits create no Version, so the pointer checks above
             // cannot see them. Compare each replaced live row with its fork
             // baseline, holding the rows locked until the flip commits.
-            $liveEditConflicts = new Rebaser($this->registry)->analyse($workspace, lockLive: true);
+            $liveEditConflicts = new Rebaser($this->registry, new WorkspaceForkRevisions($this->schema), $this->schema)->analyse($workspace, lockLive: true);
 
             throw_if($liveEditConflicts->hasConflicts(), LiveEditConflictException::class, $workspace, $lockedLiveId, $liveEditConflicts->conflicts());
 
@@ -146,7 +156,7 @@ class Publisher
                 $modelInstance = new $modelClass;
                 $table = $modelInstance->getTable();
 
-                if (! DB::getSchemaBuilder()->hasTable($table)) {
+                if (! $this->tableExists($table)) {
                     continue;
                 }
 
@@ -250,7 +260,7 @@ class Publisher
                         ->all();
                 }
 
-                $manifest[$modelClass] = array_map(intval(...), $liveIds);
+                $manifest[$modelClass] = ManifestIds::encode($liveIds);
             }
 
             if ($makeLive) {
@@ -267,7 +277,7 @@ class Publisher
 
             $newVersion = Version::query()->create([
                 'uuid' => (string) Str::uuid(),
-                'number' => (int) (Version::query()->max('number') ?? 0) + 1,
+                'number' => $this->nextVersionNumber(),
                 'name' => $versionName ?? $workspace->name,
                 'notes' => $notes,
                 'is_live' => $makeLive,
@@ -323,7 +333,7 @@ class Publisher
      */
     public function dryRun(Workspace $workspace, bool $bypassWindow = false): DryRunReport
     {
-        $rebaseReport = new Rebaser($this->registry)->analyse($workspace);
+        $rebaseReport = new Rebaser($this->registry, new WorkspaceForkRevisions($this->schema), $this->schema)->analyse($workspace);
         $collisions = $this->detectUrlCollisions($workspace);
         $rowCounts = $this->countWorkspaceRows($workspace);
         $checkPipeline = resolve(PublishCheckPipeline::class);
@@ -429,6 +439,18 @@ class Publisher
         return $id === null ? null : (int) $id;
     }
 
+    /**
+     * Allocate the next Version number while holding a lock on the highest
+     * existing row, so two publishes that find no live Version still cannot
+     * take the same number. Must run inside the publish transaction.
+     */
+    protected function nextVersionNumber(): int
+    {
+        $highest = Version::query()->orderByDesc('number')->lockForUpdate()->toBase()->value('number');
+
+        return ((int) $highest) + 1;
+    }
+
     private function assertNoUrlCollisions(Workspace $workspace): void
     {
         $collisions = $this->detectUrlCollisions($workspace);
@@ -446,7 +468,7 @@ class Publisher
         foreach (array_keys($this->registry::all()) as $modelClass) {
             $table = (new $modelClass)->getTable();
 
-            if (! DB::getSchemaBuilder()->hasTable($table)) {
+            if (! $this->tableExists($table)) {
                 continue;
             }
 
@@ -497,7 +519,27 @@ class Publisher
 
     private function tableHasColumn(string $table, string $column): bool
     {
-        return DB::getSchemaBuilder()->hasColumn($table, $column);
+        return $this->schema->hasColumn($table, $column);
+    }
+
+    private function tableExists(string $table): bool
+    {
+        return $this->schema->hasTable($table);
+    }
+
+    /**
+     * Discards what an earlier publish learned and reads the schema of every registered table
+     * once, before the live version row is locked.
+     */
+    private function warmSchemaCache(): void
+    {
+        $this->schema->reset();
+
+        foreach (array_keys($this->registry::all()) as $modelClass) {
+            $this->schema->warm(new $modelClass()->getTable());
+        }
+
+        $this->schema->warm(TableName::resolve('page_urls'));
     }
 
     /**

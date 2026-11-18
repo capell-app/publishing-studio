@@ -8,6 +8,7 @@ use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowCommandCenterAction;
 use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowPanelData;
+use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -19,7 +20,9 @@ class PublishingWorkflowPage extends Page
 {
     use HasPageShield;
 
-    protected static ?string $slug = 'publishing-studio/publishing-workflow';
+    protected static ?string $cluster = PublishingStudioCluster::class;
+
+    protected static ?string $slug = 'publishing-workflow';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentCheck;
 
@@ -41,12 +44,6 @@ class PublishingWorkflowPage extends Page
     public static function getNavigationLabel(): string
     {
         return (string) __('capell-publishing-studio::workflow.navigation.label');
-    }
-
-    #[Override]
-    public static function getNavigationGroup(): ?string
-    {
-        return (string) __('capell-admin::navigation.group_workflow');
     }
 
     #[Override]

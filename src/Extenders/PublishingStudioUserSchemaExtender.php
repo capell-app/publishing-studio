@@ -11,14 +11,12 @@ use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\PreviewLin
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\VersionsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceApprovalsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceFieldCommentsRelationManager;
-use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceReviewAssignmentsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspacesRelationManager;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Filament\Schemas\Components\Component;
@@ -58,7 +56,6 @@ class PublishingStudioUserSchemaExtender extends AbstractUserResourceBridge
                     Grid::make(2)
                         ->schema([
                             $this->summaryText('workspaces', fn (): int => $this->workspaceCount($context->record)),
-                            $this->summaryText('review_assignments', fn (): int => $this->morphCount(WorkspaceReviewAssignment::query(), $context->record, 'reviewer')),
                             $this->summaryText('approvals', fn (): int => $this->morphCount(WorkspaceApproval::query(), $context->record, 'actionable')),
                             $this->summaryText('field_comments', fn (): int => $this->morphCount(WorkspaceFieldComment::query(), $context->record, 'author')),
                             $this->summaryText('preview_links', fn (): int => $this->morphCount(PreviewLink::query(), $context->record, 'issued_by')),
@@ -78,7 +75,6 @@ class PublishingStudioUserSchemaExtender extends AbstractUserResourceBridge
         return [
             ...$relationManagers,
             WorkspacesRelationManager::class,
-            WorkspaceReviewAssignmentsRelationManager::class,
             WorkspaceApprovalsRelationManager::class,
             WorkspaceFieldCommentsRelationManager::class,
             PreviewLinksRelationManager::class,

@@ -76,9 +76,9 @@ test('uses an explicit empty state when no scheduler events are available', func
 });
 
 test('uses content scheduler labels and prominent navigation', function (): void {
-    expect(ScheduledPublishingPage::getSlug())->toBe('publishing-studio/scheduled-publishing');
+    expect(ScheduledPublishingPage::getSlug())->toBe('scheduled-publishing');
     expect(ScheduledPublishingPage::getNavigationLabel())->toBe('Content Scheduler')
-        ->and(ScheduledPublishingPage::getNavigationGroup())->toBe((string) __('capell-admin::navigation.group_workflow'))
+        ->and(ScheduledPublishingPage::getNavigationGroup())->toBeNull()
         ->and(ScheduledPublishingPage::getNavigationItems()[0]->getSort())->toBe(1);
 });
 

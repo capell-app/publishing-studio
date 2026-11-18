@@ -6,7 +6,6 @@ use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\Dashboard\BuildMyWorkQueueAction;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 
@@ -37,22 +36,29 @@ it("excludes draft pages from other users' publishing-studio", function (): void
 });
 
 it("includes pages awaiting the user's approval", function (): void {
-    $reviewer = $this->createUser();
+    $this->actingAsAdmin();
+    $reviewer = $this->authenticatedUser();
 
-    $workspace = Workspace::factory()->inReview()->create();
+    $workspace = Workspace::factory()->inReview()->create(['created_by' => $this->createUser()->id]);
     $page = Page::factory()->create(['workspace_id' => $workspace->id]);
-
-    WorkspaceReviewAssignment::factory()->create([
-        'workspace_id' => $workspace->id,
-        'reviewer_type' => $reviewer->getMorphClass(),
-        'reviewer_id' => $reviewer->id,
-        'decision' => null,
-    ]);
 
     $result = BuildMyWorkQueueAction::run($reviewer);
     $ids = $result->items->toCollection()->pluck('pageId');
 
     expect($ids)->toContain($page->id);
+});
+
+it('leaves out pages the user has already signed off', function (): void {
+    $this->actingAsAdmin();
+    $reviewer = $this->authenticatedUser();
+
+    $workspace = Workspace::factory()->inReview()->create(['created_by' => $this->createUser()->id]);
+    $page = Page::factory()->create(['workspace_id' => $workspace->id]);
+    $this->signOff($workspace, $reviewer);
+
+    $ids = BuildMyWorkQueueAction::run($reviewer)->items->toCollection()->pluck('pageId');
+
+    expect($ids)->not->toContain($page->id);
 });
 
 it('includes scheduled pages within the window', function (): void {

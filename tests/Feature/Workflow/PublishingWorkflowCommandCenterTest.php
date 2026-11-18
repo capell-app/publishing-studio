@@ -17,7 +17,6 @@ use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\Tests\Packages\Fixtures\PackagePolicyCoverageUser;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonInterface;
@@ -43,12 +42,6 @@ it('builds the publishing command center panels around the editorial lifecycle',
     $abandoned = Workspace::factory()->abandoned()->create();
 
     Page::factory()->create(['workspace_id' => $draft->id]);
-    WorkspaceReviewAssignment::factory()->create([
-        'workspace_id' => $review->id,
-        'reviewer_type' => $reviewer->getMorphClass(),
-        'reviewer_id' => $reviewer->id,
-        'decision' => null,
-    ]);
     WorkspaceFieldComment::query()->create([
         'workspace_id' => $draft->id,
         'entity_type' => Page::class,

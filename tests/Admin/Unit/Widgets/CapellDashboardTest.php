@@ -53,7 +53,8 @@ it('getWidgets contains all expected widget classes', function (): void {
         ->toContain(WorkspaceActivityFilamentWidget::class)
         ->toContain(MyWorkQueueFilamentWidget::class)
         ->toContain(RecentlyPublishedFilamentWidget::class)
-        ->toContain(CapellInfoFilamentWidget::class);
+        // Core keeps the version card off the dashboard even when something registers it.
+        ->not->toContain(CapellInfoFilamentWidget::class);
 });
 
 it('registers workspace-owned admin widgets when publishing-studio are installed', function (): void {

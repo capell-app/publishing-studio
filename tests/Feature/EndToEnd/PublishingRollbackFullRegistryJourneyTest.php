@@ -10,15 +10,12 @@ use Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction;
 use Capell\PublishingStudio\Actions\ListPublishingRevisionsAction;
 use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Actions\SaveRecordDraftAction;
-use Capell\PublishingStudio\Approvals\RecordReviewDecisionAction;
-use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\SchedulePublishAction;
 use Capell\PublishingStudio\WorkspaceRegistry;
@@ -43,15 +40,11 @@ it('recovers a reviewed scheduled Page release with the complete installed regis
         $foreign = Page::factory()->site($site)->withTranslations(data: ['title' => 'Unrelated studio journal', 'content' => '<p>Keep this journal unchanged.</p>'])->create(['name' => 'Unrelated studio journal']);
         $page = Page::factory()->site($site)->withTranslations(data: ['title' => 'Studio release notes', 'content' => '<p>Known-good studio release copy.</p>'])->create(['name' => 'Studio release notes']);
         $approve = static function (Workspace $workspace) use ($actor): Workspace {
-            $assignment = WorkspaceReviewAssignment::query()->create([
-                'workspace_id' => $workspace->getKey(),
-                'reviewer_type' => $actor->getMorphClass(),
-                'reviewer_id' => $actor->getKey(),
-                'required_for' => 'publish',
-            ]);
+            $workspace->forceFill(['settings' => ['requiredApprovalLevels' => 1]])->save();
             $workspace->submitForApproval($actor, 'Ready for editorial review.');
+            $workspace->approve($actor, notes: 'Reviewed and approved for the studio release.');
 
-            return RecordReviewDecisionAction::run($assignment, ReviewDecisionEnum::Approved, $actor, 'Reviewed and approved for the studio release.');
+            return $workspace->refresh();
         };
         $baselineDraft = SaveRecordDraftAction::run($page, ['name' => 'Studio release baseline'], $actor);
         $baseline = resolve(Publisher::class)->publish($approve($baselineDraft->workspace), $actor, 'Known-good studio release');

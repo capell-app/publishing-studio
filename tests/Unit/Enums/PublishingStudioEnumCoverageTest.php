@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Tests\Unit\Enums;
 
 use Capell\PublishingStudio\Enums\ResourceEnum;
-use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Enums\SchedulerSourceTypeEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
@@ -21,17 +20,6 @@ final class PublishingStudioEnumCoverageTest extends TestCase
     {
         $this->assertSame(PreviewLinkResource::class, ResourceEnum::PreviewLink->value);
         $this->assertSame(WorkspaceResource::class, ResourceEnum::Workspace->value);
-    }
-
-    public function test_review_decision_enum_uses_persisted_decision_values(): void
-    {
-        $this->assertSame([
-            'approved',
-            'rejected',
-        ], array_map(
-            static fn (ReviewDecisionEnum $decision): string => $decision->value,
-            ReviewDecisionEnum::cases(),
-        ));
     }
 
     public function test_scheduler_event_type_enum_maps_every_case_to_a_filament_colour(): void

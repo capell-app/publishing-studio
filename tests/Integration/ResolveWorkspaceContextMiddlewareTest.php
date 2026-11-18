@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
@@ -11,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -34,6 +36,7 @@ function invokeWorkspaceMiddleware(Request $request): Response
     return $middleware->handle($request, function (Request $request): Response {
         $response = new Response('ok');
         $response->headers->set('X-Workspace-Context-Id', (string) (WorkspaceContext::current()->id ?? ''));
+
         $workspace = $request->attributes->get(ResolveWorkspaceContext::REQUEST_ATTRIBUTE);
         $response->headers->set('X-Workspace-Preview-Id', $workspace instanceof Workspace ? (string) $workspace->id : '');
 
@@ -166,7 +169,7 @@ it('clears an unsigned workspace cookie', function (): void {
 
     expect($responseCookies)->toHaveCount(1)
         ->and(array_values($responseCookies)[0]->getValue())->toBeNull()
-        ->and(array_values($responseCookies)[0]->getExpiresTime())->toBeLessThan(time());
+        ->and(array_values($responseCookies)[0]->getExpiresTime())->toBeLessThan(Date::now()->getTimestamp());
 });
 
 it('resolves a workspace from the session when no signed URL or cookie is present', function (): void {
@@ -388,7 +391,7 @@ it('invalidates a signed preview cookie when its preview link is revoked', funct
 
     expect($response->headers->get('X-Workspace-Context-Id'))->toBe('')
         ->and($clearedCookie)->toBeInstanceOf(Cookie::class)
-        ->and($clearedCookie?->getExpiresTime())->toBeLessThanOrEqual(time());
+        ->and($clearedCookie?->getExpiresTime())->toBeLessThanOrEqual(Date::now()->getTimestamp());
 });
 
 it('invalidates a signed preview cookie when its preview link expires', function (): void {
@@ -459,4 +462,81 @@ it('ignores a session-supplied workspace for an authenticated user who lacks vie
     invokeWorkspaceMiddleware($request);
 
     expect(WorkspaceContext::current())->toBeNull();
+});
+
+function signedPreviewUrlFor(Workspace $workspace): string
+{
+    $link = PreviewLink::query()->create([
+        'workspace_id' => $workspace->id,
+        'token' => PreviewLink::generateToken(),
+        'issued_at' => CarbonImmutable::now(),
+        'expires_at' => CarbonImmutable::now()->addHour(),
+    ]);
+
+    return URL::temporarySignedRoute('workspace-preview-test', now()->addHour(), [
+        ResolveWorkspaceContext::QUERY_PARAM => $workspace->uuid,
+        ResolveWorkspaceContext::TOKEN_PARAM => $link->token,
+    ]);
+}
+
+it('tells crawlers not to index a workspace preview', function (): void {
+    $workspace = Workspace::factory()->create();
+
+    $response = invokeWorkspaceMiddleware(Request::create(signedPreviewUrlFor($workspace)));
+
+    expect($response->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow, noarchive')
+        ->and($response->headers->get('Cache-Control'))->toContain('no-store');
+});
+
+it('sends no robots header on an ordinary live request', function (): void {
+    $response = invokeWorkspaceMiddleware(Request::create('/_workspace-preview-test'));
+
+    expect($response->headers->has('X-Robots-Tag'))->toBeFalse();
+});
+
+it('answers a preview link to a published or discarded workspace with an ended notice, not stale draft context', function (WorkspaceStatusEnum $status): void {
+    $workspace = Workspace::factory()->create(['status' => $status->value]);
+    $reached = false;
+
+    $response = (new ResolveWorkspaceContext)->handle(
+        Request::create(signedPreviewUrlFor($workspace)),
+        function () use (&$reached): Response {
+            $reached = true;
+
+            return new Response('draft content');
+        },
+    );
+
+    expect($response->getStatusCode())->toBe(Response::HTTP_GONE)
+        ->and($reached)->toBeFalse()
+        ->and((string) $response->getContent())->not->toContain('draft content')
+        ->and($response->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow, noarchive')
+        ->and(WorkspaceContext::current())->toBeNull();
+})->with([
+    'published' => [WorkspaceStatusEnum::Published],
+    'abandoned' => [WorkspaceStatusEnum::Abandoned],
+]);
+
+it('answers a preview link to a soft-deleted workspace with the ended notice', function (): void {
+    $workspace = Workspace::factory()->create();
+    $url = signedPreviewUrlFor($workspace);
+    $workspace->delete();
+
+    $response = invokeWorkspaceMiddleware(Request::create($url));
+
+    expect($response->getStatusCode())->toBe(Response::HTTP_GONE);
+});
+
+it('stops applying a stored session workspace once it has been published', function (): void {
+    $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Published->value]);
+    $request = Request::create('/_workspace-preview-test');
+    $session = new Store('test', new ArraySessionHandler(120));
+    $session->put(ResolveWorkspaceContext::SESSION_KEY, $workspace->id);
+
+    $request->setLaravelSession($session);
+
+    $response = invokeWorkspaceMiddleware($request);
+
+    expect($response->headers->get('X-Workspace-Context-Id'))->toBe('')
+        ->and($session->has(ResolveWorkspaceContext::SESSION_KEY))->toBeFalse();
 });

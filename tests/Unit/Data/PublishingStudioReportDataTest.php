@@ -7,7 +7,6 @@ namespace Capell\PublishingStudio\Tests\Unit\Data;
 use Capell\Admin\Data\PagePublishStateData;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Activity\WorkspaceActivityEntry;
-use Capell\PublishingStudio\Approvals\RequiredReviewer;
 use Capell\PublishingStudio\Checks\PublishCheckResult;
 use Capell\PublishingStudio\Checks\PublishCheckSeverity;
 use Capell\PublishingStudio\Data\Dashboard\MergeHistoryEntryData;
@@ -150,12 +149,6 @@ final class PublishingStudioReportDataTest extends TestCase
             causerType: 'user',
             occurredAt: $occurredAt,
         );
-        $requiredReviewer = new RequiredReviewer(
-            requiredFor: 'page:landing',
-            role: 'workspace_reviewer',
-            reviewerType: 'user',
-            reviewerId: 5,
-        );
         $merge = new WorkspaceMergeData(
             workspaceId: 7,
             name: 'Summer launch',
@@ -180,10 +173,6 @@ final class PublishingStudioReportDataTest extends TestCase
         $this->assertSame(5, $activity->causerId);
         $this->assertSame('user', $activity->causerType);
         $this->assertSame($occurredAt, $activity->occurredAt);
-        $this->assertSame('page:landing', $requiredReviewer->requiredFor);
-        $this->assertSame('workspace_reviewer', $requiredReviewer->role);
-        $this->assertSame('user', $requiredReviewer->reviewerType);
-        $this->assertSame(5, $requiredReviewer->reviewerId);
         $this->assertSame($merge->workspaceId, $historyEntry->workspaceId);
         $this->assertSame($merge->name, $historyEntry->name);
         $this->assertSame($merge->actorName, $historyEntry->actorName);

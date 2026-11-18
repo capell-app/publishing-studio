@@ -20,6 +20,10 @@ use Spatie\Permission\Models\Role;
  * Running it repeatedly is safe: existing roles / permissions are looked up
  * via `firstOrCreate` and permission attachments are additive.
  *
+ * Every tier also gets the Workspace view, create and update record
+ * permissions ({@see GrantWorkspaceRoleRecordPermissionsAction}), so each role
+ * can open the workspaces its site access allows.
+ *
  * Tiers:
  *   - workspace_editor: can open and edit publishing-studio, submit for approval.
  *   - workspace_reviewer: above, plus approve / reject a submitted workspace.
@@ -93,6 +97,8 @@ class InstallWorkspaceRolesAction
             $scheduledPagePermission,
             $staleDraftsPagePermission,
         ]);
+
+        GrantWorkspaceRoleRecordPermissionsAction::run($guard);
     }
 
     private function permission(PublishingStudioPermission $permission, string $guardName): Permission

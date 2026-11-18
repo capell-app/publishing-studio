@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Resources\Pages\Actions;
 
+use Capell\Admin\Support\Notifications\BulkOutcomeTitle;
 use Capell\PublishingStudio\Actions\RequestReviewBulkAction as RequestReviewAction;
 use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
@@ -30,10 +31,7 @@ class RequestReviewBulkAction extends BulkAction
                 $result = RequestReviewAction::run($records, $actor);
 
                 Notification::make()
-                    ->title(__('capell-admin::bulk_actions.request_review_success', [
-                        'count' => $result['requested'],
-                        'skipped' => $result['skipped'],
-                    ]))
+                    ->title(BulkOutcomeTitle::make(trans_choice('capell-admin::bulk_actions.request_review_success', $result['requested'], ['count' => $result['requested']]), $result['skipped']))
                     ->success()
                     ->send();
             });

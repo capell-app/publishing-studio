@@ -51,7 +51,6 @@ use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\PublishScheduledPublishingStudioJob;
 use Capell\PublishingStudio\ReleaseWorkspaceItemRegistry;
 use Capell\PublishingStudio\Support\PublishingStudioManager;
@@ -85,7 +84,6 @@ final class PublishingStudioServiceProvider extends ServiceProvider
         Workspace::class,
         WorkspaceApproval::class,
         WorkspaceFieldComment::class,
-        WorkspaceReviewAssignment::class,
     ];
 
     public static string $packageName = 'capell-app/publishing-studio';
@@ -260,7 +258,6 @@ final class PublishingStudioServiceProvider extends ServiceProvider
             'workspace' => Workspace::class,
             'workspace_approval' => WorkspaceApproval::class,
             'workspace_field_comment' => WorkspaceFieldComment::class,
-            'workspace_review_assignment' => WorkspaceReviewAssignment::class,
             'version' => Version::class,
             'publishing_revision' => PublishingRevision::class,
             'scheduler_delivery' => SchedulerDelivery::class,

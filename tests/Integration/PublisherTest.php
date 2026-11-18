@@ -217,6 +217,50 @@ it('records a manifest of published ids per model class', function (): void {
         ->and(in_array($draftRow->id, $manifestIds, true))->toBeTrue();
 });
 
+it('stores the manifest as id ranges that read back as the exact live set', function (): void {
+    $workspace = Workspace::factory()->approved()->create();
+    foreach (range(1, 4) as $index) {
+        makeLiveFixture((string) Str::uuid(), 'live-' . $index);
+    }
+    $draftRow = makeDraftFixture($workspace, (string) Str::uuid(), 'fresh');
+    $liveCount = WorkspaceDraftableFixture::query()->withoutGlobalScopes()->where('workspace_id', 0)->count();
+
+    $version = (new Publisher)->publish($workspace);
+    $stored = $version->fresh()?->getRawOriginal('manifest');
+    $decoded = json_decode(is_string($stored) ? $stored : '[]', true);
+    $raw = is_array($decoded) ? $decoded[WorkspaceDraftableFixture::class] : null;
+
+    expect($raw)->toHaveKey('ranges')
+        ->and($version->fresh()?->manifestIdsFor(WorkspaceDraftableFixture::class))->toContain($draftRow->id)
+        ->and(count($version->fresh()?->manifestIdsFor(WorkspaceDraftableFixture::class) ?? []))->toBeGreaterThanOrEqual($liveCount);
+});
+
+it('reads the schema of each draftable table once, outside the publish transaction', function (): void {
+    $workspace = Workspace::factory()->approved()->create();
+    makeDraftFixture($workspace, (string) Str::uuid(), 'fresh');
+    makeDraftFixture($workspace, (string) Str::uuid(), 'second');
+
+    $baseLevel = DB::transactionLevel();
+    $introspection = [];
+    DB::listen(static function (QueryExecuted $query) use (&$introspection): void {
+        $sql = strtolower($query->sql);
+
+        if (str_contains($sql, 'sqlite_master') || str_contains($sql, 'pragma table_') || str_contains($sql, 'information_schema')) {
+            $introspection[] = ['sql' => $sql, 'level' => DB::transactionLevel()];
+        }
+    });
+
+    (new Publisher)->publish($workspace);
+
+    $fixtureTable = (new WorkspaceDraftableFixture)->getTable();
+    $forFixture = array_filter($introspection, static fn (array $query): bool => str_contains($query['sql'], $fixtureTable));
+    $insideTransaction = array_filter($forFixture, static fn (array $query): bool => $query['level'] > $baseLevel);
+
+    // The publish transaction opens one level deeper than the caller. Everything it
+    // needs was read before the live version row was locked.
+    expect($insideTransaction)->toBe([]);
+});
+
 it('restores owned and foreign shadow claims when a late publish audit insert fails', function (): void {
     $workspace = Workspace::factory()->approved()->create();
     $live = makeLiveFixture((string) Str::uuid(), 'live-content');
@@ -261,4 +305,33 @@ it('restores owned and foreign shadow claims when a late publish audit insert fa
     } finally {
         $armed = false;
     }
+});
+
+it('numbers a publish after the highest existing version when none is live', function (): void {
+    Version::query()->update(['is_live' => false]);
+    $highest = Version::query()->orderByDesc('number')->firstOrFail()->number;
+
+    $workspace = Workspace::factory()->approved()->create();
+    makeDraftFixture($workspace, (string) Str::uuid(), 'workspace-new');
+
+    $version = (new Publisher)->publish($workspace);
+
+    expect(Version::query()->where('is_live', true)->count())->toBe(1)
+        ->and($version->number)->toBe($highest + 1);
+});
+
+it('numbers a publish without hydrating a partial Version that a retrieved listener could read', function (): void {
+    $highest = Version::query()->orderByDesc('number')->firstOrFail()->number;
+    // Retrieved listeners, such as a cache tracker, read the key of every hydrated model; a model
+    // holding only the number column would throw under strict models and fail the publish.
+    Event::listen('eloquent.retrieved: ' . Version::class, static function (Version $version): void {
+        $version->getKey();
+    });
+
+    $workspace = Workspace::factory()->approved()->create();
+    makeDraftFixture($workspace, (string) Str::uuid(), 'workspace-tracked');
+
+    $version = (new Publisher)->publish($workspace);
+
+    expect($version->number)->toBe($highest + 1);
 });

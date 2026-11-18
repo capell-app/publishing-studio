@@ -2,22 +2,18 @@
 
 <!-- prettier-ignore-start -->
 
-## What It Does
+Prepare changes to several pages in a workspace, a private draft area, and they stay off the live site until someone publishes them. An editor chooses Save as draft on a page, adds more pages to the same workspace, then submits it for approval. Reviewers compare the draft with the live pages, and a release manager publishes it all at once or picks a time.
 
-Publishing Studio adds a review-first release workflow for Capell Pages: isolated workspaces, reviewer assignment, approval, scheduled or atomic publishing, activity history, and release recovery. Capell Pages are the supported launch scope; custom draftable models use an extension contract and are not part of the supported launch scope.
+After installing, run the publishing studio install command once. It creates three roles for editors, reviewers and release managers, each with permission to view and edit workspaces and to create new ones. Give people the one that fits. Reviewers and release managers get an email when work waits for them, which needs a queue worker, a program on your server that handles background jobs. Timed publishing also needs the Laravel scheduler, which runs timed tasks, running every minute.
+
+Before a release goes out, checks look at the pages. Broken internal links stop it. Missing alt text or SEO details only warn, except that with SEO Checks installed a critical SEO problem stops it too.
+
+To show a client the draft, create a preview link that works without a login for four hours. Whoever opens it sees the draft with a small bottom-right bar that names the workspace and has an Exit link.
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/extensions/publishing-studio).
 - **Licence:** Check the licence terms on the [Capell Marketplace listing](https://capell.app/extensions/publishing-studio).
 - **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.75`, `capell-app/migration-assistant ^1.0`, `capell-app/core ^1.0.77`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`, `jfcherng/php-diff ^7.0`.
 - **Install:** `composer require capell-app/publishing-studio`.
-
-Editors prepare Capell Page changes away from the live record, assign and request review, inspect approval history, schedule or publish atomically, inspect activity, and recover a previous release.
-
-## Who It Is For
-
-**For developers:** Custom draftable models plug into the same Actions through an extension contract; they remain outside the supported launch scope.
-
-**For teams:** Teams can separate drafting from live content, require review before release, and recover a previous version when a publication needs to be reversed.
 
 ## Quick Start
 
@@ -25,6 +21,10 @@ Editors prepare Capell Page changes away from the live record, assign and reques
 2. For Editors and reviewers: An authorised editable page and the permissions to create a release workspace; publishing and approval require their own permissions.
 3. Open `/admin/publishing-studio/workspaces`. Create a release workspace first, then edit a page inside it and inspect the staged changes.
 4. Check the result: The workspace contains the draft changes while the live page remains unchanged. Next: Submit the workspace for review and publish only after the required approval.
+
+## For Developers
+
+Custom draftable models plug into the same Actions through an extension contract; they remain outside the supported launch scope.
 
 ## Configure
 
@@ -65,7 +65,7 @@ Editors prepare Capell Page changes away from the live record, assign and reques
 ## Install Impact
 
 - Required packages: `capell-app/admin`, `capell-app/core`, `capell-app/html-cache`, `capell-app/migration-assistant`, `capell-app/navigation`.
-- Admin navigation: declares `admin-page: ActivityTrailPageContribution`, `admin-page: PublishingWorkflowPageContribution`, `admin-page: ScheduledPublishingPageContribution`, `admin-page: StaleDraftsPageContribution`, `admin-resource: PublishingStudioAdminResourcesContribution`; each Filament page or resource controls its own navigation visibility.
+- Admin navigation: declares `admin-page: ActivityTrailPageContribution`, `admin-page: PublishingStudioClusterContribution`, `admin-page: PublishingWorkflowPageContribution`, `admin-page: ScheduledPublishingPageContribution`, `admin-page: StaleDraftsPageContribution`, `admin-resource: PublishingStudioAdminResourcesContribution`; each Filament page or resource controls its own navigation visibility.
 - Admin/editor extensions: `dashboard-widget: PublishingStudioDashboardFilamentWidgetsContribution`, `overview-stat: ContentSchedulerOverviewStatsContribution`, `workflow-attention: BuildPublishingWorkflowAttentionItemsAction`.
 - Permissions: `submit_workspace_for_approval`, `approve_workspace`, `publish_workspace`, `rollback_workspace`, `publish_outside_release_window`, `View:ActivityTrailPage`, `View:PublishingWorkflowPage`, `View:ScheduledPublishingPage`, `View:StaleDraftsPage`; Shield-generated page permissions for `Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage`, `Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage`, `Capell\PublishingStudio\Filament\Pages\StaleDraftsPage` (names and grants depend on host Shield configuration); access also governed by package policies: `PreviewLinkPolicy`, `WorkspacePolicy`.
 - Public routes: loads `routes/web.php`; registers `PublishingStudioRoutesContribution`.

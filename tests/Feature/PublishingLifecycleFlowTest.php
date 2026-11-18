@@ -98,7 +98,7 @@ it('declares editorial calendar surfaces across scheduler and package contributo
         ->toBeTrue()
         ->and($contributions->contains(fn (array $contribution): bool => ($contribution['type'] ?? null) === 'overview-stat'
             && ($contribution['class'] ?? null) === ContentSchedulerOverviewStatsContribution::class
-            && in_array('content_scheduler.publish', $contribution['keys'] ?? [], true)))
+            && in_array('overview-stat:content_scheduler.publish', $contribution['keys'] ?? [], true)))
         ->toBeTrue()
         ->and($contributions->contains(fn (array $contribution): bool => ($contribution['type'] ?? null) === 'route'
             && ($contribution['class'] ?? null) === PublishingStudioRoutesContribution::class

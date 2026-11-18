@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions;
 
-use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Exceptions\InvalidWorkspaceApprovalException;
 use Capell\PublishingStudio\Models\Workspace;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -43,7 +43,17 @@ class ApproveAction extends Action
                     return;
                 }
 
-                $record->approve($user, $this->nextApprovalLevel($record), $data['notes'] ?? null);
+                try {
+                    $record->approve($user, notes: $data['notes'] ?? null);
+                } catch (InvalidWorkspaceApprovalException) {
+                    Notification::make()
+                        ->title(__('capell-publishing-studio::workspace.approval.refused_title'))
+                        ->body(__('capell-publishing-studio::workspace.approval.refused_body'))
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
 
                 Notification::make()
                     ->title(__('capell-admin::workspace.notifications.approved'))
@@ -55,14 +65,5 @@ class ApproveAction extends Action
     public static function getDefaultName(): ?string
     {
         return 'approve';
-    }
-
-    private function nextApprovalLevel(Workspace $workspace): int
-    {
-        $highestApprovedLevel = $workspace->approvals()
-            ->where('action', WorkspaceApprovalActionEnum::Approved->value)
-            ->max('level');
-
-        return ((int) $highestApprovedLevel) + 1;
     }
 }

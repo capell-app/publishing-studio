@@ -64,7 +64,7 @@ class ValidateAction extends Action
 
         Notification::make()
             ->title(__('capell-admin::workspace.notifications.validate_passed'))
-            ->body(__('capell-admin::workspace.notifications.validate_passed_body', [
+            ->body(trans_choice('capell-admin::workspace.notifications.validate_passed_body', $readiness->totalRows, [
                 'rows' => $readiness->totalRows,
             ]))
             ->success()

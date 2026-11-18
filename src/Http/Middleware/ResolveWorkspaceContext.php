@@ -52,9 +52,19 @@ final class ResolveWorkspaceContext
 
     private const string REQUEST_INVALID_COOKIE_ATTRIBUTE = 'publishing_studio.invalid_preview_cookie';
 
+    private const string REQUEST_ENDED_PREVIEW_ATTRIBUTE = 'publishing_studio.ended_preview';
+
+    /** A preview is never worth indexing: it shows work that has not been released. */
+    private const string ROBOTS_TAG = 'noindex, nofollow, noarchive';
+
     public function handle(Request $request, Closure $next): Response
     {
         $workspace = $this->resolve($request);
+
+        if (! $workspace instanceof Workspace && $request->attributes->get(self::REQUEST_ENDED_PREVIEW_ATTRIBUTE) === true) {
+            return $this->previewEnded($request);
+        }
+
         $previousCacheDisabled = config('capell.disable_cache');
         $previousWorkspace = WorkspaceContext::current();
 
@@ -118,7 +128,29 @@ final class ResolveWorkspaceContext
             $response->headers->set('Cache-Control', 'private, no-store, no-cache, max-age=0, must-revalidate');
             $response->headers->set('Pragma', 'no-cache');
             $response->headers->set('Expires', '0');
+            $response->headers->set('X-Robots-Tag', self::ROBOTS_TAG);
         }
+
+        return $response;
+    }
+
+    /** A shared link to a workspace that was published or discarded says so instead of rendering stale draft context. */
+    private function previewEnded(Request $request): Response
+    {
+        $response = response(
+            '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>'
+            . e((string) __('capell-publishing-studio::workspace.preview_ended.title')) . '</title><p>'
+            . e((string) __('capell-publishing-studio::workspace.preview_ended.description')) . '</p>',
+            Response::HTTP_GONE,
+            [
+                'Content-Type' => 'text/html; charset=UTF-8',
+                'Cache-Control' => 'private, no-store, no-cache, max-age=0, must-revalidate',
+                'Pragma' => 'no-cache',
+                'Expires' => '0',
+                'X-Robots-Tag' => self::ROBOTS_TAG,
+            ],
+        );
+        $response->headers->clearCookie(self::COOKIE_NAME, '/', null, $request->isSecure(), true, 'lax');
 
         return $response;
     }
@@ -156,8 +188,14 @@ final class ResolveWorkspaceContext
                         return null;
                     }
 
-                    $workspace = Workspace::query()->whereKey($link->workspace_id)->first();
+                    $workspace = Workspace::query()->withTrashed()->whereKey($link->workspace_id)->first();
                     if (! $workspace instanceof Workspace || $workspace->uuid !== $uuid) {
+                        return null;
+                    }
+
+                    if (! $workspace->isPreviewable()) {
+                        $request->attributes->set(self::REQUEST_ENDED_PREVIEW_ATTRIBUTE, true);
+
                         return null;
                     }
 
@@ -175,7 +213,13 @@ final class ResolveWorkspaceContext
                     return null;
                 }
 
-                $workspace = Workspace::query()->where('uuid', $uuid)->first();
+                $workspace = Workspace::query()->withTrashed()->where('uuid', $uuid)->first();
+                if ($workspace instanceof Workspace && ! $workspace->isPreviewable()) {
+                    $request->attributes->set(self::REQUEST_ENDED_PREVIEW_ATTRIBUTE, true);
+
+                    return null;
+                }
+
                 if ($workspace instanceof Workspace) {
                     return $workspace;
                 }
@@ -191,8 +235,13 @@ final class ResolveWorkspaceContext
             $sessionId = $request->session()->get(self::SESSION_KEY);
             if (is_int($sessionId) || (is_string($sessionId) && ctype_digit($sessionId))) {
                 $workspace = Workspace::query()->find((int) $sessionId);
-                if ($workspace instanceof Workspace && $this->userMayResolve($request, $workspace)) {
+                if ($workspace instanceof Workspace && $workspace->isPreviewable() && $this->userMayResolve($request, $workspace)) {
                     return $workspace;
+                }
+
+                if ($workspace instanceof Workspace && ! $workspace->isPreviewable()) {
+                    // The switcher still points at a workspace that has ended; forget it.
+                    $request->session()->forget(self::SESSION_KEY);
                 }
             }
         }
@@ -287,6 +336,7 @@ final class ResolveWorkspaceContext
             || ! $link->isUsable()
             || ! $workspace instanceof Workspace
             || $workspace->uuid !== $uuid
+            || ! $workspace->isPreviewable()
             || ! $this->userMayResolve($request, $workspace)) {
             $request->attributes->set(self::REQUEST_INVALID_COOKIE_ATTRIBUTE, true);
 

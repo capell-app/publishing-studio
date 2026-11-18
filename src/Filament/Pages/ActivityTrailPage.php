@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Filament\Pages;
 
 use BackedEnum;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\Tables\ActivityTrailTable;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -21,7 +22,9 @@ class ActivityTrailPage extends Page implements HasActions, HasTable
     use InteractsWithActions;
     use InteractsWithTable;
 
-    protected static ?string $slug = 'publishing-studio/reports/activity-trail';
+    protected static ?string $cluster = PublishingStudioCluster::class;
+
+    protected static ?string $slug = 'reports/activity-trail';
 
     protected static BackedEnum|string|null $navigationIcon = Heroicon::OutlinedSparkles;
 
@@ -39,12 +42,6 @@ class ActivityTrailPage extends Page implements HasActions, HasTable
     public static function canAccess(): bool
     {
         return auth()->user()?->can(PublishingStudioPermission::ViewActivityTrailPage->value) ?? false;
-    }
-
-    #[Override]
-    public static function getNavigationGroup(): ?string
-    {
-        return (string) __('capell-admin::navigation.group_reports');
     }
 
     #[Override]

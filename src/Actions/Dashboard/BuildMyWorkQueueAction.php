@@ -10,9 +10,10 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
+use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\LaravelData\DataCollection;
@@ -78,19 +79,18 @@ final class BuildMyWorkQueueAction
     }
 
     /**
-     * Pages in publishing-studio where this user has an undecided review assignment.
+     * Pages in workspaces in review that this user may approve and has not yet signed off.
      *
      * @return Collection<int, MyWorkItemData>
      */
     private function buildApprovalItems(Authenticatable $user, int $limit): Collection
     {
-        $morphClass = $user->getMorphClass();
-
-        $workspaceIds = WorkspaceReviewAssignment::query()
-            ->where('reviewer_type', $morphClass)
-            ->where('reviewer_id', $user->getAuthIdentifier())
-            ->whereNull('decision')
-            ->pluck('workspace_id')
+        $workspaceIds = WorkspaceAccess::scopeVisibleTo(Workspace::query(), $user)
+            ->where('status', WorkspaceStatusEnum::InReview)
+            ->whereNotIn('id', Workspace::query()->select('id')->approvedInCurrentRoundBy($user))
+            ->get()
+            ->filter(fn (Workspace $workspace): bool => Gate::forUser($user)->allows('approve', $workspace))
+            ->pluck('id')
             ->unique();
 
         if ($workspaceIds->isEmpty()) {

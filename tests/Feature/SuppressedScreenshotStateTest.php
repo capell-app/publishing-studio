@@ -29,7 +29,7 @@ it('opens comparison of a real draft with live content and publish checks', func
     $location = $response->baseResponse->headers->get('Location');
     throw_unless(is_string($location), RuntimeException::class, 'The Publishing Studio screenshot response did not redirect to a location.');
     $html = $this->get($location);
-    $html->assertOk()->assertSee('Live studio programme')->assertSee('Studio programme')->assertSee('Publish Checks');
+    $html->assertOk()->assertSee('Live studio programme')->assertSee('Studio programme')->assertSee(__('capell-admin::workspace.compare.checks_heading'));
 });
 
 function publishingstudioSuppressedCaptureUrl(string $key): string

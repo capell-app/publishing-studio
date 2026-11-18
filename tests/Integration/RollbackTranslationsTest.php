@@ -13,11 +13,8 @@ use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Actions\SaveRecordDraftAction;
-use Capell\PublishingStudio\Approvals\RecordReviewDecisionAction;
-use Capell\PublishingStudio\Approvals\ReviewPolicyResolver;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
-use Capell\PublishingStudio\Enums\ReviewDecisionEnum;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
@@ -45,15 +42,9 @@ function publishMultilingualRollbackEdition(Page $page, User $author, User $revi
         },
     );
     $workspace = $saved->workspace;
+    $workspace->forceFill(['settings' => ['requiredApprovalLevels' => 1]])->save();
     $workspace->submitForApproval($author);
-    foreach (resolve(ReviewPolicyResolver::class)->resolve($workspace) as $requirement) {
-        $assignment = $workspace->reviewAssignments()->create([
-            'reviewer_type' => $reviewer->getMorphClass(),
-            'reviewer_id' => $reviewer->getKey(),
-            'required_for' => $requirement->requiredFor,
-        ]);
-        RecordReviewDecisionAction::run($assignment, ReviewDecisionEnum::Approved, $reviewer);
-    }
+    $workspace->approve($reviewer);
 
     return (new Publisher)->publish($workspace->refresh(), $reviewer);
 }
@@ -91,7 +82,6 @@ it('restores covered and inherited translations through a complete release rollb
     $registered = WorkspaceRegistry::modelClasses();
     expect($registered)->toContain(Page::class, Translation::class, PageUrl::class)
         ->and(count($registered))->toBeGreaterThan(3);
-    config(['capell.publishing-studio.review_policy' => ['default' => ['minimum' => 1], 'content_types' => []]]);
     $author = $this->createUser();
     $reviewer = $this->createUserWithPermission([
         Permission::findOrCreate(PublishingStudioPermission::ApproveWorkspace->value, 'web'),

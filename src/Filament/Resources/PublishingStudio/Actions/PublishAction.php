@@ -150,11 +150,11 @@ class PublishAction extends Action
         $messages = [];
 
         if ($collisions !== []) {
-            $messages[] = __('capell-admin::workspace.publish.url_collisions', ['count' => count($collisions)]);
+            $messages[] = trans_choice('capell-admin::workspace.publish.url_collisions', count($collisions), ['count' => count($collisions)]);
         }
 
         if ($report->hasConflicts()) {
-            $messages[] = __('capell-admin::workspace.publish.rebase_conflicts', ['count' => $report->conflictCount()]);
+            $messages[] = trans_choice('capell-admin::workspace.publish.rebase_conflicts', $report->conflictCount(), ['count' => $report->conflictCount()]);
         }
 
         return implode(' ', $messages);

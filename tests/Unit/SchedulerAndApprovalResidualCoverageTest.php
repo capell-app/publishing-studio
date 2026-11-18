@@ -9,7 +9,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
-use Capell\HtmlCache\Actions\ClearCachedUrlsForModelAction;
+use Capell\HtmlCache\Jobs\ClearAuthorisedPageCacheJob;
 use Capell\HtmlCache\Models\CachedModelUrl;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -387,6 +387,7 @@ it('guards page alerts records and covers missing url deleted and expired branch
 });
 
 it('reports page alert cache invalidation as queued until it executes', function (): void {
+    $this->actingAsAdmin();
     Queue::fake();
     $page = Page::factory()->withTranslations()->create();
     $widget = pageAlertsWidgetForCoverage($page);
@@ -394,11 +395,12 @@ it('reports page alert cache invalidation as queued until it executes', function
 
     publishingStudioRunWidgetAction($widget->clearCacheAction());
 
-    ClearCachedUrlsForModelAction::assertPushed();
+    Queue::assertPushed(ClearAuthorisedPageCacheJob::class);
     Notification::assertNotified(Notification::make()->title(__('capell-publishing-studio::workspace.cache_clear_queued'))->info());
 });
 
 it('names the page-scoped cache action for editors and shows it only when a page can be refreshed', function (): void {
+    $this->actingAsAdmin();
     $page = Page::factory()->withTranslations()->create();
     $widget = pageAlertsWidgetForCoverage($page);
     $widget->mount();
@@ -411,6 +413,7 @@ it('names the page-scoped cache action for editors and shows it only when a page
 });
 
 it('hydrates page alerts from route and record keys while running widget actions', function (): void {
+    $this->actingAsAdmin();
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-20 09:00:00', 'UTC'));
     Storage::fake('page_cache');
 
@@ -426,7 +429,8 @@ it('hydrates page alerts from route and record keys while running widget actions
         fn (): PageUrl => PageUrl::factory()
             ->page($page)
             ->site($site)
-            ->language($site->language)
+            // The refresh clears the page's own addresses, so this one resolves to the cached domain.
+            ->language($siteDomain->language)
             ->state(['url' => '/routed-page'])
             ->create(),
     );

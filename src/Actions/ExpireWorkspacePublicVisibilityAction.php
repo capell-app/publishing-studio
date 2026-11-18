@@ -67,9 +67,6 @@ final class ExpireWorkspacePublicVisibilityAction
      */
     private function pageIds(Version $version): array
     {
-        $manifest = $version->manifest;
-        $pageIds = is_array($manifest) ? ($manifest[Page::class] ?? []) : [];
-
-        return array_values(array_unique(array_map(intval(...), is_array($pageIds) ? $pageIds : [])));
+        return array_values(array_unique($version->manifestIdsFor(Page::class)));
     }
 }

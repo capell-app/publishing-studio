@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Listeners;
 
+use Capell\Core\Facades\CapellCore;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Notifications\WorkspaceStateNotification;
+use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +28,10 @@ class SendWorkspaceStateNotification
 {
     public function handle(WorkspaceStateChanged $event): void
     {
+        if (! CapellCore::isPackageEnabled(PublishingStudioServiceProvider::$packageName)) {
+            return;
+        }
+
         if (config('capell.publishing-studio.notifications.enabled', true) !== true) {
             return;
         }

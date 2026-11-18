@@ -51,9 +51,8 @@ test('uses an explicit empty state when no stale drafts remain', function (): vo
 });
 
 test('exposes the correct slug and navigation group', function (): void {
-    expect(StaleDraftsPage::getSlug())->toBe('publishing-studio/stale-drafts');
-    expect(StaleDraftsPage::getNavigationGroup())
-        ->toBe((string) __('capell-admin::navigation.group_workflow'))
+    expect(StaleDraftsPage::getSlug())->toBe('stale-drafts');
+    expect(StaleDraftsPage::getNavigationGroup())->toBeNull()
         ->and(StaleDraftsPage::getNavigationItems()[0]->getSort())->toBe(2);
 });
 

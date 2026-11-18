@@ -14,7 +14,6 @@ use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -38,13 +37,6 @@ it('keeps Publishing Studio dashboard and calendar actions within the admin quer
         ->count(5)
         ->published()
         ->create(['created_by' => $actor->getAuthIdentifier()]);
-
-    WorkspaceReviewAssignment::factory()->create([
-        'workspace_id' => $reviewWorkspace->getKey(),
-        'reviewer_type' => $actor->getMorphClass(),
-        'reviewer_id' => $actor->getAuthIdentifier(),
-        'decision' => null,
-    ]);
 
     Page::factory()->count(6)->create([
         'workspace_id' => 0,

@@ -17,20 +17,25 @@ use Capell\Core\Models\Contracts\Blueprintable;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\TableName;
-use Capell\HtmlCache\Actions\ClearCachedUrlsForModelAction;
+use Capell\HtmlCache\Jobs\ClearAuthorisedPageCacheJob;
 use Capell\HtmlCache\Models\CachedModelUrl;
+use Capell\HtmlCache\Support\HtmlCacheAuthorization;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Size;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Attributes\Locked;
 
 class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
 {
     public ?Pageable $record = null;
 
+    #[Locked]
     public ?int $recordKey = null;
 
     private ?Page $resolvedRecord = null;
@@ -53,15 +58,17 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
             ->color('warning')
             ->link()
             ->size(Size::Small)
-            ->visible(fn (): bool => self::hasHtmlCacheIntegration() && $this->pageRecord() instanceof Page)
+            ->visible(fn (): bool => $this->canClearPageCache())
+            ->authorize(fn (): bool => $this->canClearPageCache())
             ->action(function (): void {
                 $record = $this->pageRecord();
+                $actor = auth()->user();
 
-                if (! $record instanceof Page || ! self::hasHtmlCacheIntegration()) {
+                if (! $record instanceof Page || ! $actor instanceof Model || ! $actor instanceof Authenticatable || ! $this->canClearPageCache()) {
                     return;
                 }
 
-                ClearCachedUrlsForModelAction::dispatch($record);
+                ClearAuthorisedPageCacheJob::dispatch($actor, $record);
 
                 Notification::make()
                     ->title(__('capell-publishing-studio::workspace.cache_clear_queued'))
@@ -252,7 +259,21 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
         return CapellCore::isPackageInstalled('capell-app/html-cache')
             && Schema::hasTable(TableName::resolve('cached_model_urls'))
             && class_exists(CachedModelUrl::class)
-            && class_exists(ClearCachedUrlsForModelAction::class);
+            && class_exists(ClearAuthorisedPageCacheJob::class)
+            && class_exists(HtmlCacheAuthorization::class);
+    }
+
+    /**
+     * Refreshing a page for visitors is an HTML cache clear, so it needs the
+     * cache clear permission on every site the page has an address on.
+     */
+    private function canClearPageCache(): bool
+    {
+        $record = $this->pageRecord();
+
+        return self::hasHtmlCacheIntegration()
+            && $record instanceof Page
+            && HtmlCacheAuthorization::canClearPage(auth()->user(), $record);
     }
 
     private function hydratePageRecord(Page $page): Page

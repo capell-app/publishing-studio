@@ -22,7 +22,6 @@ use Capell\PublishingStudio\Models\SchedulerDelivery;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceReviewAssignment;
 use Capell\PublishingStudio\Notifications\WorkspaceReviewReminderNotification;
 use Capell\PublishingStudio\SchedulePublishAction;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
@@ -119,18 +118,14 @@ it('creates one fresh intent when an editor restores a cancelled schedule time',
     Notification::fake();
     $actor = $this->createUserWithRole('super_admin');
     $this->actingAs($actor);
-    $workspace = Workspace::factory()->approved()->create();
+    // A reminder is only sent while a review round is open, to those who may still sign it off.
+    $workspace = $type === SchedulerEventTypeEnum::ReviewReminder ? Workspace::factory()->inReview()->create() : Workspace::factory()->approved()->create();
+    $actor->givePermissionTo(Permission::findOrCreate(PublishingStudioPermission::ApproveWorkspace->value, 'web'));
     $page = Page::withoutEvents(fn (): Page => Page::factory()->create(['workspace_id' => $workspace->id, 'visible_until' => null]));
     WorkspaceDraftableFixture::query()->withoutGlobalScopes()->create([
         'workspace_id' => $workspace->id,
         'uuid' => (string) Str::uuid(),
         'name' => 'Scheduled article',
-    ]);
-    WorkspaceReviewAssignment::query()->create([
-        'workspace_id' => $workspace->id,
-        'reviewer_type' => $actor->getMorphClass(),
-        'reviewer_id' => $actor->id,
-        'required_for' => 'publish',
     ]);
     if ($type === SchedulerEventTypeEnum::Unpublish) {
         Version::query()->create([

@@ -1,6 +1,6 @@
 {
     "name": "capell-app/publishing-studio",
-    "description": "Publishing Studio turns Capell into a review-first CMS: edit any content in an isolated draft workspace, get sign-off, schedule it, and publish atomically — with one-click rollback when something breaks.",
+    "description": "Draft workspaces for Capell pages with approvals, scheduled publishing, publish checks and time-limited preview links.",
     "keywords": [
         "capell",
         "publishing-studio",

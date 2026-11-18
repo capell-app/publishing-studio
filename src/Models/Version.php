@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Models;
 
 use Capell\Core\Concerns\HasCapellTable;
+use Capell\PublishingStudio\Support\ManifestIds;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -26,7 +27,7 @@ use Override;
  * @property string|null $name
  * @property string|null $notes
  * @property bool $is_live
- * @property array<string, array<int, int>> $manifest
+ * @property array<string, array<int|string, mixed>> $manifest
  * @property int|null $source_workspace_id
  * @property int|null $rollback_of_version_id
  * @property string|null $published_by_type
@@ -92,13 +93,14 @@ class Version extends Model
 
     /**
      * Return the list of IDs of a given model class included in this version's
-     * manifest. Empty array if the class wasn't part of the manifest.
+     * manifest. Empty array if the class wasn't part of the manifest. Reads both
+     * the range format and the plain id lists older versions stored.
      *
      * @return array<int, int>
      */
     public function manifestIdsFor(string $modelClass): array
     {
-        return $this->manifest[$modelClass] ?? [];
+        return ManifestIds::decode($this->manifest[$modelClass] ?? []);
     }
 
     #[Override]

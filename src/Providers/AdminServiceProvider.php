@@ -44,6 +44,7 @@ use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Extenders\PublishingStudioUserSchemaExtender;
+use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
@@ -137,7 +138,7 @@ class AdminServiceProvider extends ServiceProvider
             group: 'publishing_studio',
             label: 'capell-publishing-studio::workspace.settings.group',
             icon: Heroicon::OutlinedDocumentCheck,
-            navigationGroup: 'capell-admin::navigation.group_system',
+            navigationGroup: 'settings',
             navigationSort: 110,
             packageName: PublishingStudioServiceProvider::$packageName,
         ));
@@ -293,6 +294,7 @@ class AdminServiceProvider extends ServiceProvider
         CapellAdmin::registerDashboardFilamentWidget(MyWorkQueueFilamentWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardFilamentWidget(RecentlyPublishedFilamentWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardFilamentWidget(WorkspaceActivityFilamentWidget::class, DashboardEnum::Main);
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(PublishingStudioCluster::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(WorkspaceResource::class, group: 'Workspace'));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(PreviewLinkResource::class, group: 'PreviewLink'));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(PublishingWorkflowPage::class));

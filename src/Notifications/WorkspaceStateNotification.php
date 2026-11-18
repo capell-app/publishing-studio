@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Notifications;
 
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -147,7 +148,7 @@ class WorkspaceStateNotification extends Notification implements ShouldQueue
     private function resolveEditUrl(): string
     {
         try {
-            return route('filament.admin.resources.publishing-studio.index');
+            return WorkspaceResource::getUrl('index', panel: 'admin');
         } catch (Throwable) {
             $url = config('app.url', '/');
 

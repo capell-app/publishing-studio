@@ -42,6 +42,8 @@ final class WorkspaceForkRevisions
         'last_hit_at',
     ];
 
+    public function __construct(private readonly TableColumnCache $schema = new TableColumnCache) {}
+
     /**
      * Record the live row's state at fork time. The first fork wins: a later
      * re-fork of the same row by the same workspace keeps the original
@@ -176,13 +178,11 @@ final class WorkspaceForkRevisions
     {
         $model = new $modelClass;
         $table = $model->getTable();
-        $schema = DB::getSchemaBuilder();
-
-        if (! $schema->hasTable($table) || ! $schema->hasColumn($table, 'uuid')) {
+        if (! $this->schema->hasTable($table) || ! $this->schema->hasColumn($table, 'uuid')) {
             return [];
         }
 
-        $hasCreatedAt = $schema->hasColumn($table, 'created_at');
+        $hasCreatedAt = $this->schema->hasColumn($table, 'created_at');
         $workspaceRows = DB::table($table)
             ->where('workspace_id', $workspace->id)
             ->whereNotNull('uuid')
@@ -280,7 +280,7 @@ final class WorkspaceForkRevisions
             ->where('workspace_id', 0)
             ->where('uuid', $uuid);
 
-        if (DB::getSchemaBuilder()->hasColumn($table, 'deleted_at')) {
+        if ($this->schema->hasColumn($table, 'deleted_at')) {
             $query->whereNull('deleted_at');
         }
 

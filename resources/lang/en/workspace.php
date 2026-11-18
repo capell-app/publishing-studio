@@ -14,15 +14,19 @@ return [
     'dashboard_activity_rejected' => 'rejected',
     'dashboard_activity_changes_requested' => 'requested changes to',
     'dashboard_unknown_submitter' => 'Submitter unavailable',
-    'dashboard_review_assignment' => 'Review assignment',
-    'dashboard_assigned_reviews' => 'Assigned to you',
-    'dashboard_shared_reviews' => 'Available to your team',
+    'dashboard_review_assignment' => 'Your review',
+    'dashboard_assigned_reviews' => 'Waiting for your sign-off',
+    'dashboard_shared_reviews' => 'Signed off by you, waiting for others',
     'cache_clear_queued' => 'This page\'s cached copy is being refreshed. Visitors see the new version within a minute.',
     'refresh_page_for_visitors' => 'Refresh this page for visitors',
     'actions' => [
         'preview_modal' => 'Preview in modal',
         'preview_modal_title' => 'Workspace preview',
         'preview_modal_tooltip' => 'Preview this workspace draft in an embedded website frame.',
+    ],
+    'approval' => [
+        'refused_title' => 'Approval not recorded',
+        'refused_body' => 'This workspace changed before your approval was saved: it may have left review, or you have already approved this review round. Refresh the list to see where it stands; another reviewer gives the next approval level.',
     ],
     'preview_links' => [
         'renew_confirm' => 'Add 24 hours of preview access and issue a renewed URL to share. If access has expired, the new window starts now. Previously shared URLs keep their original expiry.',
@@ -33,6 +37,10 @@ return [
         'open' => 'Open renewed preview',
         'empty' => 'No preview links found',
         'empty_description' => 'Preview links issued from visible workspaces will appear here.',
+    ],
+    'preview_ended' => [
+        'title' => 'This preview has ended',
+        'description' => 'The changes in this workspace have been published or discarded, so there is nothing left to preview. Ask whoever shared the link for the live page or a new preview.',
     ],
     'settings' => [
         'enable_user_resource_bridge' => 'Show Publishing Studio user details',
@@ -130,7 +138,6 @@ return [
         'preview_links' => 'Preview links',
         'published_at' => 'Published at',
         'required_for' => 'Required for',
-        'review_assignments' => 'Review assignments',
         'revoked' => 'Revoked',
         'status' => 'Status',
         'version' => 'Version',

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions;
 
-use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\User;
@@ -13,9 +12,10 @@ use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * Moves Open publishing-studio into InReview status (one-step handoff to reviewers).
- * PublishingStudio not in Open status are silently skipped; the returned count
- * reflects only records actually updated.
+ * Submits each Open workspace the actor may submit for review, exactly as the
+ * single Submit for approval action does, so every request starts a fresh review
+ * round. Workspaces the actor cannot submit, or that are not Open, are skipped;
+ * the returned counts reflect only workspaces actually submitted.
  */
 class RequestReviewBulkAction
 {
@@ -32,17 +32,13 @@ class RequestReviewBulkAction
         $skipped = 0;
 
         foreach ($publishingStudio as $workspace) {
-            $canUpdate = Gate::forUser($actor)->inspect('update', $workspace)->allowed();
-            $isOpen = $workspace->status === WorkspaceStatusEnum::Open;
-
-            if (! $canUpdate || ! $isOpen) {
+            if (! Gate::forUser($actor)->inspect('submitForApproval', $workspace)->allowed()) {
                 $skipped++;
 
                 continue;
             }
 
-            $workspace->status = WorkspaceStatusEnum::InReview;
-            $workspace->save();
+            $workspace->submitForApproval($actor);
 
             $requested++;
         }
