@@ -70,6 +70,33 @@ test('lists published revisions in the timeline', function (): void {
         ->assertDontSee(__('capell-publishing-studio::workspace.revisions.empty'));
 });
 
+test('shows current and revision timestamps in the active locale on the version history timeline', function (string $locale, string $current, string $revision): void {
+    $page = Page::factory()->create(['updated_at' => '2026-03-02 14:20:00']);
+    PublishingRevision::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'revisionable_type' => Page::class,
+        'revisionable_id' => $page->getKey(),
+        'revisionable_uuid' => $page->uuid,
+        'version' => 1,
+        'event_type' => PublishingRevisionEventEnum::Published,
+        'created_at' => '2026-03-01 13:15:00',
+    ]);
+
+    $originalLocale = app()->getLocale();
+    app()->setLocale($locale);
+
+    try {
+        livewire(PageVersionHistoryPage::class, ['record' => $page->getRouteKey()])
+            ->assertSee($current)
+            ->assertSee($revision);
+    } finally {
+        app()->setLocale($originalLocale);
+    }
+})->with([
+    'German' => ['de', '2. März 2026 14:20', '1. März 2026 13:15'],
+    'English' => ['en', 'March 2, 2026 2:20 PM', 'March 1, 2026 1:15 PM'],
+]);
+
 test('auto-selects the latest published revision on mount', function (): void {
     $page = Page::factory()->create();
 

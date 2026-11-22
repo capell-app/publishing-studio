@@ -129,7 +129,7 @@ final readonly class ReleaseWindowGuard
         [$startHour, $startMinute] = $this->parseTime($window['start']);
         [$endHour, $endMinute] = $this->parseTime($window['end']);
 
-        $dayKey = strtolower($moment->format('D'));
+        $dayKey = strtolower($moment->format('D')); // locale-gate: machine-format
         $dayKey = substr($dayKey, 0, 3);
 
         $allowedDays = array_map(static fn (string $day): string => strtolower(substr($day, 0, 3)), $window['days']);
@@ -148,7 +148,7 @@ final readonly class ReleaseWindowGuard
             return true;
         }
 
-        $previousDayKey = strtolower(substr($moment->subDay()->format('D'), 0, 3));
+        $previousDayKey = strtolower(substr($moment->subDay()->format('D'), 0, 3)); // locale-gate: machine-format
 
         return in_array($previousDayKey, $allowedDays, true) && $currentMinutes < $endMinutes;
     }
@@ -158,7 +158,7 @@ final readonly class ReleaseWindowGuard
      */
     private function windowStartOn(array $window, CarbonImmutable $candidateDay): ?CarbonImmutable
     {
-        $dayKey = strtolower(substr($candidateDay->format('D'), 0, 3));
+        $dayKey = strtolower(substr($candidateDay->format('D'), 0, 3)); // locale-gate: machine-format
         $allowedDays = array_map(static fn (string $day): string => strtolower(substr($day, 0, 3)), $window['days']);
 
         if (! in_array($dayKey, $allowedDays, true)) {

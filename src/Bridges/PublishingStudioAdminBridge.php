@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedFilamentWidget;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\PublishingStudio\Extenders\PublishingStudioUserSchemaExtender;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
+use Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
@@ -39,5 +40,6 @@ final class PublishingStudioAdminBridge implements AdminBridge
         $registrar->extensionPage($context->packageName, ActivityTrailPage::class);
         $registrar->extensionPage($context->packageName, ScheduledPublishingPage::class);
         $registrar->extensionPage($context->packageName, StaleDraftsPage::class);
+        $registrar->extensionPage($context->packageName, PageReviewQueuePage::class);
     }
 }

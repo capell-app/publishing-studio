@@ -46,6 +46,7 @@ use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Extenders\PublishingStudioUserSchemaExtender;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
+use Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
@@ -301,6 +302,7 @@ class AdminServiceProvider extends ServiceProvider
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ActivityTrailPage::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ScheduledPublishingPage::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(StaleDraftsPage::class));
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(PageReviewQueuePage::class));
 
         return $this;
     }

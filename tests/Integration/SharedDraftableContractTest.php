@@ -43,6 +43,4 @@ it('proves the WorkspaceDraftableFixture honours the BelongsToWorkspace contract
     };
 
     test()->assertWorkspaceDraftableContract(WorkspaceDraftableFixture::class, $factory);
-
-    expect(true)->toBeTrue();
 });

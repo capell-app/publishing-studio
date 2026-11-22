@@ -68,6 +68,13 @@
         },
         {
             "type": "admin-page",
+            "class": "Capell\\PublishingStudio\\Manifest\\PageReviewQueuePageContribution",
+            "pageClass": "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+            "labelKey": "capell-publishing-studio::review.queue.navigation",
+            "permission": "View:PageReviewQueuePage"
+        },
+        {
+            "type": "admin-page",
             "class": "Capell\\PublishingStudio\\Manifest\\StaleDraftsPageContribution",
             "pageClass": "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage",
             "labelKey": "capell-publishing-studio::workspace.stale_drafts.title",
@@ -254,6 +261,7 @@
         "rollback_workspace",
         "publish_outside_release_window",
         "View:ActivityTrailPage",
+        "View:PageReviewQueuePage",
         "View:PublishingWorkflowPage",
         "View:ScheduledPublishingPage",
         "View:StaleDraftsPage"
@@ -330,6 +338,7 @@
                 "rollback_workspace",
                 "publish_outside_release_window",
                 "View:ActivityTrailPage",
+                "View:PageReviewQueuePage",
                 "View:PublishingWorkflowPage",
                 "View:ScheduledPublishingPage",
                 "View:StaleDraftsPage"

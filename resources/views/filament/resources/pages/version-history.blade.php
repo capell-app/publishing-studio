@@ -175,7 +175,7 @@
                             </p>
                             @if ($this->record->updated_at)
                                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                                    {{ $this->record->updated_at->format('M j, Y \a\t g:ia') }}
+                                    {{ $this->record->updated_at->locale(app()->getLocale())->isoFormat('LLL') }}
                                 </p>
                             @endif
                         </div>
@@ -209,7 +209,7 @@
                                 </p>
                                 @if ($revision->created_at)
                                     <p class="text-xs text-gray-500 dark:text-gray-400">
-                                        {{ $revision->created_at->format('M j, Y \a\t g:ia') }}
+                                        {{ $revision->created_at->locale(app()->getLocale())->isoFormat('LLL') }}
                                     </p>
                                 @endif
 

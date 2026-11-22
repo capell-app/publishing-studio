@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Providers;
 
 use Capell\Admin\Contracts\Extenders\PageEditExtender;
 use Capell\Admin\Contracts\Extenders\PageExportExtender;
+use Capell\Admin\Contracts\Extenders\PageHeaderActionExtender;
 use Capell\Admin\Contracts\Extenders\PageResourcePageExtender;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Core\Events\DatabaseSchemaChanged;
@@ -35,12 +36,15 @@ use Capell\PublishingStudio\BelongsToWorkspace;
 use Capell\PublishingStudio\Bridges\PublishingStudioFrontendAuthoringBridge;
 use Capell\PublishingStudio\Contributors\DraftableReleaseWorkspaceItemContributor;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
+use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Extenders\PageReviewHeaderActionExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageEditExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageExportExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageResourcePageExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageTableExtender;
 use Capell\PublishingStudio\Http\Livewire\WorkspacePageDraftHandler;
 use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
+use Capell\PublishingStudio\Listeners\AnnounceWorkspaceTransitionToCore;
 use Capell\PublishingStudio\Listeners\StampWorkspaceOnActivity;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\PublishingRevision;
@@ -61,6 +65,7 @@ use Capell\PublishingStudio\Support\RenderHooks\WorkspacePreviewPillHook;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceContextScope;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -102,6 +107,8 @@ final class PublishingStudioServiceProvider extends ServiceProvider
         $this->app->register(AdminServiceProvider::class);
         $this->app->singleton(ReleaseWorkspaceItemRegistry::class);
         PublishingStudioFrontendAuthoringBridge::register($this->app);
+
+        Event::listen(WorkspaceStateChanged::class, AnnounceWorkspaceTransitionToCore::class);
 
         Event::listen(DatabaseSchemaChanged::class, static function (): void {
             WorkspaceContextScope::flushWorkspaceColumnCache();
@@ -211,24 +218,31 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
     private function ensurePermissions(): self
     {
-        $table = config('permission.table_names.permissions', 'permissions');
+        // The permission rows are only read once someone is signed in, so the sync waits for
+        // the first authenticated user instead of probing the schema while the app boots.
+        $synced = false;
 
-        if (is_string($table) && $this->hasPermissionTable($table)) {
-            EnsurePublishingStudioPermissionsAction::run();
-        }
+        Event::listen(Authenticated::class, static function () use (&$synced): void {
+            if ($synced) {
+                return;
+            }
+
+            $synced = true;
+            $table = config('permission.table_names.permissions', 'permissions');
+
+            if (is_string($table) && resolve(RuntimeSchemaState::class)->hasTable($table)) {
+                EnsurePublishingStudioPermissionsAction::run();
+            }
+        });
 
         return $this;
-    }
-
-    private function hasPermissionTable(string $table): bool
-    {
-        return resolve(RuntimeSchemaState::class)->hasTable($table);
     }
 
     private function registerExtenders(): self
     {
         $this->app->tag([PublishingStudioPageTableExtender::class], PageTableExtender::TAG);
         $this->app->tag([PublishingStudioPageEditExtender::class], PageEditExtender::TAG);
+        $this->app->tag([PageReviewHeaderActionExtender::class], PageHeaderActionExtender::TAG);
         $this->app->tag([PublishingStudioPageExportExtender::class], PageExportExtender::TAG);
         $this->app->tag([PublishingStudioPageResourcePageExtender::class], PageResourcePageExtender::TAG);
 

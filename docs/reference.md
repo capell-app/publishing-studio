@@ -74,12 +74,17 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 ### Filament classes
 
 - `PublishingRevisionsHeaderAction`
+- `ApprovePageReviewAction`
+- `RequestPageReviewChangesAction`
+- `SubmitPageForReviewAction`
 - `PublishingStudioCluster`
 - `ActivityTrailPage`
+- `PageReviewQueuePage`
 - `PublishingWorkflowPage`
 - `ScheduledPublishingPage`
 - `StaleDraftsPage`
 - `ActivityTrailTable`
+- `PageReviewQueueTable`
 - `ScheduledPublishingTable`
 - `StaleDraftsTable`
 - `DiscardDraftsBulkAction`
@@ -162,6 +167,7 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 
 ### Listeners
 
+- `AnnounceWorkspaceTransitionToCore`
 - `SendWorkspaceStateNotification`
 - `StampWorkspaceOnActivity`
 
@@ -216,6 +222,9 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 - `RequestReviewBulkAction`
 - `ResolveLatestPublishingRevisionAction`
 - `ResolveSchedulerIcalFeedAction`
+- `BuildPageReviewQueueQueryAction`
+- `InstallPageReviewRolesAction`
+- `ResolvePageReviewStatusAction`
 - `RevokePreviewLinkAction`
 - `RollbackPublishingReleaseAction`
 - `RunDueSchedulerEventsAction`
@@ -285,6 +294,7 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 ### Manifest contributions
 
 - `admin-page: Capell\PublishingStudio\Manifest\ActivityTrailPageContribution`
+- `admin-page: Capell\PublishingStudio\Manifest\PageReviewQueuePageContribution`
 - `admin-page: Capell\PublishingStudio\Manifest\PublishingStudioClusterContribution`
 - `admin-page: Capell\PublishingStudio\Manifest\PublishingWorkflowPageContribution`
 - `admin-page: Capell\PublishingStudio\Manifest\ScheduledPublishingPageContribution`

@@ -23,19 +23,19 @@ This guide is for editors who change content under review, reviewers who approve
 
 ### How to submit your work for review
 
-1. In your workspace, send it for review. Its status changes to **Submitted**.
+1. In your workspace, send it for review. Its status changes to **In review** and edits are frozen.
 2. A reviewer sees it under **Approvals & change requests**.
-3. If they ask for changes, the status shows **Changes requested**. Make the edits and submit again.
+3. If they request changes, the request is recorded as **Changes requested** in the **Approval history** and the workspace returns to **Open**, so you can edit it. Make the edits and use **Resubmit for review**.
 
 ### How to approve a release (for reviewers)
 
 1. Go to **Approvals & change requests**.
-2. Open the submitted workspace and review the staged changes.
+2. Open the workspace that is **In review** and review the staged changes.
 3. Mark it **Approved**, or request changes with a note. Publish controls only become available after approval.
 
 ### How to compare changes before approving
 
-1. From a submitted workspace, open the compare view.
+1. From a workspace that is **In review**, open the compare view.
 2. Review the field-level changes side by side, along with any comments and the publish checks.
 3. Use this to decide whether to approve or request changes before the release goes out.
 

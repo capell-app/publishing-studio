@@ -30,6 +30,7 @@ use Capell\PublishingStudio\Extenders\PublishingStudioPageEditExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageResourcePageExtender;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
+use Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Pages\StaleDraftsPage;
@@ -44,7 +45,6 @@ use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tags\Providers\TagsServiceProvider;
 use Capell\Tests\AbstractTestCase;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use CmsMulti\FilamentClearCache\FilamentClearCacheServiceProvider;
 use CodeWithDennis\FilamentSelectTree\FilamentSelectTreeServiceProvider;
 use Filament\Actions\ActionsServiceProvider;
 use Filament\FilamentServiceProvider;
@@ -133,7 +133,6 @@ class PublishingStudioTestCase extends AbstractTestCase
             FilamentAdjacencyListServiceProvider::class,
             FilamentShieldServiceProvider::class,
             FilamentSelectTreeServiceProvider::class,
-            FilamentClearCacheServiceProvider::class,
             FilamentImpersonateServiceProvider::class,
             FormsServiceProvider::class,
             BladeHeroiconsServiceProvider::class,
@@ -200,6 +199,7 @@ class PublishingStudioTestCase extends AbstractTestCase
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(PublishingWorkflowPage::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ScheduledPublishingPage::class));
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(StaleDraftsPage::class));
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(PageReviewQueuePage::class));
 
         CapellCore::forcePackageInstalled('capell-app/navigation');
         CapellCore::registerPackage(

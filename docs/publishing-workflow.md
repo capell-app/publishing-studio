@@ -38,6 +38,14 @@ Release Workspaces are the campaign-shaped form of the same workflow: editors gr
 - `rollback_workspace`
 - `publish_outside_release_window`
 
+## Page review
+
+A single page can go through review on its own, without a workspace. The page edit screen shows Submit for review to anyone who can update the page. Approve and Request changes appear once the page is in review, and only to someone who may publish it. Each button calls Core's review actions, which check the permission and the page's state again, so a stale button cannot change a page.
+
+The Page review queue lists the pages in review on the sites the signed-in user can reach, oldest first, with the same Approve and Request changes actions. It needs the `View:PageReviewQueuePage` permission.
+
+Install creates two roles for this. `page_contributor` can open, edit and submit pages but not publish them. `page_reviewer` has the same access plus the page `Publish` permission and the queue. Permission names follow your Shield configuration.
+
 ## Draftable Contract
 
 - Draft/publish models must implement the Capell Draftable contract.

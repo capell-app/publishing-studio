@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Listeners;
 
-use Capell\Core\Facades\CapellCore;
+use Capell\Core\Actions\Extensions\RunUnderPackageAdmissionAction;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
@@ -28,35 +28,33 @@ class SendWorkspaceStateNotification
 {
     public function handle(WorkspaceStateChanged $event): void
     {
-        if (! CapellCore::isPackageEnabled(PublishingStudioServiceProvider::$packageName)) {
-            return;
-        }
+        RunUnderPackageAdmissionAction::run(PublishingStudioServiceProvider::$packageName, function () use ($event): void {
+            if (config('capell.publishing-studio.notifications.enabled', true) !== true) {
+                return;
+            }
 
-        if (config('capell.publishing-studio.notifications.enabled', true) !== true) {
-            return;
-        }
+            $recipientRoles = $this->rolesFor($event->transition);
 
-        $recipientRoles = $this->rolesFor($event->transition);
+            if ($recipientRoles === []) {
+                return;
+            }
 
-        if ($recipientRoles === []) {
-            return;
-        }
+            $notifiables = $this->resolveRecipients($recipientRoles, $event->actor);
 
-        $notifiables = $this->resolveRecipients($recipientRoles, $event->actor);
+            if ($notifiables === []) {
+                return;
+            }
 
-        if ($notifiables === []) {
-            return;
-        }
-
-        Notification::send(
-            $notifiables,
-            new WorkspaceStateNotification(
-                $event->workspace,
-                $event->transition,
-                $event->actor,
-                $event->notes,
-            ),
-        );
+            Notification::send(
+                $notifiables,
+                new WorkspaceStateNotification(
+                    $event->workspace,
+                    $event->transition,
+                    $event->actor,
+                    $event->notes,
+                ),
+            );
+        });
     }
 
     /** @return array<int, string> */

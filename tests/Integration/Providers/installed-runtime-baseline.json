@@ -5,12 +5,12 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "4e8eaae89410b50df5f6c1be224c53ba707be7b9",
+                "commit": "9ea84000b3813e4726a7588d3a8a20f59daff396",
                 "providers": {
-                    "Providers/AdminServiceProvider.php": "5debf56a81f8663a3f606be07bcef78401adac9811604f6fbb29f11459b711dd",
+                    "Providers/AdminServiceProvider.php": "0c8bd33d71a3fc9693fde61977fcfd9572f44c4f7b3fba008c3a7c2b546d0e16",
                     "Providers/ConsoleServiceProvider.php": "3314e29b720db26844f4dbe4c71987120f8269306cec9332e54a7555547efde5",
                     "Providers/MigrationMetadataServiceProvider.php": "9d7f5bf175b791f3281b25be052c9e040e208e11e20f8df1ad80bebe8b1270e7",
-                    "Providers/PublishingStudioServiceProvider.php": "65049558943a691f097c9894c22ee587934696a2432d2b34cf40ebcf315c3329"
+                    "Providers/PublishingStudioServiceProvider.php": "8e5eea544bf7fe50cfa313741cbb45c651d604a310c0b82cd47575f49a7df391"
                 },
                 "configure": null
             },
@@ -65,6 +65,18 @@
                             "class": "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage",
                             "group": null,
                             "key": "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage",
+                            "name": "default",
+                            "position": null,
+                            "tag": null,
+                            "type": "page"
+                        }
+                    ],
+                    [
+                        "Capell\\Admin\\Data\\AdminSurfaceContributionData",
+                        {
+                            "class": "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                            "group": null,
+                            "key": "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
                             "name": "default",
                             "position": null,
                             "tag": null,
@@ -345,7 +357,17 @@
                         ]
                     ],
                     "Capell\\PublishingStudio\\Events\\WorkspaceStateChanged": [
+                        "Capell\\PublishingStudio\\Listeners\\AnnounceWorkspaceTransitionToCore",
                         "Capell\\PublishingStudio\\Listeners\\SendWorkspaceStateNotification"
+                    ],
+                    "Illuminate\\Auth\\Events\\Authenticated": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=b510d7e9708523ff1257200147b3fd35",
+                            {
+                                "synced": false
+                            }
+                        ]
                     ],
                     "eloquent.created: Capell\\Core\\Models\\Page": [
                         [
@@ -770,6 +792,23 @@
                                 "<package>/src/Providers/AdminServiceProvider.php",
                                 "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=2fd746553483b85e655db1aba10223a4",
                                 []
+                            ]
+                        }
+                    ],
+                    "Illuminate\\Auth\\Events\\Authenticated": [
+                        {
+                            "after": [
+                                "<package:html-cache>/src/Providers/HtmlCacheServiceProvider.php",
+                                "Capell\\HtmlCache\\Providers\\HtmlCacheServiceProvider():void bound=Capell\\HtmlCache\\Providers\\HtmlCacheServiceProvider",
+                                []
+                            ],
+                            "before": null,
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=b510d7e9708523ff1257200147b3fd35",
+                                {
+                                    "synced": false
+                                }
                             ]
                         }
                     ],
@@ -1735,6 +1774,22 @@
                     ],
                     [
                         "admin-page",
+                        "extension-page:capell-app/publishing-studio:Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                        "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                        "Capell\\Admin\\Support\\CapellAdminManager",
+                        "admin",
+                        "context"
+                    ],
+                    [
+                        "admin-page",
+                        "extension-page:capell-app/publishing-studio:Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                        "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                        "Capell\\Admin\\Support\\Bridges\\AdminBridgeRegistrar",
+                        "admin",
+                        "context"
+                    ],
+                    [
+                        "admin-page",
                         "extension-management-surface:capell-app/publishing-studio:settings:publishing_studio",
                         "Capell\\Admin\\Data\\Extensions\\ExtensionManagementSurfaceData",
                         "Capell\\Admin\\Support\\CapellAdminManager",
@@ -1908,6 +1963,16 @@
                             "admin-page",
                             "extension-page:capell-app/publishing-studio:Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage",
                             "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage"
+                        ],
+                        [
+                            "admin-page",
+                            "extension-page:capell-app/publishing-studio:Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                            "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage"
+                        ],
+                        [
+                            "admin-page",
+                            "extension-page:capell-app/publishing-studio:Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                            "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage"
                         ],
                         [
                             "admin-page",
@@ -2089,6 +2154,18 @@
                                         "type": "page"
                                     }
                                 ],
+                                "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage": [
+                                    "Capell\\Admin\\Data\\AdminSurfaceContributionData",
+                                    {
+                                        "class": "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                                        "group": null,
+                                        "key": "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
+                                        "name": "default",
+                                        "position": null,
+                                        "tag": null,
+                                        "type": "page"
+                                    }
+                                ],
                                 "Capell\\PublishingStudio\\Filament\\Pages\\PublishingWorkflowPage": [
                                     "Capell\\Admin\\Data\\AdminSurfaceContributionData",
                                     {
@@ -2167,6 +2244,7 @@
                         },
                         "suppressedExtensionPageNavigation": {
                             "Capell\\PublishingStudio\\Filament\\Pages\\ActivityTrailPage": true,
+                            "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage": true,
                             "Capell\\PublishingStudio\\Filament\\Pages\\PublishingWorkflowPage": true,
                             "Capell\\PublishingStudio\\Filament\\Pages\\ScheduledPublishingPage": true,
                             "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage": true
@@ -2382,7 +2460,8 @@
                                 "Capell\\PublishingStudio\\Filament\\Pages\\PublishingWorkflowPage",
                                 "Capell\\PublishingStudio\\Filament\\Pages\\ActivityTrailPage",
                                 "Capell\\PublishingStudio\\Filament\\Pages\\ScheduledPublishingPage",
-                                "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage"
+                                "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage",
+                                "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage"
                             ]
                         }
                     },
@@ -2537,6 +2616,9 @@
                     "capell-admin:page-export-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageExportExtender"
                     ],
+                    "capell-admin:page-header-actions": [
+                        "Capell\\PublishingStudio\\Extenders\\PageReviewHeaderActionExtender"
+                    ],
                     "capell-admin:page-resource-page-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageResourcePageExtender"
                     ],
@@ -2569,6 +2651,9 @@
                     ],
                     "capell-admin:page-export-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageExportExtender"
+                    ],
+                    "capell-admin:page-header-actions": [
+                        "Capell\\PublishingStudio\\Extenders\\PageReviewHeaderActionExtender"
                     ],
                     "capell-admin:page-resource-page-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageResourcePageExtender"
@@ -2680,6 +2765,9 @@
                             "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=8dbc75c3a4a891f7bb08b709b4497df9",
                             []
                         ]
+                    ],
+                    "Capell\\PublishingStudio\\Events\\WorkspaceStateChanged": [
+                        "Capell\\PublishingStudio\\Listeners\\AnnounceWorkspaceTransitionToCore"
                     ]
                 },
                 "listeners-positions": {

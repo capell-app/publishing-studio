@@ -10,6 +10,7 @@ use Capell\Core\Contracts\PackageLifecycleAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Support\Install\NullProgressReporter;
+use Capell\PublishingStudio\Actions\Review\InstallPageReviewRolesAction;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -26,6 +27,7 @@ final class InstallPublishingStudioPackageAction implements PackageLifecycleActi
         PublishPackageMigrationsAction::run(new Collection([$package->name => $package]), $reporter, true, false);
         RunMigrationsAction::run($reporter);
         InstallWorkspaceRolesAction::run();
+        InstallPageReviewRolesAction::run();
 
         $reporter->report('Capell Publishing Studio installed successfully.');
     }

@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'action_aria_label' => ':action :label, Einträge: :count',
+    'activity_trail' => 'Aktivitätsverlauf',
+    'activity_trail_table' => [
+        'actor' => 'Akteur',
+        'event' => 'Ereignis',
+        'model' => 'Modell',
+        'timestamp' => 'Zeitstempel',
+    ],
+    'actions' => [
+        'abandoned_workspaces' => 'Verlassene Arbeitsbereiche',
+        'approval_history' => 'Freigabeverlauf',
+        'assigned_to_me' => 'Mir zugewiesen',
+        'awaiting_review' => 'Wartet auf Prüfung',
+        'embargoed' => 'Gesperrte Arbeiten',
+        'field_comments' => 'Offene Feldkommentare',
+        'open_workspaces' => 'Offene Entwürfe',
+        'preview_links' => 'Vorschau-Links',
+        'published_versions' => 'Veröffentlichte Versionen',
+        'review_reminders' => 'Prüferinnerungen',
+        'rollback_ready_versions' => 'Versionen für Rollback bereit',
+        'scheduled_workspaces' => 'Geplante Arbeitsbereiche',
+        'scheduler_events' => 'Planer-Ereignisse',
+        'stale_drafts' => 'Veraltete Entwürfe',
+    ],
+    'empty_panel' => 'In diesem Bereich gibt es keine aktive Arbeit.',
+    'activity_trail_empty' => 'Keine aktuellen Aktivitäten gefunden',
+    'activity_trail_empty_description' => 'In den letzten 30 Tagen wurde keine unterstützte Veröffentlichungsaktivität aufgezeichnet.',
+    'stale_drafts_empty' => 'Keine veralteten Entwürfe gefunden',
+    'stale_drafts_empty_description' => 'Keine Veröffentlichungsarbeit ist älter als der gewählte Schwellenwert.',
+    'descriptions' => [
+        'drafting' => 'Entwürfe, Kommentare und unfertige redaktionelle Arbeit.',
+        'published_history' => 'Veröffentlichte Versionen und bereits ausgestellter Vorschauzugriff.',
+        'publishing_risks' => 'Arbeit, die eine saubere Veröffentlichung verhindern kann oder die Aufmerksamkeit der Release-Verantwortlichen erfordert.',
+        'recovery' => 'Rollback- und Wiederherstellungswege, wenn Live-Inhalte korrigiert werden müssen.',
+        'review' => 'Freigaben, Prüfzuweisungen und Aktivitäten im Freigabeverlauf.',
+        'scheduling' => 'Zeitgesteuerte Veröffentlichungen, Sperrfristen, Erinnerungen und Arbeit im Release-Kalender.',
+    ],
+    'dashboard' => [
+        'action' => 'Publishing Studio öffnen',
+        'description' => 'Inhalte in einem Arbeitsablauf entwerfen, prüfen, planen, veröffentlichen und wiederherstellen.',
+        'label' => 'Publishing Studio',
+    ],
+    'empty' => [
+        'description' => 'Derzeit gibt es keine Veröffentlichungsarbeit, die Aufmerksamkeit erfordert.',
+        'title' => 'Keine aktive Veröffentlichungsarbeit',
+    ],
+    'navigation' => [
+        'label' => 'Publishing Studio',
+    ],
+    'next_actions' => [
+        'continue_drafting' => 'Fortsetzen',
+        'manage_preview_links' => 'Verwalten',
+        'manage_schedule' => 'Verwalten',
+        'open_scheduler' => 'Öffnen',
+        'prepare_rollback' => 'Vorbereiten',
+        'resolve_comments' => 'Auflösen',
+        'review_assigned' => 'Prüfen',
+        'review_embargoes' => 'Prüfen',
+        'review_reminders' => 'Prüfen',
+        'review_recovery' => 'Prüfen',
+        'review_stale' => 'Prüfen',
+        'review_work' => 'Prüfen',
+        'view_history' => 'Anzeigen',
+        'view_versions' => 'Anzeigen',
+    ],
+    'owner' => 'Publishing Studio',
+    'panels' => [
+        'drafting' => 'Entwurf',
+        'published_history' => 'Veröffentlichungsverlauf',
+        'publishing_risks' => 'Veröffentlichungsrisiken',
+        'recovery' => 'Wiederherstellung',
+        'review' => 'Prüfung',
+        'scheduling' => 'Planung',
+    ],
+    'severity' => [
+        'danger' => 'Dringend',
+        'info' => 'Info',
+        'success' => 'In Ordnung',
+        'warning' => 'Prüfung erforderlich',
+    ],
+    'subheading' => 'Inhalte in einem Arbeitsablauf entwerfen, prüfen, planen, veröffentlichen und wiederherstellen.',
+    'title' => 'Publishing Studio',
+    'widgets' => [
+        'workspace_merge_history' => [
+            'empty' => 'Keine aktuellen Zusammenführungen.',
+            'heading' => 'Letzte Zusammenführungen',
+        ],
+    ],
+    'layout_widgets' => [
+        'workspace_activity' => [
+            'heading' => 'Arbeitsbereichsaktivität',
+            'no_recent_activity' => 'Keine aktuellen Aktivitäten.',
+            'no_recent_merges' => 'Keine aktuellen Zusammenführungen.',
+            'pending_approval' => 'Wartet auf Ihre Freigabe',
+            'recent_merges' => 'Letzte Zusammenführungen',
+            'stuck_open' => 'Hängt fest (>7 Tage offen)',
+        ],
+        'workspace_merge_history' => [
+            'empty' => 'Keine zusammengeführten Arbeitsbereiche gefunden.',
+            'heading' => 'Verlauf der Arbeitsbereich-Zusammenführungen',
+        ],
+    ],
+];
