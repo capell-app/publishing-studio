@@ -6,6 +6,7 @@
     "kind": "package",
     "capellApiVersion": "^1.0",
     "version": "1.0.0",
+    "launchStatus": "preview",
     "description": "Prepare changes to several pages in a draft workspace, get them approved, then publish at once or on a schedule, with a preview link for clients.",
     "product": {
         "group": "Capell Publishing",
