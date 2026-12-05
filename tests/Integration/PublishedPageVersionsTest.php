@@ -36,7 +36,7 @@ it('records a workspace publish in the page versions store, where it can be comp
     $beforePublish = resolve(RollbackService::class)->currentVersion($page->uuid);
 
     $workspace = Workspace::factory()->approved()->create(['name' => 'Winter hours']);
-    $translation = Translation::query()->withoutGlobalScopes()->where('translatable_id', $page->id)->where('workspace_id', 0)->firstOrFail();
+    $translation = Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $page)->where('workspace_id', 0)->firstOrFail();
     $translation->content = 'Closed on Mondays.';
 
     resolve(CopyOnWriteAction::class)->cloneForEdit($translation, $workspace);
@@ -57,7 +57,7 @@ it('records a workspace publish in the page versions store, where it can be comp
 
     ApplyRollbackAction::run($live->fresh(), $beforePublish);
 
-    expect(Translation::query()->withoutGlobalScopes()->where('translatable_id', $live->id)->where('workspace_id', 0)->firstOrFail()->content)
+    expect(Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $live)->where('workspace_id', 0)->firstOrFail()->content)
         ->toBe('Open daily.');
 });
 
@@ -70,7 +70,7 @@ it('records nothing in the versions store when a release is saved without going 
     $versions = PageRevision::query()->where('page_uuid', $page->uuid)->count();
 
     $workspace = Workspace::factory()->approved()->create();
-    $translation = Translation::query()->withoutGlobalScopes()->where('translatable_id', $page->id)->where('workspace_id', 0)->firstOrFail();
+    $translation = Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $page)->where('workspace_id', 0)->firstOrFail();
     $translation->content = 'Staged.';
 
     resolve(CopyOnWriteAction::class)->cloneForEdit($translation, $workspace);
@@ -102,7 +102,7 @@ function latestPublishVersion(Page $page): ?PageRevision
 
 it('records a version when a publish changes only the page URL', function (): void {
     $page = publishedVersionsPage('Contact');
-    $liveUrl = PageUrl::query()->withoutGlobalScopes()->where('pageable_id', $page->id)->where('workspace_id', 0)->firstOrFail();
+    $liveUrl = PageUrl::query()->withoutGlobalScopes()->whereMorphedTo('pageable', $page)->where('workspace_id', 0)->firstOrFail();
 
     $workspace = Workspace::factory()->approved()->create();
     $liveUrl->url = '/get-in-touch';
@@ -148,7 +148,7 @@ it('records a version when a publish changes only a page-owned layout row', func
 
 it('rolls the whole publish back when its page version cannot be recorded', function (): void {
     $page = publishedVersionsPage('Opening hours');
-    $translation = Translation::query()->withoutGlobalScopes()->where('translatable_id', $page->id)->where('workspace_id', 0)->firstOrFail();
+    $translation = Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $page)->where('workspace_id', 0)->firstOrFail();
 
     $workspace = Workspace::factory()->approved()->create();
     $translation->content = 'Changed copy.';
@@ -183,6 +183,6 @@ it('rolls the whole publish back when its page version cannot be recorded', func
 
     expect($workspace->refresh()->status)->not->toBe(WorkspaceStatusEnum::Published)
         ->and(Version::query()->where('name', 'Never live')->exists())->toBeFalse()
-        ->and(Translation::query()->withoutGlobalScopes()->where('translatable_id', $page->id)->where('workspace_id', 0)->firstOrFail()->content)->toBe('Unchanged copy.')
+        ->and(Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $page)->where('workspace_id', 0)->firstOrFail()->content)->toBe('Unchanged copy.')
         ->and(latestPublishVersion($page))->toBeNull();
 });

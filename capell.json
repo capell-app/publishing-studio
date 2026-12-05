@@ -203,7 +203,8 @@
                 "2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio",
                 "2026_11_01_120000_create_workspace_fork_revisions_table",
                 "2026_11_12_120000_grant_workspace_record_permissions_to_workspace_roles",
-                "2026_11_14_120000_remove_workspace_review_assignments"
+                "2026_11_14_120000_remove_workspace_review_assignments",
+                "2026_12_03_120000_drop_stale_preview_link_token_unique_index"
             ]
         },
         {

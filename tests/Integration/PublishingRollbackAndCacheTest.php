@@ -111,7 +111,7 @@ describe('translation-only workspaces', function (): void {
         (new Publisher)->publish($workspace, bypassWindow: true, bypassChecks: true);
 
         expect(Translation::query()->withoutGlobalScopes()
-            ->where('translatable_id', $page->id)
+            ->whereMorphedTo('translatable', $page)
             ->where('workspace_id', 0)
             ->pluck('title')->all())->toBe(['Approved title']);
     });

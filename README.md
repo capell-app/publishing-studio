@@ -12,7 +12,7 @@ To show a client the draft, create a preview link that works without a login for
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/publishing-studio).
 - **Licence:** Check the licence terms on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/publishing-studio).
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.78`, `capell-app/migration-assistant ^1.0`, `capell-app/core ^1.0.79`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`, `jfcherng/php-diff ^7.0`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.87`, `capell-app/migration-assistant ^1.0`, `capell-app/core ^1.0.86`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`, `jfcherng/php-diff ^7.0`.
 - **Install:** `composer require capell-app/publishing-studio`.
 
 ## Quick Start
@@ -34,7 +34,7 @@ Custom draftable models plug into the same Actions through an extension contract
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.78`, `capell-app/migration-assistant ^1.0`, `capell-app/core ^1.0.79`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.87`, `capell-app/migration-assistant ^1.0`, `capell-app/core ^1.0.86`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`.
 - Run migrations before opening package resources or public routes.
 - Review middleware, throttling, signatures, and public-output safety in `routes/web.php` before exposing routes.
 - Keep the host Laravel scheduler running so package-registered schedules can execute: `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (package registered)`.

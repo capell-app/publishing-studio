@@ -12,7 +12,16 @@ return new class extends Migration
     /** @contract-migration-approved Expands token storage for encrypted values. */
     public function up(): void
     {
-        Schema::table(TableName::resolve('preview_links'), function (Blueprint $table): void {
+        $table = TableName::resolve('preview_links');
+
+        // MySQL rejects a unique index on a TEXT column; lookups use token_hash from the next migration.
+        if (Schema::hasIndex($table, ['token'], 'unique')) {
+            Schema::table($table, function (Blueprint $table): void {
+                $table->dropUnique(['token']);
+            });
+        }
+
+        Schema::table($table, function (Blueprint $table): void {
             $table->text('token')->change();
         });
     }
@@ -20,7 +29,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table(TableName::resolve('preview_links'), function (Blueprint $table): void {
-            $table->string('token', 64)->change();
+            $table->string('token', 64)->unique()->change();
         });
     }
 };

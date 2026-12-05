@@ -25,6 +25,7 @@ use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\Concerns\TestingFrontend;
+use Capell\Tests\Support\RenderedHtml;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -37,6 +38,7 @@ uses(CreatesAdminUser::class, TestingFrontend::class);
 beforeEach(function (): void {
     config()->set('capell.publishing-studio.release_windows.enabled', false);
     config()->set('capell.publishing-studio.publish_checks', []);
+
     app()->forgetInstance(PublishingStudioManager::class);
     CapellPublishingStudio::clearResolvedInstance(PublishingStudioManager::class);
 
@@ -62,6 +64,7 @@ it('runs the full live -> draft -> publish cycle', function (): void {
         ->first();
 
     $draft = publishingStudioTestInstance($draft, Page::class);
+
     $workspace = Workspace::query()
         ->whereKey($draft->workspace_id)
         ->where('kind', WorkspaceKindEnum::SinglePageDraft)
@@ -79,7 +82,7 @@ it('runs the full live -> draft -> publish cycle', function (): void {
     // not depend on process-global Filament action registry state.
     $version = $workspace->runInContext(function () use ($workspace): Version {
         $actor = $this->authenticatedUser();
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        resolve(PermissionRegistrar::class)->forgetCachedPermissions();
         $actor->unsetRelation('permissions')->unsetRelation('roles');
         $freshWorkspace = publishingStudioTestInstance($workspace->fresh(), Workspace::class);
 
@@ -137,6 +140,7 @@ it('retargets page urls across repeated page publications', function (): void {
     $actor = $this->authenticatedUser();
     $original = Page::factory()->withTranslations()->create(['name' => 'Repeatable advisory page']);
     $original->load('pageUrls');
+
     $pageUrlIds = $original->pageUrls->modelKeys();
     $originalId = publishingStudioPageDraftIntegerKey($original);
     $pageUuid = $original->uuid;
@@ -147,6 +151,7 @@ it('retargets page urls across repeated page publications', function (): void {
         $actor,
     );
     $firstDraft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
+
     resolve(Publisher::class)->publish(
         publishingStudioTestInstance($firstDraft->workspace->fresh(), Workspace::class),
         $actor,
@@ -173,6 +178,7 @@ it('retargets page urls across repeated page publications', function (): void {
         $actor,
     );
     $secondDraft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
+
     resolve(Publisher::class)->publish(
         publishingStudioTestInstance($secondDraft->workspace->fresh(), Workspace::class),
         $actor,
@@ -283,10 +289,11 @@ it('gates releases on the complete Capell Page review schedule publish and recov
         $releaseDraft->workspace->forceFill(['settings' => ['requiredApprovalLevels' => 1]])->save();
         $releaseDraft->workspace->submitForApproval($actor, 'Ready for the named reviewer.');
 
-        $this->get($publicUrl)
+        $this->actingAsGuest('web')->get($publicUrl)
             ->assertOk()
             ->assertSee('Original live publishing copy.')
             ->assertDontSee('Controlled publishing release');
+        $this->actingAs($actor);
 
         $releaseDraft->workspace->approve($actor, notes: 'Approved for the controlled release.');
         $approvedWorkspace = $releaseDraft->workspace->refresh();
@@ -312,13 +319,29 @@ it('gates releases on the complete Capell Page review schedule publish and recov
             ->and($publishedVersion?->source_workspace_id)->toBe($releaseDraft->workspace->getKey())
             ->and(WorkspaceApproval::query()->where('workspace_id', $releaseDraft->workspace->getKey())->exists())->toBeTrue();
 
-        $publishedResponse = $this->get($publicUrl)
-            ->assertOk()
-            ->assertSee('Original live publishing copy.');
+        foreach ([null, $this->createUser()] as $reader) {
+            if ($reader === null) {
+                $this->actingAsGuest('web');
+            } else {
+                $this->actingAs($reader);
+            }
 
-        foreach (['wire:', 'filament', 'data-record-id', '/admin', 'field_path', 'permission', 'signature='] as $forbiddenMarker) {
-            $publishedResponse->assertDontSee($forbiddenMarker, escape: false);
+            $publishedResponse = $this->get($publicUrl)
+                ->assertOk()
+                ->assertSee('Original live publishing copy.');
+
+            // The public beacon listens for livewire:navigating; only real component markup is forbidden.
+            $body = $publishedResponse->getContent();
+            throw_unless(is_string($body), RuntimeException::class, 'Expected a published page response body.');
+            $html = new RenderedHtml($body);
+            expect($html->count('//@*[starts-with(name(), "wire:")]'))->toBe(0)
+                ->and($html->count('//script[contains(@src, "livewire")]'))->toBe(0);
+            foreach (['filament', 'data-record-id', '/admin', 'field_path', 'permission', 'signature='] as $forbiddenMarker) {
+                $publishedResponse->assertDontSee($forbiddenMarker, escape: false);
+            }
         }
+
+        $this->actingAs($actor);
 
         WorkspaceRegistry::reset();
         WorkspaceRegistry::register(Page::class);
@@ -342,7 +365,7 @@ it('gates releases on the complete Capell Page review schedule publish and recov
             ->whereNull('deleted_at')
             ->exists())->toBeTrue();
 
-        $this->get($publicUrl)
+        $this->actingAsGuest('web')->get($publicUrl)
             ->assertOk()
             ->assertSee('Original live publishing copy.')
             ->assertDontSee('Controlled publishing release');

@@ -25,7 +25,9 @@ it('widens legacy preview token storage before encrypting populated rows', funct
 
     $row = DB::table('preview_links')->first();
 
+    // MySQL cannot keep a unique index on TEXT, so the widen step must drop it first.
     expect(Schema::getColumnType('preview_links', 'token'))->toBe('text')
+        ->and(Schema::hasIndex('preview_links', ['token'], 'unique'))->toBeFalse()
         ->and($row?->token)->not->toBe($token)
         ->and(Crypt::decryptString((string) $row?->token))->toBe($token)
         ->and($row?->token_hash)->toBe(hash('sha256', $token));
