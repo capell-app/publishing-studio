@@ -24,6 +24,7 @@
             "2026_05_10_190866_11_create_publishing_revisions_table"
         ],
         "sha256": [
+            "3f72eea47723d57465e9e2ae1b2d1814102ae2c79078a8503c717fc4e1ae49b9",
             "418e8335d974d966241d3c95a42df0aa55d17366765b3a2ab3eaba10319246c0",
             "50261d1302e0effbc436ea6b52216d2271e76a19b2e2a19d8f70b13dedf16320"
         ]
@@ -34,6 +35,7 @@
         ],
         "sha256": [
             "284db71c7e623da205296d11943f81950bdabe62d4433851d648275a6f556edf",
+            "88c69c3182db77d12ea12df2e9bb692d5a5836983a22cad961dc3dfecfd84f5d",
             "ad180927c1b020b0626bd5c50ba96bf4b627ad53dac7f03f5d258bc331963c1b",
             "c89686de7444986f3dbd2daf299479260dd8dd566edf1269bf0a70ba26605c08"
         ]
@@ -84,6 +86,7 @@
         ],
         "sha256": [
             "410dc279ad7fe92d673adc36d743ff8fd2e1043f3b2c42915c3ee57674e867ee",
+            "723dc95354d7bd07f6c20ce7acb7705b7706832224892dd0104320f5fd135c6f",
             "b5327aed2de83caa638058092a49c0a75d4ee2ea647e0daafd7f245517691855",
             "e15e0573de09a07879afc027402f602102f5bb903ebd9468de05c2ce06afe73d",
             "ed36d9e460acb90f5be67d7e21f76a8b1e4c2f3a5249f32da07606376ce1c859"

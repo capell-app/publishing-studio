@@ -48,6 +48,7 @@
     "contributes": [
         {
             "type": "admin-page",
+            "label": "Publishing Studio",
             "class": "Capell\\PublishingStudio\\Manifest\\PublishingWorkflowPageContribution",
             "pageClass": "Capell\\PublishingStudio\\Filament\\Pages\\PublishingWorkflowPage",
             "labelKey": "capell-publishing-studio::workflow.navigation.label",
@@ -55,6 +56,7 @@
         },
         {
             "type": "admin-page",
+            "label": "Activity Log",
             "class": "Capell\\PublishingStudio\\Manifest\\ActivityTrailPageContribution",
             "pageClass": "Capell\\PublishingStudio\\Filament\\Pages\\ActivityTrailPage",
             "labelKey": "capell-publishing-studio::workspace.activity.title",
@@ -62,6 +64,7 @@
         },
         {
             "type": "admin-page",
+            "label": "Content Scheduler",
             "class": "Capell\\PublishingStudio\\Manifest\\ScheduledPublishingPageContribution",
             "pageClass": "Capell\\PublishingStudio\\Filament\\Pages\\ScheduledPublishingPage",
             "labelKey": "capell-publishing-studio::scheduler.navigation.label",
@@ -69,6 +72,7 @@
         },
         {
             "type": "admin-page",
+            "label": "Page review queue",
             "class": "Capell\\PublishingStudio\\Manifest\\PageReviewQueuePageContribution",
             "pageClass": "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage",
             "labelKey": "capell-publishing-studio::review.queue.navigation",
@@ -76,6 +80,7 @@
         },
         {
             "type": "admin-page",
+            "label": "Stale drafts",
             "class": "Capell\\PublishingStudio\\Manifest\\StaleDraftsPageContribution",
             "pageClass": "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage",
             "labelKey": "capell-publishing-studio::workspace.stale_drafts.title",
@@ -83,6 +88,7 @@
         },
         {
             "type": "admin-resource",
+            "label": "Preview links, Workspaces",
             "class": "Capell\\PublishingStudio\\Manifest\\PublishingStudioAdminResourcesContribution",
             "resourceClasses": [
                 "Capell\\PublishingStudio\\Filament\\Resources\\PreviewLinks\\PreviewLinkResource",
@@ -204,16 +210,21 @@
                 "2026_11_01_120000_create_workspace_fork_revisions_table",
                 "2026_11_12_120000_grant_workspace_record_permissions_to_workspace_roles",
                 "2026_11_14_120000_remove_workspace_review_assignments",
-                "2026_12_03_120000_drop_stale_preview_link_token_unique_index"
+                "2026_12_03_120000_drop_stale_preview_link_token_unique_index",
+                "2026_12_06_000001_shorten_prefixed_publishing_studio_index_names"
             ]
         },
         {
             "type": "admin-page",
+            "label": "Publishing studio",
             "class": "Capell\\PublishingStudio\\Manifest\\PublishingStudioClusterContribution",
             "pageClass": "Capell\\PublishingStudio\\Filament\\Clusters\\PublishingStudioCluster",
             "labelKey": "capell-publishing-studio::cluster.label"
         }
     ],
+    "uninstall": {
+        "dataBehaviour": "keeps"
+    },
     "database": {
         "migrations": true,
         "settings": true,

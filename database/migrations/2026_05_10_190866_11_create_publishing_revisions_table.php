@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create(TableName::resolve('publishing_revisions'), function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
-            $table->morphs('revisionable');
+            $table->morphs('revisionable', TableName::index('publishing_revisions', ['revisionable_type', 'revisionable_id'], 'index'));
             $table->string('revisionable_uuid')->nullable()->index();
             $table->foreignId('workspace_id')->nullable()->constrained(TableName::resolve('workspaces'))->nullOnDelete();
             $table->foreignId('version_id')->nullable()->constrained(TableName::resolve('versions'))->nullOnDelete();

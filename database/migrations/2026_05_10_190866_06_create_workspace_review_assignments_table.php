@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create(TableName::resolve('workspace_review_assignments'), function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('workspace_id')->index();
-            $table->nullableMorphs('reviewer');
+            $table->nullableMorphs('reviewer', TableName::index('workspace_review_assignments', ['reviewer_type', 'reviewer_id'], 'index'));
             $table->string('required_for')->default('any');
             $table->string('decision')->nullable();
             $table->text('notes')->nullable();

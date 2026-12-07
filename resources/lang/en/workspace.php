@@ -43,6 +43,8 @@ return [
         'description' => 'The changes in this workspace have been published or discarded, so there is nothing left to preview. Ask whoever shared the link for the live page or a new preview.',
     ],
     'settings' => [
+        'group' => 'Publishing Studio',
+        'enable_user_resource_bridge_helper' => 'Show Publishing Studio details on the user screen.',
         'enable_user_resource_bridge' => 'Show Publishing Studio user details',
     ],
     'validation' => [

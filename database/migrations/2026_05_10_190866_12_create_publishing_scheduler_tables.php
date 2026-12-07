@@ -41,15 +41,15 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->index(['state', 'scheduled_for']);
-            $table->index(['event_type', 'state', 'scheduled_for']);
+            $table->index(['event_type', 'state', 'scheduled_for'], TableName::index('publishing_scheduler_events', ['event_type', 'state', 'scheduled_for'], 'index'));
             $table->index(['workspace_id', 'event_type', 'scheduled_for'], TableName::namedIndex('publishing_scheduler_events', 'pub_sched_events_workspace_type_for_idx'));
-            $table->index(['site_id', 'state', 'scheduled_for']);
+            $table->index(['site_id', 'state', 'scheduled_for'], TableName::index('publishing_scheduler_events', ['site_id', 'state', 'scheduled_for'], 'index'));
             $table->index(['source_type', 'source_id']);
         });
 
         Schema::create(TableName::resolve('publishing_scheduler_deliveries'), function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('scheduler_event_id')->constrained(TableName::resolve('publishing_scheduler_events'))->cascadeOnDelete();
+            $table->foreignId('scheduler_event_id')->constrained(TableName::resolve('publishing_scheduler_events'), indexName: TableName::index('publishing_scheduler_deliveries', 'scheduler_event_id', 'foreign'))->cascadeOnDelete();
             $table->string('state', 64)->default('pending');
             $table->string('recipient_type', 128);
             $table->unsignedBigInteger('recipient_id');
@@ -60,7 +60,7 @@ return new class extends Migration
             $table->text('failure_message')->nullable();
             $table->timestamps();
 
-            $table->index(['scheduler_event_id', 'state']);
+            $table->index(['scheduler_event_id', 'state'], TableName::index('publishing_scheduler_deliveries', ['scheduler_event_id', 'state'], 'index'));
             $table->index(['recipient_type', 'recipient_id'], TableName::namedIndex('publishing_scheduler_deliveries', 'pub_sched_deliveries_recipient_idx'));
         });
 
@@ -76,7 +76,7 @@ return new class extends Migration
             $table->timestamp('last_used_at')->nullable();
             $table->timestamps();
 
-            $table->index(['owner_type', 'owner_id']);
+            $table->index(['owner_type', 'owner_id'], TableName::index('publishing_scheduler_ical_tokens', ['owner_type', 'owner_id'], 'index'));
             $table->index(['scope', 'site_id']);
         });
     }

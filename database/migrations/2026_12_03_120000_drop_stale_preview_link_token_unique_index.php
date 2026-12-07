@@ -27,4 +27,9 @@ return new class extends Migration
             $table->dropUnique(['token']);
         });
     }
+
+    /**
+     * @migration-forward-only A unique index on the TEXT token cannot be rebuilt on MySQL, and lookups use token_hash.
+     */
+    public function down(): void {}
 };

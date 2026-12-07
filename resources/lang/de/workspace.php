@@ -43,6 +43,8 @@ return [
         'description' => 'Die Änderungen in diesem Workspace wurden veröffentlicht oder verworfen, sodass keine Vorschau mehr möglich ist. Fragen Sie die Person, die den Link geteilt hat, nach der Live-Seite oder einer neuen Vorschau.',
     ],
     'settings' => [
+        'group' => 'Publishing Studio',
+        'enable_user_resource_bridge_helper' => 'Publishing-Studio-Details auf der Benutzerseite anzeigen.',
         'enable_user_resource_bridge' => 'Benutzerdetails von Publishing Studio anzeigen',
     ],
     'validation' => [
