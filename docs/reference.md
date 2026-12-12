@@ -56,6 +56,8 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 ### Settings migrations
 
 - `packages/publishing-studio/database/settings/2026_05_10_190867_01_add_publishing_studio_settings.php`
+- `packages/publishing-studio/database/settings/2026_12_10_000001_delete_publishing_studio_single_value_settings.php`
+- `packages/publishing-studio/database/settings/2026_12_10_120000_add_publishing_studio_workspaces_enabled_setting.php`
 
 ### Settings classes
 
@@ -80,6 +82,7 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 - `RequestPageReviewChangesAction`
 - `SubmitPageForReviewAction`
 - `PublishingStudioCluster`
+- `WorkspaceHeaderMenuItem`
 - `ActivityTrailPage`
 - `PageReviewQueuePage`
 - `PublishingWorkflowPage`
@@ -221,9 +224,11 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 - `ReauthorizeScheduledPublishAction`
 - `RecordPublishedPageVersionsAction`
 - `RecordPublishingRevisionAction`
+- `ReleaseWorkspaceShadowsAction`
 - `RequestReviewBulkAction`
 - `ResolveLatestPublishingRevisionAction`
 - `ResolveSchedulerIcalFeedAction`
+- `AnchorStagedPageContentAction`
 - `BuildPageReviewQueueQueryAction`
 - `InstallPageReviewRolesAction`
 - `ResolvePageReviewStatusAction`
@@ -329,6 +334,7 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 - `packages/publishing-studio/resources/views/filament/pages/publishing-workflow.blade.php`
 - `packages/publishing-studio/resources/views/filament/resources/pages/revisions-table.blade.php`
 - `packages/publishing-studio/resources/views/filament/resources/pages/version-history.blade.php`
+- `packages/publishing-studio/resources/views/header/workspace-rows.blade.php`
 - `packages/publishing-studio/resources/views/livewire/editorial-timeline.blade.php`
 - `packages/publishing-studio/resources/views/livewire/header/workspace-context-banner.blade.php`
 - `packages/publishing-studio/resources/views/livewire/header/workspace-switcher.blade.php`

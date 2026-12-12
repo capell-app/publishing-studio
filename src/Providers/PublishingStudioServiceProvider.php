@@ -57,6 +57,7 @@ use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\PublishingStudio\PublishScheduledPublishingStudioJob;
 use Capell\PublishingStudio\ReleaseWorkspaceItemRegistry;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\PublishingStudioManager;
 use Capell\PublishingStudio\Support\PublishingStudioMigrationAssistantContextResolver;
 use Capell\PublishingStudio\Support\PublishingStudioPageImportTargetResolver;
@@ -208,7 +209,15 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     {
         $this->app->singleton(PublishingStudioManager::class, fn (): PublishingStudioManager => new PublishingStudioManager);
         $this->app->singleton(WorkspaceEventDispatcher::class);
-        $this->app->singleton('capell.workspace.page-draft-handler', WorkspacePageDraftHandler::class);
+        // Core holds page edits back for review only while this handler resolves, so it resolves to nothing
+        // until workspaces and approvals are turned on.
+        $this->app->singleton(WorkspacePageDraftHandler::class);
+        $this->app->bind(
+            'capell.workspace.page-draft-handler',
+            fn (): ?WorkspacePageDraftHandler => PublishingStudioSettings::workspacesEnabled()
+                ? $this->app->make(WorkspacePageDraftHandler::class)
+                : null,
+        );
         $this->app->singleton(MigrationAssistantContextResolver::class, PublishingStudioMigrationAssistantContextResolver::class);
         $this->app->singleton(PageImportTargetResolver::class, PublishingStudioPageImportTargetResolver::class);
         $this->app->singleton(PageCollisionDetector::class, PublishingStudioPageUrlCollisionDetector::class);
@@ -326,6 +335,36 @@ final class PublishingStudioServiceProvider extends ServiceProvider
                 return $draftRow;
             }
 
+            // A copy staged from the page editor holds its full set of web
+            // addresses. A live address of the old page that one of them
+            // replaces (the same address, or the canonical address in that
+            // language) is removed; any other moves to the published page.
+            $stagedUrls = PageUrl::query()
+                ->withoutGlobalScopes()
+                ->where('pageable_type', $morphClass)
+                ->where('pageable_id', $draftPageId)
+                ->whereIn('workspace_id', [0, $workspaceId])
+                ->whereNull('deleted_at')
+                ->get(['site_id', 'language_id', 'url', 'type']);
+
+            if ($stagedUrls->isNotEmpty()) {
+                $replacedUrlIds = PageUrl::query()
+                    ->withoutGlobalScopes()
+                    ->where('pageable_type', $morphClass)
+                    ->where('pageable_id', $oldLiveId)
+                    ->where('workspace_id', 0)
+                    ->whereNull('deleted_at')
+                    ->get(['id', 'site_id', 'language_id', 'url', 'type'])
+                    ->filter(static fn (PageUrl $liveUrl): bool => $stagedUrls->contains(
+                        static fn (PageUrl $stagedUrl): bool => (int) $stagedUrl->site_id === (int) $liveUrl->site_id
+                            && (int) $stagedUrl->language_id === (int) $liveUrl->language_id
+                            && ($stagedUrl->url === $liveUrl->url || ($stagedUrl->type === null && $liveUrl->type === null)),
+                    ))
+                    ->modelKeys();
+
+                PageUrl::query()->withoutGlobalScopes()->whereKey($replacedUrlIds)->delete();
+            }
+
             PageUrl::query()
                 ->withoutGlobalScopes()
                 ->where('pageable_type', $morphClass)
@@ -363,6 +402,29 @@ final class PublishingStudioServiceProvider extends ServiceProvider
                     ->whereIn('language_id', $coveredLanguageIds)
                     ->delete();
             }
+
+            // A copy staged from the page editor took the page's translations
+            // when it was staged, marking each live one as shadowed by this
+            // workspace. One of those whose language the copy no longer has was
+            // removed in the copy, so it is removed here too. A translation
+            // added to the page since is not marked and stays.
+            $stagedLanguageIds = Translation::query()
+                ->withoutGlobalScopes()
+                ->where('translatable_type', $morphClass)
+                ->where('translatable_id', $draftPageId)
+                ->where('workspace_id', $workspaceId)
+                ->whereNull('deleted_at')
+                ->pluck('language_id')
+                ->all();
+
+            Translation::query()
+                ->withoutGlobalScopes()
+                ->where('translatable_type', $morphClass)
+                ->where('translatable_id', $oldLiveId)
+                ->where('workspace_id', 0)
+                ->where('shadowed_by_workspace_id', $workspaceId)
+                ->whereNotIn('language_id', [...$stagedLanguageIds, ...$coveredLanguageIds])
+                ->delete();
 
             // Retarget uncovered live translations to the new page id.
             Translation::query()

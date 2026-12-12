@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Providers;
 
+use Capell\Admin\Contracts\AdminTools\HeaderMenuItem;
 use Capell\Admin\Contracts\Bridges\UserResourceBridge;
 use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardActivityContributor;
@@ -23,6 +24,7 @@ use Capell\Admin\Data\Dashboard\DashboardPublicationItemData;
 use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedFilamentWidget;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
@@ -30,6 +32,8 @@ use Capell\Admin\Support\Dashboard\DashboardDeadline;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
 use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
+use Capell\Admin\Support\Dashboard\NullDashboardApprovalsDataProvider;
+use Capell\Admin\Support\Dashboard\NullDashboardWorkDataProvider;
 use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
 use Capell\Admin\Support\Dashboard\NullRecentlyPublishedDataProvider;
 use Capell\Core\Events\PageSaved;
@@ -45,6 +49,7 @@ use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Extenders\PublishingStudioUserSchemaExtender;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
+use Capell\PublishingStudio\Filament\Header\WorkspaceHeaderMenuItem;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
 use Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
@@ -83,6 +88,7 @@ use Capell\PublishingStudio\Support\Dashboard\WorkspaceSiteStatsDataProvider;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspacePeekPreviewActionContributor;
+use Filament\Facades\Filament;
 use Filament\Support\Facades\FilamentView;
 use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
@@ -166,8 +172,9 @@ class AdminServiceProvider extends ServiceProvider
     private function registerDashboardDataProviders(): self
     {
         if (interface_exists(DashboardPageLanguageMatcher::class)) {
-            $this->app->extend(DashboardPageLanguageMatcher::class, static fn ($base) => new WorkspaceDashboardPageLanguageMatcher($base));
+            $this->app->extend(DashboardPageLanguageMatcher::class, static fn ($base): WorkspaceDashboardPageLanguageMatcher => new WorkspaceDashboardPageLanguageMatcher($base));
         }
+
         if (class_exists(DashboardSiteEvaluator::class)
             && class_exists(DashboardDeadline::class)
             && property_exists(DashboardPublicationItemData::class, 'readinessLabel')
@@ -186,12 +193,22 @@ class AdminServiceProvider extends ServiceProvider
 
         if (interface_exists(DashboardApprovalsDataProvider::class) && class_exists(DashboardSiteEvaluator::class)
             && class_exists(DashboardDeadline::class)) {
-            $this->app->bind(DashboardApprovalsDataProvider::class, WorkspaceDashboardApprovalsDataProvider::class);
+            $this->app->bind(
+                DashboardApprovalsDataProvider::class,
+                fn (): DashboardApprovalsDataProvider => PublishingStudioSettings::workspacesEnabled()
+                    ? $this->app->make(WorkspaceDashboardApprovalsDataProvider::class)
+                    : $this->app->make(NullDashboardApprovalsDataProvider::class),
+            );
         }
 
         if (interface_exists(DashboardWorkDataProvider::class) && class_exists(DashboardSiteEvaluator::class)
             && class_exists(DashboardDeadline::class)) {
-            $this->app->bind(DashboardWorkDataProvider::class, WorkspaceDashboardWorkDataProvider::class);
+            $this->app->bind(
+                DashboardWorkDataProvider::class,
+                fn (): DashboardWorkDataProvider => PublishingStudioSettings::workspacesEnabled()
+                    ? $this->app->make(WorkspaceDashboardWorkDataProvider::class)
+                    : $this->app->make(NullDashboardWorkDataProvider::class),
+            );
         }
 
         $this->app->bind(
@@ -248,9 +265,17 @@ class AdminServiceProvider extends ServiceProvider
 
     private function registerRenderHooks(): self
     {
+        // Published site and the workspaces are rows of the admin header's Tools menu; the switcher they call is
+        // mounted once, at the end of the page.
+        $this->app->tag([WorkspaceHeaderMenuItem::class], HeaderMenuItem::TAG);
+
         FilamentView::registerRenderHook(
-            PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-            fn (): string => Blade::render('@livewire($component)', ['component' => WorkspaceSwitcher::class]),
+            PanelsRenderHook::BODY_END,
+            fn (): string => Filament::auth()->check()
+                && Filament::getCurrentPanel()?->hasPlugin(CapellAdminPlugin::ID) === true
+                && PublishingStudioSettings::workspacesEnabled()
+                ? Blade::render('@livewire($component)', ['component' => WorkspaceSwitcher::class])
+                : '',
         );
 
         FilamentView::registerRenderHook(
@@ -272,7 +297,9 @@ class AdminServiceProvider extends ServiceProvider
 
         FilamentView::registerRenderHook(
             PanelsRenderHook::BODY_START,
-            fn (): string => Blade::render('@livewire($component)', ['component' => WorkspaceContextBanner::class]),
+            fn (): string => PublishingStudioSettings::workspacesEnabled()
+                ? Blade::render('@livewire($component)', ['component' => WorkspaceContextBanner::class])
+                : '',
         );
 
         return $this;

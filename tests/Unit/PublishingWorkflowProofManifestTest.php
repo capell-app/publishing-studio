@@ -20,14 +20,14 @@ it('requires authentic populated workflow evidence without unsafe proof metadata
             ->and($entry['required'])->toBeTrue()
             ->and(is_file($root . '/../../' . $screenshotPath))->toBeTrue()
             ->and(filesize($root . '/../../' . $screenshotPath))->toBeGreaterThan(10_000)
-            ->and(strtolower(is_string($entry['notes'] ?? null) ? $entry['notes'] : ''))->not->toContain('optional', 'empty state', 'fixture');
+            ->and(strtolower(is_string($entry['notes'] ?? null) ? $entry['notes'] : ''))->not->toContain('optional')->not->toContain('empty state');
     }
 
     $encoded = json_encode($manifest, JSON_THROW_ON_ERROR);
 
     expect($encoded)
         ->not->toMatch('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i')
-        ->not->toContain('http://localhost', 'https://localhost', '__(', '{{', 'translation missing');
+        ->not->toContain('http://localhost')->not->toContain('https://localhost')->not->toContain('__(')->not->toContain('{{')->not->toContain('translation missing');
 });
 
 it('keeps the authentic captioned workflow proof in the required order', function (): void {

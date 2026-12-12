@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Http\Middleware;
 use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\WorkspaceContext;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -176,6 +177,11 @@ final class ResolveWorkspaceContext
 
     private function resolve(Request $request): ?Workspace
     {
+        // While workspaces and approvals are off, every request sees the live site.
+        if (! PublishingStudioSettings::workspacesEnabled()) {
+            return null;
+        }
+
         if ($request->hasValidSignature()) {
             $uuid = $request->query(self::QUERY_PARAM);
             if (is_string($uuid) && $uuid !== '') {

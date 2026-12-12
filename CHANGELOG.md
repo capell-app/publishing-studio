@@ -4,6 +4,9 @@ All notable changes to `capell-app/publishing-studio` will be documented in this
 
 ## Unreleased
 
+- The "Show Publishing Studio user details" switch is removed. While workspaces and approvals are on, user records always show the workspace and approval summaries and the Publishing Studio relation managers. A site that had switched the panel off will see it after upgrading; a settings migration deletes the stored value.
+- The workspace switcher moves from the admin header into the Tools menu: Published site and each open, in-review or approved workspace are rows there, with Manage workspaces for users who may create them. The header keeps only Preview site, Search, Tools and the user menu. Sites can switch the rows off under Admin settings → Admin header ("Published site"). Requires `capell-app/admin` 1.0.92 or later.
+
 ### 2026-06-05
 
 #### Changed

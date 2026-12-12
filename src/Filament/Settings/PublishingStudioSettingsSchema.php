@@ -15,9 +15,9 @@ final class PublishingStudioSettingsSchema implements HasSchema
     {
         return [
             HelperText::apply(
-                Toggle::make('enable_user_resource_bridge')
-                    ->label(__('capell-publishing-studio::workspace.settings.enable_user_resource_bridge')),
-                'capell-publishing-studio::workspace.settings.enable_user_resource_bridge_helper',
+                Toggle::make('workspaces_enabled')
+                    ->label(__('capell-publishing-studio::workspace.settings.workspaces_enabled')),
+                'capell-publishing-studio::workspace.settings.workspaces_enabled_helper',
             ),
         ];
     }

@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceActivityAction;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\Computed;
@@ -20,7 +21,7 @@ final class WorkspaceActivityFilamentWidget extends Widget implements CapellFila
     use GatedByRoleAndSettings;
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 
     protected static string $settingsKey = 'workspace_activity';
 
@@ -35,7 +36,7 @@ final class WorkspaceActivityFilamentWidget extends Widget implements CapellFila
     #[Override]
     public static function canView(): bool
     {
-        return WorkspaceSchema::isReady() && self::canViewCheck();
+        return PublishingStudioSettings::workspacesEnabled() && WorkspaceSchema::isReady() && self::canViewCheck();
     }
 
     #[Computed(persist: true, seconds: 60)]

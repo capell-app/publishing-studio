@@ -15,15 +15,19 @@ use Spatie\Activitylog\Models\Activity;
 uses(CreatesAdminUser::class);
 
 describe('ActivityTrailPage', function (): void {
-    it('uses an explicit empty state when no supported activity exists', function (): void {
+    it('shows the shared one-sentence empty state when no supported activity exists', function (): void {
         test()->actingAsAdmin();
         Activity::query()->delete();
 
-        Livewire::test(ActivityTrailPage::class)
+        $component = Livewire::test(ActivityTrailPage::class)
             ->assertOk()
             ->assertCountTableRecords(0)
-            ->assertSeeText('No recent activity found')
-            ->assertSeeText('No supported publishing activity was recorded in the last 30 days.');
+            ->assertSeeText('No recent activity found');
+
+        $page = $component->instance();
+        throw_unless($page instanceof ActivityTrailPage, RuntimeException::class, 'Expected the ActivityTrailPage component.');
+
+        expect($page->getTable()->getEmptyStateDescription())->toBeNull();
     });
 
     it('can access the activity trail page', function (): void {
@@ -45,8 +49,7 @@ describe('ActivityTrailPage', function (): void {
             ->assertCountTableRecords(1)
             ->assertCanSeeTableRecords([$activity])
             ->assertSeeText('Activity Trail')
-            ->assertDontSeeText('No recent activity found')
-            ->assertDontSeeText('No supported publishing activity was recorded in the last 30 days.');
+            ->assertDontSeeText('No recent activity found');
     });
 
     it('shows the empty state when all recorded activity is excluded', function (): void {
@@ -65,8 +68,7 @@ describe('ActivityTrailPage', function (): void {
             ->assertOk()
             ->assertCountTableRecords(0)
             ->assertCanNotSeeTableRecords([$oldActivity, $unsupportedSubject, $unsupportedEvent])
-            ->assertSeeText('No recent activity found')
-            ->assertSeeText('No supported publishing activity was recorded in the last 30 days.');
+            ->assertSeeText('No recent activity found');
     });
 
     it('denies access to unauthorized users', function (): void {

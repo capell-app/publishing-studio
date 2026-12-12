@@ -71,8 +71,7 @@ test('uses an explicit empty state when no scheduler events are available', func
     throw_unless($page instanceof ScheduledPublishingPage, RuntimeException::class, 'Expected the ScheduledPublishingPage component.');
 
     expect($page->getTable()->getEmptyStateHeading())->toBe('No scheduled publishing work found')
-        ->and($page->getTable()->getEmptyStateDescription())
-        ->toBe('No scheduled publishing work matches the current filters.');
+        ->and($page->getTable()->getEmptyStateDescription())->toBeNull();
 });
 
 test('uses content scheduler labels and prominent navigation', function (): void {

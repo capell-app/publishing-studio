@@ -184,6 +184,9 @@ it('keeps authorised review and publish history visible to a different site edit
     ]);
     $draft->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
     resolve(Publisher::class)->publish(Workspace::query()->findOrFail($draft->workspace->id), $publisher, bypassWindow: true, bypassChecks: true);
+    // Live pages the publisher put up on both sites, for the mixed workspace below.
+    $localPage = Page::factory()->create(['site_id' => $site->id, 'workspace_id' => 0]);
+    $foreignPage = Page::factory()->create(['site_id' => $otherSite->id, 'workspace_id' => 0]);
     $viewer = $this->createUser();
     $registrar = resolve(PermissionRegistrar::class);
     config(['permission.teams' => true]);
@@ -203,8 +206,6 @@ it('keeps authorised review and publish history visible to a different site edit
             ->and(collect($items)->pluck('url')->filter(fn ($url): bool => is_string($url) && str_contains($url, '/compare')))->toBeEmpty()
             ->and($provider->build($viewer, $otherSite->id, null, 10, ['workspace-review-' . $approval->id]))->toBe([]);
         $mixed = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Published, 'created_by' => $publisher->id]);
-        $localPage = Page::factory()->create(['site_id' => $site->id, 'workspace_id' => 0]);
-        $foreignPage = Page::factory()->create(['site_id' => $otherSite->id, 'workspace_id' => 0]);
         $mixedRevision = RecordPublishingRevisionAction::run($localPage->getMorphClass(), $localPage->id, $localPage->uuid, PublishingRevisionEventEnum::Published, null, [], $mixed, null, $publisher);
         RecordPublishingRevisionAction::run($foreignPage->getMorphClass(), $foreignPage->id, $foreignPage->uuid, PublishingRevisionEventEnum::Published, null, [], $mixed, null, $publisher);
         $mixedKey = 'workspace-publish-' . $mixedRevision->id;

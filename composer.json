@@ -22,9 +22,9 @@
     ],
     "require": {
         "php": "^8.4",
-        "capell-app/admin": "^1.0.87",
+        "capell-app/admin": "^1.0.92",
         "capell-app/migration-assistant": "^1.0",
-        "capell-app/core": "^1.0.87",
+        "capell-app/core": "^1.0.92",
         "capell-app/html-cache": "^1.0",
         "capell-app/navigation": "^1.0",
         "jfcherng/php-diff": "^7.0"

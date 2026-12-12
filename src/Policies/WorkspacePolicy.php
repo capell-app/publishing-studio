@@ -5,11 +5,20 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Models\AssetAttachment;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PublishAbility;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
+use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 
 /**
@@ -20,6 +29,13 @@ use Spatie\Permission\Exceptions\PermissionDoesNotExist;
  * host app's filament-shield.php configuration (case + separator). Workflow
  * permissions (approve, publish, submit) use the custom names defined in
  * PublishingStudioPermission.
+ *
+ * A workspace that holds one page's staged changes (a single-page draft with
+ * nothing in it but the page, its translations, addresses and attachments) is
+ * also open to the page's own permissions: anyone who can update the page may
+ * view it and submit it for review, and anyone who may publish the page may
+ * approve and publish it. They could change or publish the page directly, so
+ * this grants nothing the page did not already allow.
  */
 class WorkspacePolicy
 {
@@ -38,7 +54,7 @@ class WorkspacePolicy
 
     public function view(Authenticatable $user, Workspace $workspace): bool
     {
-        return $this->userHasPermission($user, self::permission('view', self::SUBJECT))
+        return ($this->userHasPermission($user, self::permission('view', self::SUBJECT)) || $this->pageAllows($user, $workspace, 'update'))
             && WorkspaceAccess::actorCanUseWorkspace($user, $workspace);
     }
 
@@ -104,7 +120,7 @@ class WorkspacePolicy
     /** Submit a workspace for review (junior-level action). */
     public function submitForApproval(Authenticatable $user, Workspace $workspace): bool
     {
-        if (! $this->userHasPermission($user, PublishingStudioPermission::SubmitWorkspaceForApproval->value)) {
+        if (! $this->userHasPermission($user, PublishingStudioPermission::SubmitWorkspaceForApproval->value) && ! $this->pageAllows($user, $workspace, 'update')) {
             return false;
         }
 
@@ -118,7 +134,7 @@ class WorkspacePolicy
      */
     public function approve(Authenticatable $user, Workspace $workspace): bool
     {
-        if (! $this->userHasPermission($user, PublishingStudioPermission::ApproveWorkspace->value)) {
+        if (! $this->userHasPermission($user, PublishingStudioPermission::ApproveWorkspace->value) && ! $this->pageAllows($user, $workspace, PublishAbility::ABILITY)) {
             return false;
         }
 
@@ -131,7 +147,7 @@ class WorkspacePolicy
     public function reject(Authenticatable $user, Workspace $workspace): bool
     {
         // Rejection requires the same approve permission — approvers can also reject.
-        if (! $this->userHasPermission($user, PublishingStudioPermission::ApproveWorkspace->value)) {
+        if (! $this->userHasPermission($user, PublishingStudioPermission::ApproveWorkspace->value) && ! $this->pageAllows($user, $workspace, PublishAbility::ABILITY)) {
             return false;
         }
 
@@ -142,7 +158,7 @@ class WorkspacePolicy
     /** Publish an approved workspace onto live (release-level action). */
     public function publish(Authenticatable $user, Workspace $workspace): bool
     {
-        if (! $this->userHasPermission($user, PublishingStudioPermission::PublishWorkspace->value)) {
+        if (! $this->userHasPermission($user, PublishingStudioPermission::PublishWorkspace->value) && ! $this->pageAllows($user, $workspace, PublishAbility::ABILITY)) {
             return false;
         }
 
@@ -150,6 +166,94 @@ class WorkspacePolicy
             WorkspaceStatusEnum::Approved,
             WorkspaceStatusEnum::Scheduled,
         ], true);
+    }
+
+    /**
+     * Whether this workspace holds only one page's staged changes and the page
+     * itself allows the ability: `update` for viewing and submitting, the
+     * page's publish ability for approving and publishing.
+     */
+    private function pageAllows(Authenticatable $user, Workspace $workspace, string $ability): bool
+    {
+        if ($workspace->kind !== WorkspaceKindEnum::SinglePageDraft) {
+            return false;
+        }
+
+        $allowedTables = array_map(
+            static fn (string $modelClass): string => (new $modelClass)->getTable(),
+            [Page::class, Translation::class, PageUrl::class, AssetAttachment::class],
+        );
+
+        foreach (WorkspaceRegistry::modelClasses() as $modelClass) {
+            if (in_array((new $modelClass)->getTable(), $allowedTables, true)) {
+                continue;
+            }
+
+            if ($modelClass::query()->withoutGlobalScopes()->where('workspace_id', $workspace->getKey())->exists()) {
+                return false;
+            }
+        }
+
+        $pages = Page::query()->withoutGlobalScopes()->where('workspace_id', $workspace->getKey())->get();
+
+        if ($pages->count() !== 1) {
+            return false;
+        }
+
+        $page = $pages->sole();
+
+        if (! $this->holdsOnlyRowsOf($workspace, $page)) {
+            return false;
+        }
+
+        return $ability === PublishAbility::ABILITY
+            ? PublishAbility::allows($user, $page)
+            : Gate::forUser($user)->allows($ability, $page);
+    }
+
+    /**
+     * Whether every translation, address and attachment in the workspace
+     * belongs to its one page: the staged copy, or the live page it copies.
+     * A row of any other page or site would ride along on a review the page's
+     * own permissions approve.
+     */
+    private function holdsOnlyRowsOf(Workspace $workspace, Page $copy): bool
+    {
+        $pageIds = Page::query()
+            ->withoutGlobalScopes()
+            ->where('uuid', $copy->uuid)
+            ->pluck('id')
+            ->push($copy->getKey())
+            ->map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0)
+            ->unique()
+            ->values()
+            ->all();
+        $morphClass = $copy->getMorphClass();
+
+        $owners = [
+            [Translation::class, 'translatable_type', 'translatable_id'],
+            [PageUrl::class, 'pageable_type', 'pageable_id'],
+            [AssetAttachment::class, 'related_type', 'related_id'],
+        ];
+
+        foreach ($owners as [$modelClass, $typeColumn, $idColumn]) {
+            $foreign = $modelClass::query()
+                ->withoutGlobalScopes()
+                ->where('workspace_id', $workspace->getKey())
+                ->where(static function (Builder $query) use ($typeColumn, $idColumn, $morphClass, $pageIds): void {
+                    $query->whereNull($typeColumn)
+                        ->orWhereNull($idColumn)
+                        ->orWhere($typeColumn, '!=', $morphClass)
+                        ->orWhereNotIn($idColumn, $pageIds);
+                })
+                ->exists();
+
+            if ($foreign) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

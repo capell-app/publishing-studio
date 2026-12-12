@@ -17,7 +17,7 @@ return [
     'dashboard_review_assignment' => 'Your review',
     'dashboard_assigned_reviews' => 'Waiting for your sign-off',
     'dashboard_shared_reviews' => 'Signed off by you, waiting for others',
-    'cache_clear_queued' => 'This page\'s cached copy is being refreshed. Visitors see the new version within a minute.',
+    'cache_clear_queued' => "This page's cached copy is being refreshed. Visitors see the new version within a minute.",
     'refresh_page_for_visitors' => 'Refresh this page for visitors',
     'actions' => [
         'preview_modal' => 'Preview in modal',
@@ -36,7 +36,9 @@ return [
         'copy_url' => 'Copy renewed preview URL',
         'open' => 'Open renewed preview',
         'empty' => 'No preview links found',
-        'empty_description' => 'Preview links issued from visible workspaces will appear here.',
+        'hide_expired' => 'Hide expired links',
+        'copy_link' => 'Copy link',
+        'close' => 'Close',
     ],
     'preview_ended' => [
         'title' => 'This preview has ended',
@@ -44,8 +46,8 @@ return [
     ],
     'settings' => [
         'group' => 'Publishing Studio',
-        'enable_user_resource_bridge_helper' => 'Show Publishing Studio details on the user screen.',
-        'enable_user_resource_bridge' => 'Show Publishing Studio user details',
+        'workspaces_enabled' => 'Workspaces and approvals',
+        'workspaces_enabled_helper' => 'Let editors stage changes in workspaces and send pages for approval before they go live. While this is off, changes are saved straight to the site.',
     ],
     'validation' => [
         'blocking_body' => '{1} Resolve this readiness issue before publishing: :first|[2,*] Resolve :count readiness issues before publishing. First issue: :first',
@@ -55,6 +57,7 @@ return [
         'internal_link_integrity' => 'Internal link integrity',
         'internal_link_missing' => 'Page ":page" contains an internal link that does not resolve in Capell: :url',
     ],
+    'save_to_workspace' => 'Save to a workspace',
     'revisions' => [
         'action_label' => 'Revisions (:count)',
         'close' => 'Close',

@@ -10,6 +10,7 @@ use Capell\Core\Models\Contracts\Userstampable;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Activity\LogOptions;
 use Capell\Core\Support\Activity\LogsActivity;
+use Capell\PublishingStudio\Actions\ReleaseWorkspaceShadowsAction;
 use Capell\PublishingStudio\Data\WorkspaceSettingsData;
 use Capell\PublishingStudio\Database\Factories\WorkspaceFactory;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
@@ -397,6 +398,10 @@ class Workspace extends Model implements Userstampable
             $dispatcher = resolve(WorkspaceEventDispatcher::class);
 
             $dispatcher->afterDelete($workspace);
+
+            // A deleted workspace can never publish, so the live rows it was
+            // shadowing are free for other drafts again.
+            ReleaseWorkspaceShadowsAction::run($workspace);
         });
     }
 

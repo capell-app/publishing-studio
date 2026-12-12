@@ -48,7 +48,7 @@ final class PreparePublishingWorkflowScreenshotAction
         return match ($state) {
             'dashboard' => $admin . '/publishing-studio/publishing-workflow',
             'scheduled' => $admin . '/publishing-studio/scheduled-publishing',
-            default => $admin . '/publishing-studio/workspaces?tab=' . $state,
+            default => $admin . '/publishing-studio/workspaces?' . http_build_query(['filters' => ['status' => ['value' => $state]]]),
         };
     }
 

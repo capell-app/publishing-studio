@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceMergeHistoryFilamentWidget as WorkspaceMergeHistoryWidget;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -9,14 +10,8 @@ use Carbon\CarbonImmutable;
 
 use function Pest\Livewire\livewire;
 
-use Spatie\Permission\Models\Role;
-
 uses(CreatesAdminUser::class)
     ->group('widget');
-
-beforeEach(function (): void {
-    Role::findOrCreate(config('capell.roles.developer', 'developer'));
-});
 
 it('renders for the configured widget role', function (): void {
     $this->actingAsAdmin();
@@ -24,8 +19,8 @@ it('renders for the configured widget role', function (): void {
     livewire(WorkspaceMergeHistoryWidget::class)->assertOk();
 });
 
-it('denies visibility to a developer without the configured widget role', function (): void {
-    $this->actingAsRole(config()->string('capell.roles.developer', 'developer'));
+it('denies visibility to a person with developer tools switched on but without the configured widget role', function (): void {
+    $this->actingAs($this->createUser([DeveloperTools::COLUMN => true]));
 
     expect(WorkspaceMergeHistoryWidget::canView())->toBeFalse();
 });

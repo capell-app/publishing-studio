@@ -46,11 +46,13 @@ it('lists only draft rows when drafts exist', function (): void {
 
     expect($drafts)->toHaveCount(1);
     expect($drafts->first()?->getAttribute('workspace_id'))->not->toBe(0);
+
     $workspace = $drafts->first()?->getAttribute('workspace');
     expect($workspace instanceof Workspace ? $workspace->name : null)->toBe('Sprint 2');
 
     Livewire::test(EditPage::class, ['record' => $live->fresh()->getRouteKey()])
-        ->assertActionExists('revisions');
+        ->mountAction(EditPage::VERSION_HISTORY_ACTION)
+        ->assertActionMounted(EditPage::VERSION_HISTORY_ACTION);
 });
 
 it('deletes a draft via the deletePageDraft handler', function (): void {

@@ -11,24 +11,23 @@ use function Pest\Livewire\livewire;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
-    Role::findOrCreate(config('capell.roles.admin', 'admin'));
-    Role::findOrCreate(config('capell.roles.developer', 'developer'));
+    Role::findOrCreate(config('capell.roles.administrator', 'administrator'));
 });
 
 it('is hidden when unauthenticated', function (): void {
     expect(WorkspaceActivityWidget::canView())->toBeFalse();
 });
 
-it('is hidden for users without admin or developer role', function (): void {
+it('is hidden for users without the administrator role', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
 
     expect(WorkspaceActivityWidget::canView())->toBeFalse();
 });
 
-it('is visible for admin role', function (): void {
+it('is visible for the administrator role', function (): void {
     $user = User::factory()->create();
-    $user->assignRole(config('capell.roles.admin', 'admin'));
+    $user->assignRole(config('capell.roles.administrator', 'administrator'));
     $this->actingAs($user);
 
     expect(WorkspaceActivityWidget::canView())->toBeTrue();
@@ -36,7 +35,7 @@ it('is visible for admin role', function (): void {
 
 it('is hidden when settings key is disabled', function (): void {
     $user = User::factory()->create();
-    $user->assignRole(config('capell.roles.admin', 'admin'));
+    $user->assignRole(config('capell.roles.administrator', 'administrator'));
     $this->actingAs($user);
 
     $settings = resolve(AdminSettings::class);
@@ -46,9 +45,9 @@ it('is hidden when settings key is disabled', function (): void {
     expect(WorkspaceActivityWidget::canView())->toBeFalse();
 });
 
-it('renders without errors for admin role', function (): void {
+it('renders without errors for the administrator role', function (): void {
     $user = User::factory()->create();
-    $user->assignRole(config('capell.roles.admin', 'admin'));
+    $user->assignRole(config('capell.roles.administrator', 'administrator'));
     $this->actingAs($user);
 
     livewire(WorkspaceActivityWidget::class)->assertOk();

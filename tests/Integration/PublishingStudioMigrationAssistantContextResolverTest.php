@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Publishing\PublishSentinel;
+use Capell\MigrationAssistant\Actions\BuildPageReviewRowsAction;
 use Capell\MigrationAssistant\Contracts\PageCollisionDetector;
 use Capell\MigrationAssistant\Contracts\PageImportTargetResolver;
 use Capell\MigrationAssistant\Data\ExportOptions;
@@ -17,7 +20,9 @@ use Capell\MigrationAssistant\Services\Import\PackageReader;
 use Capell\MigrationAssistant\Services\Import\PackageReadResult;
 use Capell\MigrationAssistant\Services\Import\PageImportService;
 use Capell\MigrationAssistant\Services\Import\ResolutionMap;
+use Capell\MigrationAssistant\Services\Import\ResolutionMapBuilder;
 use Capell\MigrationAssistant\Services\Import\Resolvers\MatchResolution;
+use Capell\MigrationAssistant\Services\Import\Resolvers\RelationMatchResolverRegistry;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\PublishingStudioMigrationAssistantContextResolver;
 use Capell\PublishingStudio\Support\PublishingStudioPageImportTargetResolver;
@@ -92,7 +97,7 @@ it('exports workspace draft pages when a source workspace is selected', function
             'shadowed_by_workspace_id' => 0,
         ]);
 
-    $path = (new PageExportService(new PublishingStudioMigrationAssistantContextResolver))->exportPages(
+    $path = new PageExportService(new PublishingStudioMigrationAssistantContextResolver)->exportPages(
         [$livePage->getKey()],
         new ExportOptions(includeMedia: false, sourceWorkspace: $workspace->id),
     );
@@ -148,7 +153,7 @@ it('runs page imports inside the target workspace context', function (): void {
         unresolved: [],
     );
 
-    $report = (new PageImportService(new PublishingStudioMigrationAssistantContextResolver))->import(
+    $report = new PageImportService(new PublishingStudioMigrationAssistantContextResolver)->import(
         $package,
         $map,
         $workspace->id,
@@ -158,6 +163,42 @@ it('runs page imports inside the target workspace context', function (): void {
 
     expect($report->isSuccess())->toBeTrue()
         ->and((int) $page->workspace_id)->toBe((int) $workspace->id);
+});
+
+it('drafts an update to a live page when a page is re-imported into a workspace', function (): void {
+    $site = Site::factory()->hasSiteDomains()->create();
+    $page = Page::factory()->recycle($site)->create(['name' => 'Exported name']);
+    PageUrl::factory()->create([
+        'pageable_type' => $page->getMorphClass(),
+        'pageable_id' => $page->getKey(),
+        'site_id' => $site->getKey(),
+        'language_id' => Language::factory()->create()->getKey(),
+        'url' => '/re-imported',
+        'type' => null,
+    ]);
+
+    $package = (new PackageReader)->read((new PageExportService)->exportPages([$page->getKey()], new ExportOptions(includeMedia: false)));
+    $map = new ResolutionMapBuilder(resolve(RelationMatchResolverRegistry::class))->build($package->payload);
+    $uuid = new BuildPageReviewRowsAction()->run($package, $map)[0]->uuid;
+    $page->forceFill(['name' => 'Edited since export'])->saveQuietly();
+    $workspace = Workspace::factory()->create();
+
+    $report = new PageImportService(new PublishingStudioMigrationAssistantContextResolver)->import(
+        $package,
+        $map,
+        $workspace->id,
+        pageDecisions: [$uuid => ['action' => PageReviewRow::ACTION_UPDATE]],
+    );
+
+    expect($report->errors)->toBe([])
+        ->and($report->createdPageIds)->toBe([])
+        ->and($report->updatedPageIds)->toHaveCount(1);
+
+    $draft = Page::query()->withoutGlobalScopes()->whereKey($report->updatedPageIds[0])->firstOrFail();
+
+    expect((int) $draft->workspace_id)->toBe((int) $workspace->id)
+        ->and($draft->name)->toBe('Exported name')
+        ->and(Page::query()->withoutGlobalScopes()->whereKey($page->getKey())->firstOrFail()->name)->toBe('Edited since export');
 });
 
 it('binds a page import target resolver that creates import workspaces', function (): void {
@@ -218,6 +259,24 @@ it('binds workspace-aware page URL collision detection', function (): void {
         ]);
 });
 
+it('looks for URL conflicts on the target site, not the site ID the package was exported from', function (): void {
+    $site = Site::factory()->create();
+    $otherSite = Site::factory()->create();
+    $page = Page::factory()->recycle($otherSite)->create();
+    PageUrl::factory()->create([
+        'pageable_type' => $page->getMorphClass(),
+        'pageable_id' => $page->getKey(),
+        'site_id' => $otherSite->getKey(),
+        'language_id' => Language::factory()->create()->getKey(),
+        'url' => '/elsewhere',
+        'type' => null,
+    ]);
+    $urls = [['site_id' => (int) $otherSite->getKey(), 'language_id' => null, 'url' => '/elsewhere']];
+
+    expect(resolve(PageCollisionDetector::class)->detect($urls, (int) $site->getKey())[0])
+        ->toBe(PageReviewRow::COLLISION_NONE);
+});
+
 it('keeps imported WordPress drafts private in the live Publishing Studio context', function (string $status): void {
     $site = Site::factory()->create();
     $layout = Layout::factory()->create();
@@ -234,7 +293,7 @@ it('keeps imported WordPress drafts private in the live Publishing Studio contex
         'layout:target' => new MatchResolution(localId: $layout->id, strategy: 'manual'),
         'type:target' => new MatchResolution(localId: $blueprint->id, strategy: 'manual'),
     ], unresolved: []);
-    $report = (new PageImportService(new PublishingStudioMigrationAssistantContextResolver))->import($package, $map);
+    $report = new PageImportService(new PublishingStudioMigrationAssistantContextResolver)->import($package, $map);
     expect($report->errors)->toBe([]);
     $page = Page::query()->withoutGlobalScopes()->findOrFail($report->createdPageIds[0]);
     expect(PublishSentinel::isDraftValue($page->visible_from))->toBeTrue()

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -78,8 +79,8 @@ function pageReviewStatus(Page $page): ?string
 
 it('shows a contributor Submit for review but neither Approve nor Publish, and the submit lands the page in review', function (): void {
     $site = reviewSite();
-    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
     $page = reviewablePage($site);
+    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertOk()
@@ -95,24 +96,69 @@ it('shows a contributor Submit for review but neither Approve nor Publish, and t
         ->assertActionHidden('submitPageForReview');
 });
 
-it('lets a reviewer approve a submitted page from the queue and keeps Core as the gate for a contributor', function (): void {
+it('saves the editor form before submitting for review, and submits nothing when the save fails', function (): void {
     $site = reviewSite();
-    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
     $page = reviewablePage($site);
+    $page->forceFill(['visible_from' => PagePublishSentinel::draftValue(), 'visible_until' => null])->save();
+    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
+    $name = $page->name;
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => ''])
+        ->callAction('submitPageForReview')
+        ->assertHasErrors(['data.name']);
+
+    expect(pageReviewStatus($page))->not->toBe(PageWorkflowStatus::InReview->value)
+        ->and($page->refresh()->name)->toBe($name);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => 'Saved with the submission'])
+        ->callAction('submitPageForReview')
+        ->assertHasNoFormErrors();
+
+    expect($page->refresh()->name)->toBe('Saved with the submission')
+        ->and(pageReviewStatus($page))->toBe(PageWorkflowStatus::InReview->value);
+});
+
+it('does not save edits onto a live page when it is submitted for review', function (): void {
+    $site = reviewSite();
+    $page = reviewablePage($site);
+    $page->forceFill(['visible_from' => now()->subDay(), 'visible_until' => null])->save();
+    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
+    $name = $page->name;
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => 'Not reviewed yet'])
+        ->callAction('submitPageForReview');
+
+    expect($page->refresh()->name)->toBe($name)
+        ->and(pageReviewStatus($page))->toBe(PageWorkflowStatus::InReview->value);
+});
+
+it('lets a reviewer approve a submitted live page on the copy holding its changes and keeps Core as the gate for a contributor', function (): void {
+    $site = reviewSite();
+    $page = reviewablePage($site);
+    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('submitPageForReview');
 
     expect(PageReviewQueuePage::canAccess())->toBeFalse();
 
     actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$site]);
+    $copy = Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->where('workspace_id', '>', 0)->sole();
 
+    // The page visitors see shows none of the changes, so it is not where they are approved.
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionVisible('approvePageReview')
+        ->assertActionHidden('approvePageReview')
         ->assertActionHidden('submitPageForReview');
 
     Livewire::test(PageReviewQueuePage::class)
         ->assertCanSeeTableRecords([$page])
-        ->callTableAction('approvePageReview', $page)
+        ->assertTableActionHidden('approvePageReview', $page);
+
+    Livewire::test(EditPage::class, ['record' => $copy->getRouteKey()])
+        ->assertActionHidden('submitPageForReview')
+        ->callAction('approvePageReview')
         ->assertNotified();
 
     expect(pageReviewStatus($page))->toBe(PageWorkflowStatus::Approved->value);
@@ -120,8 +166,8 @@ it('lets a reviewer approve a submitted page from the queue and keeps Core as th
 
 it('sends a page back with the reviewer note', function (): void {
     $site = reviewSite();
-    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$site]);
     $page = reviewablePage($site);
+    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$site]);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('submitPageForReview');
 
@@ -138,11 +184,11 @@ it('sends a page back with the reviewer note', function (): void {
 it('lists only in-review pages on the reviewer sites', function (): void {
     $mine = reviewSite();
     $other = reviewSite();
-    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$mine]);
-
     $inReview = reviewablePage($mine);
     $draft = reviewablePage($mine);
     $foreign = reviewablePage($other);
+
+    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$mine]);
 
     foreach ([$inReview, $foreign] as $page) {
         PageWorkflowState::query()->create([

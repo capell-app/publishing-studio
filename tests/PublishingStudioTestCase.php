@@ -41,6 +41,7 @@ use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Providers\AdminServiceProvider as PublishingStudioAdminServiceProvider;
 use Capell\PublishingStudio\Providers\ConsoleServiceProvider as PublishingStudioConsoleServiceProvider;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tags\Providers\TagsServiceProvider;
 use Capell\Tests\AbstractTestCase;
@@ -90,9 +91,15 @@ class PublishingStudioTestCase extends AbstractTestCase
             __DIR__ . '/../../../vendor/capell-app/frontend/database/settings',
         );
         $this->registerAndMigrateSettings(
-            ['2026_05_10_190867_01_add_publishing_studio_settings'],
+            [
+                '2026_05_10_190867_01_add_publishing_studio_settings',
+                '2026_12_10_120000_add_publishing_studio_workspaces_enabled_setting',
+            ],
             __DIR__ . '/../database/settings',
         );
+
+        // Workspaces and approvals are off on a fresh install; most of these tests exercise them, so they start on.
+        $this->setWorkspacesEnabled(true);
     }
 
     protected function tearDown(): void
@@ -100,6 +107,13 @@ class PublishingStudioTestCase extends AbstractTestCase
         WorkspaceContext::clear();
         Model::clearBootedModels();
         parent::tearDown();
+    }
+
+    protected function setWorkspacesEnabled(bool $enabled): void
+    {
+        $settings = resolve(PublishingStudioSettings::class);
+        $settings->workspaces_enabled = $enabled;
+        $settings->save();
     }
 
     /**

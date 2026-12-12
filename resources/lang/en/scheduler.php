@@ -23,7 +23,6 @@ return [
         'workspace_unpublish' => 'Workspace public visibility expires automatically.',
     ],
     'empty' => [
-        'description' => 'No scheduled publishing work matches the current filters.',
         'heading' => 'No scheduled publishing work found',
     ],
     'delivery_states' => [

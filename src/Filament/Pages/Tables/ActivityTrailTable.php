@@ -19,7 +19,6 @@ class ActivityTrailTable implements TableConfigurator
         return $table
             ->query(fn (): Builder => resolve(BuildActivityTrailQueryAction::class)->handle())
             ->emptyStateHeading(__('capell-publishing-studio::workflow.activity_trail_empty'))
-            ->emptyStateDescription(__('capell-publishing-studio::workflow.activity_trail_empty_description'))
             ->columns([
                 TextColumn::make('subject_type')
                     ->label(__('capell-publishing-studio::workflow.activity_trail_table.model'))

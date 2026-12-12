@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Tests\Support\Concerns\UsesIsolatedMigrationDatabase;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+
+// The tests build and drop tables; MySQL commits the test transaction on DDL.
+uses(UsesIsolatedMigrationDatabase::class);
 
 function runDropStalePreviewLinkTokenUniqueIndexMigration(): void
 {

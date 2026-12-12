@@ -83,7 +83,7 @@ it('opens only draft workspaces from the command center drafting link', function
 
     Livewire::withQueryParams($query)->test(ManagePublishingStudio::class)
         ->assertSuccessful()
-        ->assertSet('activeTab', 'open')
+        ->assertSet('tableFilters.status.value', 'open')
         ->assertCountTableRecords(1)
         ->assertCanSeeTableRecords([$draft])
         ->assertCanNotSeeTableRecords([$review]);

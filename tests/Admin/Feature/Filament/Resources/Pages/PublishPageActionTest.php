@@ -167,3 +167,74 @@ it('shows the Resubmit for review action when latest approval is ChangesRequeste
     Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
         ->assertActionVisible('resubmitForReview');
 });
+
+/**
+ * A page draft made the way an editor makes one: Save draft on the live page,
+ * into a new workspace, which then holds the draft row the tests open.
+ */
+function draftSavedFromEditor(WorkspaceStatusEnum $status): Page
+{
+    $live = Page::factory()->withTranslations()->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $live->getRouteKey()])
+        ->callAction('saveAsDraft', data: ['location' => 'new'])
+        ->assertHasNoActionErrors();
+
+    $draft = Page::query()->withoutGlobalScopes()
+        ->where('uuid', $live->uuid)
+        ->where('workspace_id', '>', 0)
+        ->sole();
+
+    Workspace::query()->whereKey($draft->workspace_id)->update(['status' => $status->value]);
+
+    return $draft;
+}
+
+it('never starts a second workspace from Save draft on a workspace draft', function (): void {
+    $draft = draftSavedFromEditor(WorkspaceStatusEnum::Open);
+    $workspaces = Workspace::query()->count();
+
+    WorkspaceContext::set(draftWorkspace($draft));
+
+    Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
+        ->assertActionVisible('saveDraft')
+        ->assertActionHidden('save')
+        ->callAction('saveDraft');
+
+    expect(Workspace::query()->count())->toBe($workspaces)
+        ->and(Page::query()->withoutGlobalScopes()->where('uuid', $draft->uuid)->where('workspace_id', '>', 0)->count())->toBe(1);
+});
+
+it('offers Submit for review, never a Publish that says Published, to someone who can update the page but not publish the workspace', function (): void {
+    Permission::findOrCreate('View:Page');
+    Permission::findOrCreate('ViewAny:Page');
+    Permission::findOrCreate('Update:Page');
+
+    $draft = draftInWorkspace(WorkspaceStatusEnum::Open);
+    $site = Site::query()->findOrFail($draft->site_id);
+    config(['permission.teams' => true]);
+    resolve(PermissionRegistrar::class)->teams = true;
+    $role = Role::findOrCreate('page-workspace-editor', 'web');
+    $role->givePermissionTo(['View:Page', 'ViewAny:Page', 'Update:Page']);
+
+    $user = $this->createUser();
+    $user->assignRoleForSite($site, 'page-workspace-editor');
+
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($site);
+    $this->actingAs($user);
+
+    Gate::define('update', fn (mixed $actor, Page $record): bool => true);
+
+    WorkspaceContext::set(draftWorkspace($draft));
+
+    $component = Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
+        ->assertActionHidden('publish')
+        ->assertActionHidden('save')
+        ->assertActionVisible('submitPageForReview');
+
+    $editor = $component->instance();
+
+    throw_unless($editor instanceof EditPage, RuntimeException::class, 'Expected the page editor.');
+
+    expect($editor->getAction('submitPageForReview')?->getColor())->toBe('primary');
+});

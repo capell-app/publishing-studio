@@ -36,7 +36,9 @@ return [
         'copy_url' => 'Erneuerte Vorschau-URL kopieren',
         'open' => 'Erneuerte Vorschau öffnen',
         'empty' => 'Keine Vorschau-Links gefunden',
-        'empty_description' => 'Vorschau-Links, die aus sichtbaren Workspaces erstellt werden, erscheinen hier.',
+        'hide_expired' => 'Abgelaufene Links ausblenden',
+        'copy_link' => 'Link kopieren',
+        'close' => 'Schließen',
     ],
     'preview_ended' => [
         'title' => 'Diese Vorschau ist beendet',
@@ -44,8 +46,8 @@ return [
     ],
     'settings' => [
         'group' => 'Publishing Studio',
-        'enable_user_resource_bridge_helper' => 'Publishing-Studio-Details auf der Benutzerseite anzeigen.',
-        'enable_user_resource_bridge' => 'Benutzerdetails von Publishing Studio anzeigen',
+        'workspaces_enabled' => 'Workspaces und Freigaben',
+        'workspaces_enabled_helper' => 'Redakteure können Änderungen in Workspaces vorbereiten und Seiten zur Freigabe senden, bevor sie live gehen. Solange dies aus ist, werden Änderungen direkt auf der Website gespeichert.',
     ],
     'validation' => [
         'blocking_body' => '{1} Beheben Sie dieses Bereitschaftsproblem vor der Veröffentlichung: :first|[2,*] Beheben Sie :count Bereitschaftsprobleme vor der Veröffentlichung. Erstes Problem: :first',
@@ -55,6 +57,7 @@ return [
         'internal_link_integrity' => 'Integrität interner Links',
         'internal_link_missing' => 'Die Seite ":page" enthält einen internen Link, der in Capell nicht aufgelöst werden kann: :url',
     ],
+    'save_to_workspace' => 'In einem Arbeitsbereich speichern',
     'revisions' => [
         'action_label' => 'Revisionen (:count)',
         'close' => 'Schließen',

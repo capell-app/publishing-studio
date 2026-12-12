@@ -29,9 +29,7 @@ return [
     ],
     'empty_panel' => 'In diesem Bereich gibt es keine aktive Arbeit.',
     'activity_trail_empty' => 'Keine aktuellen Aktivitäten gefunden',
-    'activity_trail_empty_description' => 'In den letzten 30 Tagen wurde keine unterstützte Veröffentlichungsaktivität aufgezeichnet.',
     'stale_drafts_empty' => 'Keine veralteten Entwürfe gefunden',
-    'stale_drafts_empty_description' => 'Keine Veröffentlichungsarbeit ist älter als der gewählte Schwellenwert.',
     'descriptions' => [
         'drafting' => 'Entwürfe, Kommentare und unfertige redaktionelle Arbeit.',
         'published_history' => 'Veröffentlichte Versionen und bereits ausgestellter Vorschauzugriff.',

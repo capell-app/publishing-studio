@@ -23,7 +23,6 @@ return [
         'workspace_unpublish' => 'Die öffentliche Sichtbarkeit des Arbeitsbereichs läuft automatisch ab.',
     ],
     'empty' => [
-        'description' => 'Keine geplanten Veröffentlichungen entsprechen den aktuellen Filtern.',
         'heading' => 'Keine geplanten Veröffentlichungen gefunden',
     ],
     'delivery_states' => [

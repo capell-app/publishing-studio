@@ -14,12 +14,12 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
 it('scopes every activity aggregate and projection to visible workspaces', function (string $audience, string $surface): void {
-    Role::findOrCreate('admin', 'web');
+    Role::findOrCreate('administrator', 'web');
     Role::findOrCreate('super_admin', 'web');
     $north = Site::factory()->create();
     $south = Site::factory()->create();
-    $northAdmin = $this->createUserWithRole('admin');
-    $southAdmin = $this->createUserWithRole('admin');
+    $northAdmin = $this->createUserWithRole('administrator');
+    $southAdmin = $this->createUserWithRole('administrator');
     $globalAdmin = $this->createUserWithRole('super_admin');
 
     foreach ([[$northAdmin, $north], [$southAdmin, $south]] as [$admin, $site]) {

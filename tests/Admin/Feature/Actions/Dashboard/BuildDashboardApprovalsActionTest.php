@@ -82,8 +82,8 @@ it('scopes direct review rows and totals to the selected site and remembers comp
 });
 
 it('does not expose a review awaiting the actor containing a foreign site', function (): void {
-    Role::findOrCreate('admin', 'web');
-    $actor = $this->createUserWithRole('admin');
+    Role::findOrCreate('administrator', 'web');
+    $actor = $this->createUserWithRole('administrator');
     foreach (['approve_workspace', 'ViewAny:Workspace', 'View:Workspace', 'ViewAny:Page', 'View:Page'] as $permission) {
         Permission::findOrCreate($permission, 'web');
         $actor->givePermissionTo($permission);

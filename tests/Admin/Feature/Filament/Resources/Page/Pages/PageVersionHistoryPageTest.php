@@ -140,7 +140,7 @@ test('selectRevision updates the selected revision id', function (): void {
         ->assertSet('selectedRevisionId', $first->id);
 });
 
-test('version history action exists on edit page with revision count in label', function (): void {
+test('the Version history drawer on the edit page links to the revisions with their count', function (): void {
     $page = Page::factory()->create();
 
     RecordPublishingRevisionAction::run(
@@ -152,9 +152,10 @@ test('version history action exists on edit page with revision count in label', 
         afterPayload: ['name' => 'New'],
     );
 
+    // The link sits in the page editor's Version history drawer.
     livewire(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionExists('revisions')
-        ->assertActionHasLabel('revisions', __('capell-admin::button.revisions', [
+        ->assertActionVisible([EditPage::VERSION_HISTORY_ACTION, 'revisions'])
+        ->assertActionHasLabel([EditPage::VERSION_HISTORY_ACTION, 'revisions'], __('capell-admin::button.revisions', [
             'count' => PublishingRevision::query()->where('revisionable_uuid', $page->uuid)->count(),
         ]));
 });
@@ -198,7 +199,7 @@ test('prioritises content changes over structural identifiers while preserving t
     expect($paragraphTexts)->toContain('Before this revision', 'After this revision')
         ->not->toContain('Current published value');
     expect($labels)->toContain('Name', 'Meta')
-        ->not->toContain('Id', 'Uuid', 'Lft', 'Rgt', 'Site Id', 'Workspace Id')
+        ->not->toContain('Id')->not->toContain('Uuid')->not->toContain('Lft')->not->toContain('Rgt')->not->toContain('Site Id')->not->toContain('Workspace Id')
         ->and($page->fresh()?->name)->toBe('Reviewed studio baseline')
         ->and($revision->fresh()?->before_payload)->toBe($before)
         ->and($revision->fresh()?->after_payload)->toBe($after)

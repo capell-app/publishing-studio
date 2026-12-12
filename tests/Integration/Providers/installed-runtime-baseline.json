@@ -5,12 +5,12 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "9ea84000b3813e4726a7588d3a8a20f59daff396",
+                "commit": "56c595d02934f8004d225ace8f2dacfe3ee499fb",
                 "providers": {
-                    "Providers/AdminServiceProvider.php": "0c8bd33d71a3fc9693fde61977fcfd9572f44c4f7b3fba008c3a7c2b546d0e16",
+                    "Providers/AdminServiceProvider.php": "8d30347da5c4fd0777fe638e7d42a1d963ad3d513179ca7067cf5e2151519bf5",
                     "Providers/ConsoleServiceProvider.php": "3314e29b720db26844f4dbe4c71987120f8269306cec9332e54a7555547efde5",
                     "Providers/MigrationMetadataServiceProvider.php": "9d7f5bf175b791f3281b25be052c9e040e208e11e20f8df1ad80bebe8b1270e7",
-                    "Providers/PublishingStudioServiceProvider.php": "8e5eea544bf7fe50cfa313741cbb45c651d604a310c0b82cd47575f49a7df391"
+                    "Providers/PublishingStudioServiceProvider.php": "be5d6e334274f9b07158de04c010db1160c2c7fd6b390875a786cfafcae58c28"
                 },
                 "configure": null
             },
@@ -119,23 +119,17 @@
                     },
                     "Capell\\Admin\\Contracts\\Dashboard\\DashboardApprovalsDataProvider": {
                         "concrete": [
-                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
-                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
-                            {
-                                "abstract": "Capell\\Admin\\Contracts\\Dashboard\\DashboardApprovalsDataProvider",
-                                "concrete": "Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardApprovalsDataProvider"
-                            }
+                            "<package>/src/Providers/AdminServiceProvider.php",
+                            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider():Capell\\Admin\\Contracts\\Dashboard\\DashboardApprovalsDataProvider bound=Capell\\PublishingStudio\\Providers\\AdminServiceProvider source=8379c1b761dafc7bc33c28da767937e0",
+                            []
                         ],
                         "shared": false
                     },
                     "Capell\\Admin\\Contracts\\Dashboard\\DashboardWorkDataProvider": {
                         "concrete": [
-                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
-                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
-                            {
-                                "abstract": "Capell\\Admin\\Contracts\\Dashboard\\DashboardWorkDataProvider",
-                                "concrete": "Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardWorkDataProvider"
-                            }
+                            "<package>/src/Providers/AdminServiceProvider.php",
+                            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider():Capell\\Admin\\Contracts\\Dashboard\\DashboardWorkDataProvider bound=Capell\\PublishingStudio\\Providers\\AdminServiceProvider source=035613297c04ad0d794f7203129864d5",
+                            []
                         ],
                         "shared": false
                     },
@@ -218,6 +212,17 @@
                         ],
                         "shared": true
                     },
+                    "Capell\\PublishingStudio\\Http\\Livewire\\WorkspacePageDraftHandler": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\PublishingStudio\\Http\\Livewire\\WorkspacePageDraftHandler",
+                                "concrete": "Capell\\PublishingStudio\\Http\\Livewire\\WorkspacePageDraftHandler"
+                            }
+                        ],
+                        "shared": true
+                    },
                     "Capell\\PublishingStudio\\ReleaseWorkspaceItemRegistry": {
                         "concrete": [
                             "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
@@ -239,14 +244,11 @@
                     },
                     "capell.workspace.page-draft-handler": {
                         "concrete": [
-                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
-                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
-                            {
-                                "abstract": "capell.workspace.page-draft-handler",
-                                "concrete": "Capell\\PublishingStudio\\Http\\Livewire\\WorkspacePageDraftHandler"
-                            }
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():?Capell\\PublishingStudio\\Http\\Livewire\\WorkspacePageDraftHandler bound=Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider source=31ea7a069fd4416698f154948d7b4997",
+                            []
                         ],
-                        "shared": true
+                        "shared": false
                     }
                 },
                 "commands": {
@@ -314,7 +316,7 @@
                     "Capell\\Admin\\Contracts\\Dashboard\\DashboardPageLanguageMatcher": [
                         [
                             "<package>/src/Providers/AdminServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider( $base): source=40f4176fae991045ed6a55e46d9ae28a",
+                            "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider( $base):Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardPageLanguageMatcher source=d09461790aa6079e026c42664d75eb01",
                             []
                         ]
                     ]
@@ -518,7 +520,7 @@
                         ],
                         [
                             "<package>/src/Models/Workspace.php",
-                            "Capell\\PublishingStudio\\Models\\Workspace(Capell\\PublishingStudio\\Models\\Workspace $workspace):void source=810e6ea49efb74cc231ad02ff695363f",
+                            "Capell\\PublishingStudio\\Models\\Workspace(Capell\\PublishingStudio\\Models\\Workspace $workspace):void source=5fc1d4b05c1b008fa71fdd71a45a3785",
                             []
                         ]
                     ],
@@ -765,8 +767,8 @@
                     "Capell\\Core\\Events\\DatabaseSchemaChanged": [
                         {
                             "after": [
-                                "<package:installer>/src/Providers/InstallerServiceProvider.php",
-                                "static Capell\\Installer\\Providers\\InstallerServiceProvider():void",
+                                "<package:core>/src/Providers/CapellServiceProvider.php",
+                                "static Capell\\Core\\Providers\\CapellServiceProvider():void",
                                 []
                             ],
                             "before": null,
@@ -798,8 +800,8 @@
                     "Illuminate\\Auth\\Events\\Authenticated": [
                         {
                             "after": [
-                                "<package:html-cache>/src/Providers/HtmlCacheServiceProvider.php",
-                                "Capell\\HtmlCache\\Providers\\HtmlCacheServiceProvider():void bound=Capell\\HtmlCache\\Providers\\HtmlCacheServiceProvider",
+                                "<package:html-cache>/src/Support/Cache/UserSetDuringRequest.php",
+                                "static Capell\\HtmlCache\\Support\\Cache\\UserSetDuringRequest::record():void",
                                 []
                             ],
                             "before": null,
@@ -1284,11 +1286,7 @@
                     "eloquent.saving: Capell\\Core\\Models\\Translation": [
                         {
                             "after": null,
-                            "before": [
-                                "<package:core>/src/Models/Translation.php",
-                                "static Capell\\Core\\Models\\Translation(Capell\\Core\\Models\\Translation $translation):void",
-                                []
-                            ],
+                            "before": "Capell\\Core\\Listeners\\PageTranslationSavingListener",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
                                 "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
@@ -2286,6 +2284,7 @@
                                             ]
                                         }
                                     ],
+                                    "section": null,
                                     "settingsDescription": null,
                                     "settingsKey": "content_scheduler",
                                     "settingsLabel": [
@@ -2329,6 +2328,7 @@
                                             ]
                                         }
                                     ],
+                                    "section": null,
                                     "settingsDescription": null,
                                     "settingsKey": "content_scheduler",
                                     "settingsLabel": [
@@ -2372,6 +2372,7 @@
                                             ]
                                         }
                                     ],
+                                    "section": null,
                                     "settingsDescription": null,
                                     "settingsKey": "content_scheduler",
                                     "settingsLabel": [
@@ -2415,6 +2416,7 @@
                                             ]
                                         }
                                     ],
+                                    "section": null,
                                     "settingsDescription": null,
                                     "settingsKey": "content_scheduler",
                                     "settingsLabel": [
@@ -2610,6 +2612,9 @@
                     ]
                 ],
                 "tagged-consumers": {
+                    "capell-admin:header-menu-items": [
+                        "Capell\\PublishingStudio\\Filament\\Header\\WorkspaceHeaderMenuItem"
+                    ],
                     "capell-admin:page-edit-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageEditExtender"
                     ],
@@ -2646,6 +2651,9 @@
                     ]
                 },
                 "tags": {
+                    "capell-admin:header-menu-items": [
+                        "Capell\\PublishingStudio\\Filament\\Header\\WorkspaceHeaderMenuItem"
+                    ],
                     "capell-admin:page-edit-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageEditExtender"
                     ],
@@ -2774,8 +2782,8 @@
                     "Capell\\Core\\Events\\DatabaseSchemaChanged": [
                         {
                             "after": [
-                                "<package:installer>/src/Providers/InstallerServiceProvider.php",
-                                "static Capell\\Installer\\Providers\\InstallerServiceProvider():void",
+                                "<package:core>/src/Providers/CapellServiceProvider.php",
+                                "static Capell\\Core\\Providers\\CapellServiceProvider():void",
                                 []
                             ],
                             "before": null,

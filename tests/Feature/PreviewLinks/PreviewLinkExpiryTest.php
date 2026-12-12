@@ -64,8 +64,7 @@ it('uses translated empty state copy when no visible preview links exist', funct
     $table = $page->getTable();
 
     expect($table->getEmptyStateHeading())->toBe('No preview links found')
-        ->and($table->getEmptyStateDescription())
-        ->toBe('Preview links issued from visible workspaces will appear here.')
+        ->and($table->getEmptyStateDescription())->toBeNull()
         ->and(PreviewLink::query()->whereKey($link->getKey())->exists())->toBeTrue();
 });
 
@@ -136,6 +135,7 @@ it('extend action is enabled for an expired but non-revoked preview link', funct
     ]);
 
     livewire(ManagePreviewLinks::class)
+        ->filterTable('hide_expired', false)
         ->assertTableActionEnabled('extend', $link);
 });
 
@@ -150,7 +150,7 @@ it('includes a usable renewed URL and its new expiry in the extension success no
         'expires_at' => CarbonImmutable::now()->subDays(2),
     ]);
 
-    livewire(ManagePreviewLinks::class)->callTableAction('extend', $link)->assertHasNoTableActionErrors();
+    livewire(ManagePreviewLinks::class)->filterTable('hide_expired', false)->callTableAction('extend', $link)->assertHasNoTableActionErrors();
     resolve(NotificationMailbox::class)->flush();
     $notifications = new Notifications;
     $notifications->mount();

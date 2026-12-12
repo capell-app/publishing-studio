@@ -46,8 +46,7 @@ test('uses an explicit empty state when no stale drafts remain', function (): vo
     $table = $page->getTable();
 
     expect($table->getEmptyStateHeading())->toBe('No stale drafts found')
-        ->and($table->getEmptyStateDescription())
-        ->toBe('No publishing work is older than the selected threshold.');
+        ->and($table->getEmptyStateDescription())->toBeNull();
 });
 
 test('exposes the correct slug and navigation group', function (): void {

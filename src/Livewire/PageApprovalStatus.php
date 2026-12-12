@@ -31,7 +31,33 @@ class PageApprovalStatus extends Widget
     /** @var int|string|array<string, int|null> */
     protected int|string|array $columnSpan = 'full';
 
+    /**
+     * Rendered with the page editor: loaded lazily, every page edit showed a loading box above
+     * the tabs that usually gave way to nothing.
+     */
+    protected static bool $isLazy = false;
+
     private ?Pageable $resolvedRecord = null;
+
+    /**
+     * Lets the page editor leave the panel out when it has nothing to show, so it takes no row
+     * above the form.
+     */
+    public static function showsForRecord(Model $record): bool
+    {
+        if (! $record instanceof Pageable) {
+            return false;
+        }
+
+        $panel = new self;
+        $workspace = $panel->workspaceForPage($record);
+
+        if (! $workspace instanceof Workspace || Gate::denies('view', $workspace)) {
+            return false;
+        }
+
+        return $panel->isVisibleFor($workspace, $panel->approvalsFor($workspace)->first()?->action);
+    }
 
     public function mount(): void
     {

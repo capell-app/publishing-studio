@@ -26,7 +26,6 @@ class StaleDraftsTable implements TableConfigurator
         return $table
             ->query(fn (): Builder => BuildStaleDraftsQueryAction::run(actor: auth()->user()))
             ->emptyStateHeading(__('capell-publishing-studio::workflow.stale_drafts_empty'))
-            ->emptyStateDescription(__('capell-publishing-studio::workflow.stale_drafts_empty_description'))
             ->columns([
                 TextColumn::make('name')
                     ->label(__('capell-admin::table.name'))

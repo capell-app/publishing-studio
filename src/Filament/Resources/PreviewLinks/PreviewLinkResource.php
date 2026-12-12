@@ -10,6 +10,7 @@ use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Pages\ManagePreviewLinks;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Tables\PreviewLinksTable;
 use Capell\PublishingStudio\Models\PreviewLink;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -35,6 +36,12 @@ class PreviewLinkResource extends Resource
     protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::Link;
 
     protected static ?int $navigationSort = 3;
+
+    #[Override]
+    public static function canAccess(): bool
+    {
+        return PublishingStudioSettings::workspacesEnabled() && parent::canAccess();
+    }
 
     #[Override]
     public static function canCreate(): bool

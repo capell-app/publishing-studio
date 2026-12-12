@@ -82,7 +82,7 @@ it('builds the publishing command center panels around the editorial lifecycle',
     $actions = collect($panels)->flatMap(fn ($panel): array => $panel->actions);
 
     expect($actions->firstWhere('label', 'Open drafts')?->count)->toBeGreaterThanOrEqual(2)
-        ->and($actions->firstWhere('label', 'Open drafts')?->url)->toContain('tab=open')
+        ->and($actions->firstWhere('label', 'Open drafts')?->url)->toContain('filters%5Bstatus%5D%5Bvalue%5D=open')
         ->and($actions->firstWhere('label', 'Assigned to me')?->count)->toBe(1)
         ->and($actions->firstWhere('label', 'Assigned to me')?->url)->toContain('workflow=assigned-to-me')
         ->and($actions->firstWhere('label', 'Scheduled workspaces')?->count)->toBe(1)

@@ -65,7 +65,6 @@ class ScheduledPublishingTable implements TableConfigurator
                 ?string $sortDirection = null,
             ): Collection => self::records($filters ?? [], $search, $sortColumn, $sortDirection))
             ->emptyStateHeading(__('capell-publishing-studio::scheduler.empty.heading'))
-            ->emptyStateDescription(__('capell-publishing-studio::scheduler.empty.description'))
             ->columns([
                 TextColumn::make('title')
                     ->label(__('capell-admin::table.name'))

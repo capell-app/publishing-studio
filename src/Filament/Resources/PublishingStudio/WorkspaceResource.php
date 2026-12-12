@@ -8,6 +8,9 @@ use BackedEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredForm;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
+use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
+use Capell\Admin\Filament\ListKit\ListKitChart;
+use Capell\Admin\Filament\ListKit\ListKitTile;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\CompareVersionPage;
@@ -15,6 +18,7 @@ use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\ManagePubl
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Schemas\WorkspaceForm;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Tables\PublishingStudioTable;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Filament\Resources\Resource;
@@ -26,7 +30,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Override;
 
-class WorkspaceResource extends Resource
+class WorkspaceResource extends Resource implements DeclaresListKit
 {
     use HasConfiguredForm;
     use HasConfiguredTable;
@@ -82,6 +86,41 @@ class WorkspaceResource extends Resource
             ]);
     }
 
+    /**
+     * The workspaces the table lists by default: its trashed filter hides soft-deleted ones,
+     * although the resource query keeps them so they can be restored.
+     */
+    #[Override]
+    public static function listKitQuery(): Builder
+    {
+        return static::getEloquentQuery()->setEagerLoads([])->whereNull('deleted_at');
+    }
+
+    /** One tile per active status; each filters the table to that status. */
+    #[Override]
+    public static function listKitTiles(): array
+    {
+        $tile = static fn (WorkspaceStatusEnum $status, string $icon, string $color): ListKitTile => ListKitTile::make($status->value)
+            ->label((string) $status->getLabel())
+            ->icon($icon)
+            ->color($color)
+            ->query(static fn (Builder $query): Builder => $query->where('status', $status->value))
+            ->filters(['status' => ['value' => $status->value]]);
+
+        return [
+            $tile(WorkspaceStatusEnum::Open, 'heroicon-o-pencil-square', 'primary'),
+            $tile(WorkspaceStatusEnum::InReview, 'heroicon-o-eye', 'warning'),
+            $tile(WorkspaceStatusEnum::Approved, 'heroicon-o-check-badge', 'success'),
+            $tile(WorkspaceStatusEnum::Scheduled, 'heroicon-o-calendar', 'info'),
+        ];
+    }
+
+    #[Override]
+    public static function listKitChart(): ?ListKitChart
+    {
+        return null;
+    }
+
     #[Override]
     public static function getGloballySearchableAttributes(): array
     {
@@ -91,7 +130,7 @@ class WorkspaceResource extends Resource
     #[Override]
     public static function canAccess(): bool
     {
-        return WorkspaceSchema::isReady() && parent::canAccess();
+        return PublishingStudioSettings::workspacesEnabled() && WorkspaceSchema::isReady() && parent::canAccess();
     }
 
     #[Override]

@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Extenders;
 
 use Capell\Admin\Contracts\Extenders\PageExportExtender;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Carbon\CarbonInterface;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Component;
@@ -17,6 +18,10 @@ class PublishingStudioPageExportExtender implements PageExportExtender
     /** @return array<int, Component> */
     public function getFormFields(): array
     {
+        if (! PublishingStudioSettings::workspacesEnabled()) {
+            return [];
+        }
+
         return [
             Select::make('source_workspace_id')
                 ->label(__('capell-admin::exchanger.export.source_workspace'))

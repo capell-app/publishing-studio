@@ -129,14 +129,14 @@ final class BuildPublishingWorkflowCommandCenterAction
                     count: $this->workspaceCount(WorkspaceStatusEnum::Open, $user),
                     severity: 'info',
                     nextActionLabel: (string) __('capell-publishing-studio::workflow.next_actions.continue_drafting'),
-                    url: $this->workspaceUrl('open'),
+                    url: $this->workspaceUrl(WorkspaceStatusEnum::Open),
                 ),
                 $this->action(
                     label: (string) __('capell-publishing-studio::workflow.actions.field_comments'),
                     count: $this->fieldCommentCount($user),
                     severity: 'warning',
                     nextActionLabel: (string) __('capell-publishing-studio::workflow.next_actions.resolve_comments'),
-                    url: $this->workspaceUrl('open', ['workflow' => 'field-comments']),
+                    url: $this->workspaceUrl(WorkspaceStatusEnum::Open, ['workflow' => 'field-comments']),
                 ),
             ] : [],
         );
@@ -154,14 +154,14 @@ final class BuildPublishingWorkflowCommandCenterAction
                     count: $this->workspaceCount(WorkspaceStatusEnum::InReview, $user),
                     severity: 'warning',
                     nextActionLabel: (string) __('capell-publishing-studio::workflow.next_actions.review_work'),
-                    url: $this->workspaceUrl('in_review'),
+                    url: $this->workspaceUrl(WorkspaceStatusEnum::InReview),
                 ),
                 $this->action(
                     label: (string) __('capell-publishing-studio::workflow.actions.assigned_to_me'),
                     count: $this->assignedReviewCount($user),
                     severity: 'warning',
                     nextActionLabel: (string) __('capell-publishing-studio::workflow.next_actions.review_assigned'),
-                    url: $this->workspaceUrl('in_review', ['workflow' => 'assigned-to-me']),
+                    url: $this->workspaceUrl(WorkspaceStatusEnum::InReview, ['workflow' => 'assigned-to-me']),
                 ),
                 $this->action(
                     label: (string) __('capell-publishing-studio::workflow.actions.approval_history'),
@@ -560,12 +560,12 @@ final class BuildPublishingWorkflowCommandCenterAction
     }
 
     /**
-     * @param  array<string, string>  $query
+     * @param  array<string, mixed>  $query
      */
-    private function workspaceUrl(?string $activeTab = null, array $query = []): string
+    private function workspaceUrl(?WorkspaceStatusEnum $status = null, array $query = []): string
     {
-        if ($activeTab !== null) {
-            $query = ['tab' => $activeTab, ...$query];
+        if ($status instanceof WorkspaceStatusEnum) {
+            $query = ['filters' => ['status' => ['value' => $status->value]], ...$query];
         }
 
         return WorkspaceResource::getUrl() . ($query === [] ? '' : '?' . http_build_query($query));

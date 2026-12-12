@@ -42,7 +42,7 @@ it('prepares real review approval and scheduler states once without sending noti
         $this->get(ScreenshotManifest::captureUrl(__DIR__ . '/../../docs/screenshots.json', $entryId))
             ->assertRedirect($state === 'scheduled'
                 ? '/admin/publishing-studio/scheduled-publishing'
-                : '/admin/publishing-studio/workspaces?tab=' . $state);
+                : '/admin/publishing-studio/workspaces?' . http_build_query(['filters' => ['status' => ['value' => $state]]]));
     }
 
     $workspaces = Workspace::query()->where('slug', 'like', 'screenshot-workflow-%')->get();
@@ -67,7 +67,7 @@ it('prepares real review approval and scheduler states once without sending noti
         ->assertSee('Approval history')->assertSee('Copy and links checked; approved for publication.')
         ->assertElementExists('.fi-layout')
         ->assertElementExists('.fi-page .capell-approval-history')
-        ->assertContainsElement('a.fi-btn', ['href' => WorkspaceResource::getUrl('index', ['tab' => 'approved'])]);
+        ->assertContainsElement('a.fi-btn', ['href' => WorkspaceResource::getUrl('index', ['filters' => ['status' => ['value' => 'approved']]])]);
     $entry = ScreenshotManifest::entry(__DIR__ . '/../../docs/screenshots.json', 'scheduler-metadata');
     $interactions = $entry['beforeWait'] ?? null;
     throw_unless(is_array($interactions), RuntimeException::class, 'The scheduler capture must prepare its visible table search.');
@@ -97,7 +97,7 @@ it('refuses workflow preparation outside its disposable application', function (
     expect(Workspace::query()->count())->toBe(0);
 });
 
-it('opens the native review tab from the prepared capture URL', function (): void {
+it('opens the review status filter from the prepared capture URL', function (): void {
     Site::factory()->withTranslations()->create();
     $response = $this->get(ScreenshotManifest::captureUrl(__DIR__ . '/../../docs/screenshots.json', 'editor-responsibility'));
     $response->assertRedirect();
@@ -110,7 +110,7 @@ it('opens the native review tab from the prepared capture URL', function (): voi
 
     Livewire::withQueryParams($query)->test(ManagePublishingStudio::class)
         ->assertSuccessful()
-        ->assertSet('activeTab', 'in_review')
+        ->assertSet('tableFilters.status.value', 'in_review')
         ->assertCountTableRecords(1)
         ->assertCanSeeTableRecords([$review])
         ->assertCanNotSeeTableRecords($others);

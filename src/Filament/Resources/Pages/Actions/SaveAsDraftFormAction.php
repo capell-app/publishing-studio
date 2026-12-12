@@ -22,7 +22,9 @@ class SaveAsDraftFormAction extends Action
     {
         parent::setUp();
 
-        $this->label(__('capell-admin::button.save_as_draft'))
+        // The editor's own Save draft saves the page in place; this action stages
+        // the changes in a workspace instead, and says so on every page.
+        $this->label(__('capell-publishing-studio::workspace.save_to_workspace'))
             ->icon('heroicon-o-document-text')
             ->color('gray')
             ->modalHeading(__('capell-admin::button.save_as_draft_modal_heading'))

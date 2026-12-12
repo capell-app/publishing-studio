@@ -46,6 +46,12 @@ The Page review queue lists the pages in review on the sites the signed-in user 
 
 Install creates two roles for this. `page_contributor` can open, edit and submit pages but not publish them. `page_reviewer` has the same access plus the page `Publish` permission and the queue. Permission names follow your Shield configuration.
 
+### Changes to a page visitors see
+
+Someone who can update a page but not publish it never changes a live, scheduled or expired page directly. Their buttons are Submit for review and Save draft. Both put the form's changes, translations and web addresses included, into a copy of the page in its own review workspace (one approval level) and open that copy; the page visitors see stays as it is. Save draft keeps the copy open for more editing; Submit for review sends it to review, after which it cannot change until a reviewer requests changes. Their direct writes to the page (Save changes, Delete, returning it to draft, cancelling its expiry, web addresses, version restore, the layout builder) are refused on the server, not only hidden.
+
+The reviewer opens the copy from the queue, approves it there and publishes it, which replaces the page, its translations and its web addresses with exactly what was staged. Approve and Request changes are not offered on the live page while its copy is in review, because the live page does not show the changes. Anyone who can update the page may view and submit such a single-page workspace, and anyone who may publish the page may approve and publish it, without the workspace permissions.
+
 ## Draftable Contract
 
 - Draft/publish models must implement the Capell Draftable contract.

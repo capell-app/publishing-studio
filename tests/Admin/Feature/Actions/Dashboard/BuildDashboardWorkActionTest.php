@@ -300,5 +300,5 @@ it('keeps workspace table records scoped to the actor assigned sites', function 
     }
 
     $visible = WorkspaceResource::getEloquentQuery()->pluck('id')->all();
-    expect($visible)->toContain($allowed->id)->not->toContain($foreign->id, $mixed->id);
+    expect($visible)->toContain($allowed->id)->not->toContain($foreign->id)->not->toContain($mixed->id);
 });

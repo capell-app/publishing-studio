@@ -46,34 +46,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Spatie\LaravelSettings\Factories\SettingsRepositoryFactory;
-use Spatie\LaravelSettings\Migrations\SettingsMigration;
 use Spatie\LaravelSettings\Migrations\SettingsMigrator;
-
-function seedRetiredPublishingStudioBridgeSetting(string $name): void
-{
-    // Retired flags no longer have a settings class; retain a real persisted
-    // value to prove that the bridge ignores old installations' settings.
-    $repository = SettingsRepositoryFactory::create();
-
-    if ($repository->checkIfPropertyExists('admin', $name)) {
-        $repository->updatePropertiesPayload('admin', [$name => false]);
-
-        return;
-    }
-
-    $repository->createProperty('admin', $name, false);
-}
-
-function seedPublishingStudioBridgeSettings(bool $packageEnabled = true): void
-{
-    // The migration already created this setting. Updating through the settings
-    // object avoids the migrator inspecting unrelated discovered repositories.
-    $settings = resolve(PublishingStudioSettings::class);
-    $settings->enable_user_resource_bridge = $packageEnabled;
-    $settings->save();
-
-    app()->forgetInstance(PublishingStudioSettings::class);
-}
 
 function resetPublishingStudioAdminBridgeState(): void
 {
@@ -81,21 +54,6 @@ function resetPublishingStudioAdminBridgeState(): void
     app()->forgetInstance(ExtensionPageRegistry::class);
     CapellAdmin::clearResolvedInstance(CapellAdminManager::class);
     CapellAdmin::clearAdminSurfaceContributions();
-}
-
-function runPublishingStudioSettingsMigration(): void
-{
-    /** @var SettingsMigration $settingsMigration */
-    $settingsMigration = require dirname(__DIR__, 2) . '/database/settings/2026_05_10_190867_01_add_publishing_studio_settings.php';
-
-    /** @var SettingsMigrator $settingsMigrator */
-    $settingsMigrator = resolve(SettingsMigrator::class);
-
-    if (method_exists($settingsMigration, 'setMigrationAssistant')) {
-        $settingsMigration->setMigrationAssistant($settingsMigrator);
-    }
-
-    $settingsMigration->up();
 }
 
 function createPublishingStudioBridgeWorkspaceFor(User $user, string $slug): Workspace
@@ -126,15 +84,16 @@ function publishingStudioBridgeRelationManagerTable(): Table
     return Table::make($livewire);
 }
 
-it('registers and hydrates publishing studio settings', function (): void {
+it('registers publishing studio settings with only the workspaces switch', function (): void {
     $registry = resolve(SettingsSchemaRegistry::class);
     $components = PublishingStudioSettingsSchema::make(Schema::make());
-    throw_unless($components[0] instanceof Toggle, RuntimeException::class, 'Expected the bridge visibility setting to be a toggle.');
+    throw_unless($components[0] instanceof Toggle, RuntimeException::class, 'Expected the workspaces setting to be a toggle.');
 
-    expect(resolve(PublishingStudioSettings::class)->enable_user_resource_bridge)->toBeTrue()
-        ->and($registry->getSettingsClass('publishing_studio'))->toBe(PublishingStudioSettings::class)
+    expect($registry->getSettingsClass('publishing_studio'))->toBe(PublishingStudioSettings::class)
         ->and($registry->getSchema('publishing_studio', 'PublishingStudioSettingsSchema'))->toBe(PublishingStudioSettingsSchema::class)
-        ->and($components[0]->getName())->toBe('enable_user_resource_bridge');
+        ->and($components)->toHaveCount(1)
+        ->and($components[0]->getName())->toBe('workspaces_enabled')
+        ->and(property_exists(PublishingStudioSettings::class, 'enable_user_resource_bridge'))->toBeFalse();
 });
 
 it('registers the current publishing studio admin bridge surface', function (): void {
@@ -199,16 +158,28 @@ it('keeps the legacy admin fallback when the bridge host is unavailable', functi
     }
 });
 
-it('keeps the publishing studio settings migration idempotent', function (): void {
-    runPublishingStudioSettingsMigration();
-    runPublishingStudioSettingsMigration();
+it('supports the user screen even when an old install stored the bridge as off', function (): void {
+    SettingsRepositoryFactory::create()->updatePropertiesPayload('publishing_studio', ['enable_user_resource_bridge' => false]);
 
-    expect(resolve(SettingsMigrator::class)->exists('publishing_studio.enable_user_resource_bridge'))->toBeTrue()
-        ->and(resolve(PublishingStudioSettings::class)->enable_user_resource_bridge)->toBeTrue();
+    $user = User::factory()->create();
+    $context = UserSchemaContextData::forEdit($user, [], 'default');
+
+    expect(resolve(PublishingStudioUserSchemaExtender::class)->supports($context))->toBeTrue();
 });
 
-it('adds content workflow sidebar summaries and relation managers when both bridge settings allow it', function (): void {
-    seedPublishingStudioBridgeSettings();
+it('deletes the stored publishing studio user bridge setting', function (): void {
+    $settingsMigrator = resolve(SettingsMigrator::class);
+
+    expect($settingsMigrator->exists('publishing_studio.enable_user_resource_bridge'))->toBeTrue();
+
+    $migration = require dirname(__DIR__, 2) . '/database/settings/2026_12_10_000001_delete_publishing_studio_single_value_settings.php';
+    $migration->up();
+    $migration->up();
+
+    expect($settingsMigrator->exists('publishing_studio.enable_user_resource_bridge'))->toBeFalse();
+});
+
+it('adds content workflow sidebar summaries and relation managers for the edited user', function (): void {
 
     $user = User::factory()->create();
     $workspace = createPublishingStudioBridgeWorkspaceFor($user, 'bridge-workspace');
@@ -287,37 +258,7 @@ it('builds publishing studio user relation manager tables for the bridge surface
     }
 });
 
-it('uses the package setting independently of the retired publishing studio admin flag', function (): void {
-    seedPublishingStudioBridgeSettings();
-    seedRetiredPublishingStudioBridgeSetting('enable_publishing_studio_user_bridge');
-
-    $user = User::factory()->create();
-    $context = UserSchemaContextData::forEdit($user, [], 'default');
-
-    expect(resolve(PublishingStudioUserSchemaExtender::class)->supports($context))->toBeTrue();
-});
-
-it('uses the package setting independently of the retired content ownership flag', function (): void {
-    seedPublishingStudioBridgeSettings();
-    seedRetiredPublishingStudioBridgeSetting('enable_content_ownership_user_bridge');
-
-    $user = User::factory()->create();
-    $context = UserSchemaContextData::forEdit($user, [], 'default');
-
-    expect(resolve(PublishingStudioUserSchemaExtender::class)->supports($context))->toBeTrue();
-});
-
-it('does not support the bridge when publishing studio disables its user bridge', function (): void {
-    seedPublishingStudioBridgeSettings(packageEnabled: false);
-
-    $user = User::factory()->create();
-    $context = UserSchemaContextData::forEdit($user, [], 'default');
-
-    expect(resolve(PublishingStudioUserSchemaExtender::class)->supports($context))->toBeFalse();
-});
-
 it('does not support the bridge when publishing studio is registered but not installed', function (): void {
-    seedPublishingStudioBridgeSettings();
     CapellCore::forcePackageInstalled('capell-app/publishing-studio', false);
 
     $user = User::factory()->create();
@@ -327,7 +268,6 @@ it('does not support the bridge when publishing studio is registered but not ins
 });
 
 it('relation managers only include records connected to the edited user', function (): void {
-    seedPublishingStudioBridgeSettings();
 
     $editedUser = User::factory()->create();
     $otherUser = User::factory()->create();

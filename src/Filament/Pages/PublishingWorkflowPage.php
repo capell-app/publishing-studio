@@ -9,6 +9,7 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowCommandCenterAction;
 use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowPanelData;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -35,7 +36,8 @@ class PublishingWorkflowPage extends Page
     #[Override]
     public static function canAccess(): bool
     {
-        return Route::has(static::getRouteName())
+        return PublishingStudioSettings::workspacesEnabled()
+            && Route::has(static::getRouteName())
             && WorkspaceSchema::isReady()
             && parent::canAccess();
     }

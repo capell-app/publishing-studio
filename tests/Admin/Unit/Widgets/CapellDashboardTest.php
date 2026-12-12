@@ -52,7 +52,8 @@ it('getWidgets contains all expected widget classes', function (): void {
     expect($widgets)
         ->toContain(WorkspaceActivityFilamentWidget::class)
         ->toContain(MyWorkQueueFilamentWidget::class)
-        ->toContain(RecentlyPublishedFilamentWidget::class)
+        // The home dashboard lists recent changes itself, so the registered recently published panel stays off it.
+        ->not->toContain(RecentlyPublishedFilamentWidget::class)
         // Core keeps the version card off the dashboard even when something registers it.
         ->not->toContain(CapellInfoFilamentWidget::class);
 });

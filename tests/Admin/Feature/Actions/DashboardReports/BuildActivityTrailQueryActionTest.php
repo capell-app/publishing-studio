@@ -96,8 +96,8 @@ describe('BuildActivityTrailQueryAction', function (): void {
     it('scopes editorial activity to the current actors visible sites', function (): void {
         $firstSite = Site::factory()->create();
         $secondSite = Site::factory()->create();
-        Role::findOrCreate('admin', 'web');
-        $siteActor = $this->createUserWithRole('admin');
+        Role::findOrCreate('administrator', 'web');
+        $siteActor = $this->createUserWithRole('administrator');
         DB::table('model_has_roles')
             ->where('model_type', $siteActor->getMorphClass())
             ->where('model_id', $siteActor->getKey())

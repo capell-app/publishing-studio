@@ -58,5 +58,6 @@ it('revoke action is disabled for an expired preview link', function (): void {
     ]);
 
     livewire(ManagePreviewLinks::class)
+        ->filterTable('hide_expired', false)
         ->assertTableActionDisabled('revoke', $link);
 });

@@ -7,15 +7,20 @@ namespace Capell\PublishingStudio\Filament\Resources\PreviewLinks\Tables;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Core\Support\Browser\ClipboardScript;
 use Capell\PublishingStudio\Actions\BuildPreviewLinkUrlAction;
 use Capell\PublishingStudio\Actions\ExtendPreviewLinkAction;
 use Capell\PublishingStudio\Actions\RevokePreviewLinkAction;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Js;
 use Override;
 
 class PreviewLinksTable implements TableConfigurator
@@ -26,9 +31,41 @@ class PreviewLinksTable implements TableConfigurator
         return $table
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading(__('capell-publishing-studio::workspace.preview_links.empty'))
-            ->emptyStateDescription(__('capell-publishing-studio::workspace.preview_links.empty_description'))
             ->columns(static::getTableColumns())
+            ->filters([
+                Filter::make('hide_expired')
+                    ->label(__('capell-publishing-studio::workspace.preview_links.hide_expired'))
+                    ->toggle()
+                    ->default()
+                    ->query(fn (Builder $query): Builder => $query->where('expires_at', '>', now())),
+            ])
             ->recordActions([
+                // The address carries the link's token, so it is built only when someone asks to copy it.
+                Action::make('copy_link')
+                    ->label(__('capell-publishing-studio::workspace.preview_links.copy_link'))
+                    ->icon('heroicon-o-clipboard-document')
+                    ->color('gray')
+                    ->visible(fn (PreviewLink $record): bool => $record->isUsable())
+                    ->modalHeading(__('capell-publishing-studio::workspace.preview_links.copy_link'))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel(__('capell-publishing-studio::workspace.preview_links.close'))
+                    ->schema(function (PreviewLink $record): array {
+                        $url = BuildPreviewLinkUrlAction::run($record);
+
+                        return [
+                            TextInput::make('url')
+                                ->label(__('capell-admin::workspace.preview_link.singular'))
+                                ->default($url)
+                                ->readOnly()
+                                ->suffixAction(
+                                    Action::make('copy')
+                                        ->label(__('capell-publishing-studio::workspace.preview_links.copy_link'))
+                                        ->icon('heroicon-o-clipboard-document')
+                                        ->alpineClickHandler(ClipboardScript::copy((string) Js::from($url))),
+                                ),
+                        ];
+                    }),
+
                 Action::make('revoke')
                     ->label(__('capell-admin::workspace.preview_link.actions.revoke'))
                     ->icon('heroicon-o-x-circle')
@@ -36,7 +73,7 @@ class PreviewLinksTable implements TableConfigurator
                     ->requiresConfirmation()
                     ->modalHeading(__('capell-admin::workspace.preview_link.actions.revoke'))
                     ->modalDescription(__('capell-admin::workspace.preview_link.actions.revoke_confirm'))
-                    ->disabled(fn (PreviewLink $record): bool => $record->isRevoked() || $record->isExpired())
+                    ->visible(fn (PreviewLink $record): bool => $record->isUsable())
                     ->action(function (PreviewLink $record): void {
                         $actor = auth()->user();
 

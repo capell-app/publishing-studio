@@ -72,7 +72,7 @@ it('offers editorial form actions through the registered page edit seam', functi
         ->toContain('saveAsDraft', 'publish', 'resubmitForReview');
     $saveDraft = $actions->first(static fn (Action $action): bool => $action->getName() === 'saveAsDraft');
     throw_unless($saveDraft instanceof Action, RuntimeException::class, 'Expected the save draft action.');
-    expect($saveDraft->getLabel())->toBe(__('capell-admin::button.save_as_draft'));
+    expect($saveDraft->getLabel())->toBe(__('capell-publishing-studio::workspace.save_to_workspace'));
 });
 
 it('exposes actionable publishing attention through the workflow contract', function (): void {

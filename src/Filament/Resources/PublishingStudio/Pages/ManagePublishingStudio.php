@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages;
 
 use Capell\Admin\Filament\Actions\CreateAction;
+use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\PublishingStudio\Enums\ResourceEnum;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
-use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceMergeHistoryFilamentWidget as WorkspaceMergeHistoryWidget;
 use Capell\PublishingStudio\Models\Workspace;
 use Filament\Resources\Pages\ManageRecords;
-use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Resources\Resource as FilamentResource;
 use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Database\Eloquent\Builder;
 use Override;
 
 class ManagePublishingStudio extends ManageRecords
@@ -34,27 +34,9 @@ class ManagePublishingStudio extends ManageRecords
     }
 
     #[Override]
-    public function getTabs(): array
+    public function getHeaderWidgetsColumns(): int|array
     {
-        return [
-            'all' => Tab::make(__('capell-admin::generic.all')),
-            'open' => Tab::make(WorkspaceStatusEnum::Open->getLabel())
-                ->modifyQueryUsing(
-                    fn (Builder $query): Builder => $query->where('status', WorkspaceStatusEnum::Open->value),
-                ),
-            'in_review' => Tab::make(WorkspaceStatusEnum::InReview->getLabel())
-                ->modifyQueryUsing(
-                    fn (Builder $query): Builder => $query->where('status', WorkspaceStatusEnum::InReview->value),
-                ),
-            'approved' => Tab::make(WorkspaceStatusEnum::Approved->getLabel())
-                ->modifyQueryUsing(
-                    fn (Builder $query): Builder => $query->where('status', WorkspaceStatusEnum::Approved->value),
-                ),
-            'scheduled' => Tab::make(WorkspaceStatusEnum::Scheduled->getLabel())
-                ->modifyQueryUsing(
-                    fn (Builder $query): Builder => $query->where('status', WorkspaceStatusEnum::Scheduled->value),
-                ),
-        ];
+        return 1;
     }
 
     #[Override]
@@ -84,7 +66,17 @@ class ManagePublishingStudio extends ManageRecords
     #[Override]
     protected function getHeaderWidgets(): array
     {
+        $resource = static::getResource();
+        $tiles = [];
+
+        // The status tiles filter the table; a resource swapped in by configuration may not declare them.
+        if (is_subclass_of($resource, DeclaresListKit::class)) {
+            /** @var class-string<DeclaresListKit&FilamentResource> $resource */
+            $tiles = ListKit::headerWidgets($resource);
+        }
+
         return [
+            ...$tiles,
             WorkspaceMergeHistoryWidget::class,
         ];
     }

@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions;
 
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Models\Workspace;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * Delete a single workspace-scoped draft row.
+ *
+ * The draft's own translations and web addresses are discarded with it, and
+ * the live ones they replaced are released.
  *
  * When the owning workspace has no remaining draft rows after the delete,
  * every live row still shadowed by that workspace is un-shadowed so it
@@ -44,12 +50,42 @@ class DeletePageDraftAction
             return;
         }
 
+        $this->discardPageRows($draft, $workspace);
+
         if ($this->workspaceIsEmpty($workspace)) {
             $this->clearShadowsOwnedByWorkspace($workspace);
 
             if ($workspace->kind === WorkspaceKindEnum::SinglePageDraft) {
                 $workspace->delete();
             }
+        }
+    }
+
+    /**
+     * The draft's translations and web addresses go with it, whether they hang
+     * off the draft or off the live page, and the live ones they replaced are
+     * released for other drafts.
+     */
+    private function discardPageRows(Page $draft, Workspace $workspace): void
+    {
+        $pageIds = Page::query()->withoutGlobalScopes()
+            ->where('uuid', $draft->uuid)
+            ->where('workspace_id', 0)
+            ->pluck('id')
+            ->push($draft->getKey())
+            ->all();
+
+        foreach ([[Translation::class, 'translatable_type', 'translatable_id'], [PageUrl::class, 'pageable_type', 'pageable_id']] as [$modelClass, $typeColumn, $idColumn]) {
+            $table = (new $modelClass)->getTable();
+            $rows = DB::table($table)
+                ->where($typeColumn, $draft->getMorphClass())
+                ->whereIn($idColumn, $pageIds);
+
+            (clone $rows)->where('workspace_id', $workspace->id)->delete();
+            (clone $rows)
+                ->where('workspace_id', 0)
+                ->where('shadowed_by_workspace_id', $workspace->id)
+                ->update(['shadowed_by_workspace_id' => 0]);
         }
     }
 

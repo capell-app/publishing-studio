@@ -4,28 +4,26 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Livewire;
 
-use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
-use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Support\WorkspaceAccess;
-use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
-use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
+/**
+ * Switches the admin between the published site and a workspace. Mounted once at the end of the page; the rows that
+ * call it live in the admin header's Tools menu (WorkspaceHeaderMenuItem).
+ */
 class WorkspaceSwitcher extends Component
 {
     public const string LAST_WORKSPACE_COOKIE = 'capell_last_workspace';
 
     private const int LAST_WORKSPACE_COOKIE_TTL = 60 * 24 * 30;
 
+    #[On('capell-publishing-studio-switch-workspace')]
     public function switchTo(int $workspaceId): void
     {
         $user = Auth::user();
@@ -51,6 +49,7 @@ class WorkspaceSwitcher extends Component
         $this->redirect(request()->header('Referer') ?? url()->current(), navigate: false);
     }
 
+    #[On('capell-publishing-studio-return-to-live')]
     public function returnToLive(): void
     {
         Session::forget(ResolveWorkspaceContext::SESSION_KEY);
@@ -60,74 +59,8 @@ class WorkspaceSwitcher extends Component
         $this->redirect(request()->header('Referer') ?? url()->current(), navigate: false);
     }
 
-    #[Computed]
-    public function currentWorkspace(): ?Workspace
-    {
-        if (! $this->hasPublishingStudioTable()) {
-            return null;
-        }
-
-        $workspaceId = Session::get(ResolveWorkspaceContext::SESSION_KEY);
-
-        if (! is_int($workspaceId) && ! (is_string($workspaceId) && ctype_digit($workspaceId))) {
-            return null;
-        }
-
-        $workspace = Workspace::query()->find((int) $workspaceId);
-
-        if (! $workspace instanceof Workspace || Gate::denies('view', $workspace)) {
-            return null;
-        }
-
-        return $workspace;
-    }
-
-    /** @return Collection<int, Workspace> */
-    #[Computed]
-    public function publishingStudio(): Collection
-    {
-        $user = Auth::user();
-
-        if ($user === null || ! $this->hasPublishingStudioTable() || $user->cannot('viewAny', Workspace::class)) {
-            /** @var Collection<int, Workspace> $empty */
-            $empty = new Collection;
-
-            return $empty;
-        }
-
-        return WorkspaceAccess::scopeVisibleTo(Workspace::query(), $user)
-            ->whereIn('status', [
-                WorkspaceStatusEnum::Open->value,
-                WorkspaceStatusEnum::InReview->value,
-                WorkspaceStatusEnum::Approved->value,
-            ])
-            ->orderBy('name')
-            ->get();
-    }
-
-    #[Computed]
-    public function createUrl(): ?string
-    {
-        $user = Auth::user();
-
-        if ($user === null || ! $this->hasPublishingStudioTable() || $user->cannot('create', Workspace::class)) {
-            return null;
-        }
-
-        if (! Route::has(WorkspaceResource::getRouteBaseName() . '.index')) {
-            return null;
-        }
-
-        return WorkspaceResource::getUrl('index');
-    }
-
     public function render(): View
     {
         return view('capell-publishing-studio::livewire.header.workspace-switcher');
-    }
-
-    private function hasPublishingStudioTable(): bool
-    {
-        return WorkspaceSchema::hasWorkspaceTable();
     }
 }

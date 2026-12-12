@@ -143,9 +143,7 @@ class PublishingStudioTable implements TableConfigurator
                     ->modalDescription(__('capell-publishing-studio::workspace.force_delete_bulk_modal.description')),
                 RestoreBulkAction::make(),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_publishing-studio'))
-            ->emptyStateDescription(__('capell-admin::generic.no_publishing-studio_description'))
-            ->emptyStateIcon('heroicon-o-beaker');
+            ->emptyStateHeading(__('capell-admin::generic.no_publishing-studio'));
     }
 
     /**

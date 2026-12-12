@@ -20,7 +20,7 @@ final class ContentSchedulerOverviewFilamentWidget extends StatsOverviewWidget i
     use GatedByRoleAndSettings;
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 
     protected static string $settingsKey = 'content_scheduler';
 

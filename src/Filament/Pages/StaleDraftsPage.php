@@ -9,6 +9,7 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\Tables\StaleDraftsTable;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Pages\Page;
@@ -22,7 +23,9 @@ use Override;
 class StaleDraftsPage extends Page implements HasActions, HasTable
 {
     use HasNavigationBadge;
-    use HasPageShield;
+    use HasPageShield {
+        canAccess as shieldCanAccess;
+    }
     use InteractsWithActions;
     use InteractsWithTable;
 
@@ -37,6 +40,12 @@ class StaleDraftsPage extends Page implements HasActions, HasTable
     protected string $view = 'capell-admin::components.pages.table';
 
     protected static ?int $navigationSort = 2;
+
+    #[Override]
+    public static function canAccess(): bool
+    {
+        return PublishingStudioSettings::workspacesEnabled() && static::shieldCanAccess();
+    }
 
     #[Override]
     public static function getNavigationLabel(): string

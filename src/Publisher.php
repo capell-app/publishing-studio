@@ -410,6 +410,12 @@ class Publisher
             })
             ->where('workspace_urls.workspace_id', $workspace->id)
             ->whereNull('workspace_urls.deleted_at')
+            // A live address this workspace shadows is replaced by the
+            // workspace's own copy of it, so the two never meet.
+            ->when(
+                $this->tableHasColumn(TableName::resolve('page_urls'), 'shadowed_by_workspace_id'),
+                static fn (Builder $query): Builder => $query->where('live_urls.shadowed_by_workspace_id', '!=', $workspace->id),
+            )
             ->where(function (Builder $query): void {
                 $query->whereNull('workspace_urls.pageable_type')
                     ->orWhereNull('workspace_urls.pageable_id')
