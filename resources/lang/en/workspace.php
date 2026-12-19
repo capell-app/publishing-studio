@@ -14,6 +14,7 @@ return [
     'dashboard_activity_rejected' => 'rejected',
     'dashboard_activity_changes_requested' => 'requested changes to',
     'dashboard_unknown_submitter' => 'Submitter unavailable',
+    'dashboard_tile_waiting_for_review' => 'Waiting for your review',
     'dashboard_review_assignment' => 'Your review',
     'dashboard_assigned_reviews' => 'Waiting for your sign-off',
     'dashboard_shared_reviews' => 'Signed off by you, waiting for others',
@@ -26,10 +27,10 @@ return [
     ],
     'approval' => [
         'refused_title' => 'Approval not recorded',
-        'refused_body' => 'This workspace changed before your approval was saved: it may have left review, or you have already approved this review round. Refresh the list to see where it stands; another reviewer gives the next approval level.',
+        'refused_body' => 'This workspace changed before your approval was saved. It may have left review, or you have already approved this round. Refresh the list; the next approval level needs another reviewer.',
     ],
     'preview_links' => [
-        'renew_confirm' => 'Add 24 hours of preview access and issue a renewed URL to share. If access has expired, the new window starts now. Previously shared URLs keep their original expiry.',
+        'renew_confirm' => 'Add 24 hours of preview access and issue a new URL to share. Expired access restarts now. Previously shared URLs keep their original expiry.',
         'renewed' => 'Preview access renewed',
         'renewed_description' => 'Share this renewed URL with the reviewer. Previously shared URLs keep their original expiry.',
         'valid_until' => 'Valid until',
@@ -42,7 +43,7 @@ return [
     ],
     'preview_ended' => [
         'title' => 'This preview has ended',
-        'description' => 'The changes in this workspace have been published or discarded, so there is nothing left to preview. Ask whoever shared the link for the live page or a new preview.',
+        'description' => "This workspace's changes have been published or discarded, so there is nothing to preview. Ask whoever shared the link for the live page or a new preview.",
     ],
     'settings' => [
         'group' => 'Publishing Studio',
@@ -94,6 +95,7 @@ return [
         'release' => 'Release',
     ],
     'kind_label' => 'Workspace type',
+    'owner_column' => 'Owner',
     'release' => [
         'create_action' => 'Create release workspace',
         'summary_title' => 'Release summary',
@@ -125,7 +127,7 @@ return [
             'url_collision' => 'URL collision: :url.',
             'stale_base' => 'The workspace is based on an older version. Rebase it before publishing.',
             'stale_conflicts' => ':count stale workspace conflicts need review.',
-            'live_edit_conflicts' => ':count records were changed on the live site after this workspace copied them. Review each one and keep your version or take the live version before publishing.',
+            'live_edit_conflicts' => ':count records were changed on the live site after this workspace copied them. For each, keep your version or take the live one before publishing.',
         ],
     ],
     'user_bridge' => [
@@ -152,14 +154,14 @@ return [
     ],
     'delete_bulk_modal' => [
         'heading' => 'Delete these workspaces?',
-        'description' => 'For each selected record: This hides the workspace from normal lists. This does not publish or roll back its changes. It can be restored from the deleted records filter.',
+        'description' => 'For each selected record: This hides the workspace from normal lists. It does not publish or roll back its changes. Restore it from the deleted records filter.',
     ],
     'delete_modal' => [
         'heading' => 'Delete this workspace?',
-        'description' => 'This hides the workspace from normal lists. This does not publish or roll back its changes. It can be restored from the deleted records filter.',
+        'description' => 'This hides the workspace from normal lists. It does not publish or roll back its changes. Restore it from the deleted records filter.',
     ],
     'force_delete_bulk_modal' => [
         'heading' => 'Permanently delete these workspaces?',
-        'description' => 'For each selected record: This permanently removes the workspace and its approvals. It cannot be restored from the deleted records filter. This does not publish or roll back its changes.',
+        'description' => 'For each selected record: This permanently removes the workspace and its approvals. It does not publish or roll back its changes, and cannot be restored.',
     ],
 ];

@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "56c595d02934f8004d225ace8f2dacfe3ee499fb",
+                "commit": "f4496ed834caaa730118316f193a9933be650f64",
                 "providers": {
-                    "Providers/AdminServiceProvider.php": "8d30347da5c4fd0777fe638e7d42a1d963ad3d513179ca7067cf5e2151519bf5",
+                    "Providers/AdminServiceProvider.php": "46171659ae9ff3b41b9d674fab4a4219b3b6f0e70e15852728cc3137b25e9e73",
                     "Providers/ConsoleServiceProvider.php": "3314e29b720db26844f4dbe4c71987120f8269306cec9332e54a7555547efde5",
                     "Providers/MigrationMetadataServiceProvider.php": "9d7f5bf175b791f3281b25be052c9e040e208e11e20f8df1ad80bebe8b1270e7",
                     "Providers/PublishingStudioServiceProvider.php": "be5d6e334274f9b07158de04c010db1160c2c7fd6b390875a786cfafcae58c28"
@@ -387,6 +387,13 @@
                             }
                         ]
                     ],
+                    "eloquent.creating: Capell\\ContentSections\\Models\\Section": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):void source=8261721a53870e7cd78e294772a50936",
+                            []
+                        ]
+                    ],
                     "eloquent.creating: Capell\\Core\\Models\\AssetAttachment": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
@@ -524,6 +531,13 @@
                             []
                         ]
                     ],
+                    "eloquent.deleting: Capell\\ContentSections\\Models\\Section": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            []
+                        ]
+                    ],
                     "eloquent.deleting: Capell\\Core\\Models\\AssetAttachment": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
@@ -640,6 +654,13 @@
                         [
                             "<package:core>/src/Models/Concerns/HasUserstamps.php",
                             "Capell\\PublishingStudio\\Models\\Workspace(Illuminate\\Database\\Eloquent\\Model&Capell\\Core\\Models\\Contracts\\Userstampable $model):void",
+                            []
+                        ]
+                    ],
+                    "eloquent.saving: Capell\\ContentSections\\Models\\Section": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
                             []
                         ]
                     ],
@@ -835,6 +856,21 @@
                             ]
                         }
                     ],
+                    "eloquent.creating: Capell\\ContentSections\\Models\\Section": [
+                        {
+                            "after": null,
+                            "before": [
+                                "<package:core>/src/Models/Concerns/HasUserstamps.php",
+                                "Capell\\ContentSections\\Models\\Section(Illuminate\\Database\\Eloquent\\Model&Capell\\Core\\Models\\Contracts\\Userstampable $model):void",
+                                []
+                            ],
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):void source=8261721a53870e7cd78e294772a50936",
+                                []
+                            ]
+                        }
+                    ],
                     "eloquent.creating: Capell\\Core\\Models\\AssetAttachment": [
                         {
                             "after": null,
@@ -1026,6 +1062,21 @@
                             ]
                         }
                     ],
+                    "eloquent.deleting: Capell\\ContentSections\\Models\\Section": [
+                        {
+                            "after": null,
+                            "before": [
+                                "<vendor>/spatie/laravel-medialibrary/src/InteractsWithMedia.php",
+                                "Capell\\ContentSections\\Models\\Section(Spatie\\MediaLibrary\\HasMedia $model):",
+                                []
+                            ],
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                []
+                            ]
+                        }
+                    ],
                     "eloquent.deleting: Capell\\Core\\Models\\Blueprint": [
                         {
                             "after": null,
@@ -1191,6 +1242,21 @@
                             ]
                         }
                     ],
+                    "eloquent.saving: Capell\\ContentSections\\Models\\Section": [
+                        {
+                            "after": null,
+                            "before": [
+                                "<package:layout-builder>/src/ContentSections/Models/Concerns/SectionNestedSet.php",
+                                "static Capell\\ContentSections\\Models\\Section(Capell\\ContentSections\\Models\\Section $model):void",
+                                []
+                            ],
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                []
+                            ]
+                        }
+                    ],
                     "eloquent.saving: Capell\\Core\\Models\\Blueprint": [
                         {
                             "after": null,
@@ -1336,6 +1402,23 @@
                     }
                 },
                 "model-relations": {
+                    "Capell\\ContentSections\\Models\\Section": {
+                        "isInWorkspace": [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $model):bool source=92e32d50e8234f8d7f96fde522f92244",
+                            []
+                        ],
+                        "isLive": [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $model):bool source=b75650988e3d4e207709675cbb85fb6f",
+                            []
+                        ],
+                        "workspace": [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $model):Illuminate\\Database\\Eloquent\\Relations\\BelongsTo source=1a0bfb49df8e8f957b09e5713287cf4d",
+                            []
+                        ]
+                    },
                     "Capell\\Core\\Models\\AssetAttachment": {
                         "isInWorkspace": [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
@@ -2239,13 +2322,6 @@
                     "Capell\\Admin\\Support\\CapellAdminManager": {
                         "bootedAdminBridges": {
                             "capell-app/publishing-studio:Capell\\PublishingStudio\\Bridges\\PublishingStudioAdminBridge": true
-                        },
-                        "suppressedExtensionPageNavigation": {
-                            "Capell\\PublishingStudio\\Filament\\Pages\\ActivityTrailPage": true,
-                            "Capell\\PublishingStudio\\Filament\\Pages\\PageReviewQueuePage": true,
-                            "Capell\\PublishingStudio\\Filament\\Pages\\PublishingWorkflowPage": true,
-                            "Capell\\PublishingStudio\\Filament\\Pages\\ScheduledPublishingPage": true,
-                            "Capell\\PublishingStudio\\Filament\\Pages\\StaleDraftsPage": true
                         }
                     },
                     "Capell\\Admin\\Support\\Dashboard\\DashboardFilamentWidgetRegistry": {
@@ -2636,6 +2712,9 @@
                     "capell.admin.dashboard-attention": [
                         "Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardAttentionRecoveryContributor"
                     ],
+                    "capell.admin.dashboard-content-counts": [
+                        "Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardContentCountContributor"
+                    ],
                     "capell.admin.dashboard-publishing": [
                         "Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardPublishingContributor"
                     ],
@@ -2674,6 +2753,9 @@
                     ],
                     "capell.admin.dashboard-attention": [
                         "Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardAttentionRecoveryContributor"
+                    ],
+                    "capell.admin.dashboard-content-counts": [
+                        "Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardContentCountContributor"
                     ],
                     "capell.admin.dashboard-publishing": [
                         "Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardPublishingContributor"

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'dashboard_tile_waiting_for_review' => 'Wartet auf Ihre Prüfung',
     'dashboard_readiness_blocked' => 'Veröffentlichungsprüfungen erfordern Ihre Aufmerksamkeit',
     'dashboard_missed_review' => 'Die Prüfung wurde vor der geplanten Veröffentlichung nicht abgeschlossen.',
     'dashboard_publish_failed' => 'Die geplante Veröffentlichung ist fehlgeschlagen.',
@@ -94,6 +95,7 @@ return [
         'release' => 'Release',
     ],
     'kind_label' => 'Workspace-Typ',
+    'owner_column' => 'Besitzer',
     'release' => [
         'create_action' => 'Release-Workspace erstellen',
         'summary_title' => 'Release-Zusammenfassung',

@@ -36,6 +36,8 @@ class ScheduledPublishingPage extends Page implements HasActions, HasTable
 
     protected static ?string $cluster = PublishingStudioCluster::class;
 
+    protected static bool $shouldRegisterNavigation = true;
+
     protected static ?string $slug = 'scheduled-publishing';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;

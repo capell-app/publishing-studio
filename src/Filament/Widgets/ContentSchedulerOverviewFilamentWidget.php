@@ -19,6 +19,8 @@ final class ContentSchedulerOverviewFilamentWidget extends StatsOverviewWidget i
 {
     use GatedByRoleAndSettings;
 
+    protected ?string $pollingInterval = null;
+
     /** @var list<string> */
     protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 

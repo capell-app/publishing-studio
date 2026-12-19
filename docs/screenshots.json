@@ -223,6 +223,7 @@
         },
         {
             "id": "preview-banner",
+            "sameCaptureAs": "live-preview",
             "aliasOf": "live-preview",
             "intentionalVariant": {
                 "of": "live-preview",

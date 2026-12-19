@@ -11,6 +11,7 @@ use Capell\Admin\Contracts\Dashboard\DashboardActivityContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardAttentionContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardAttentionRecoveryContributor;
+use Capell\Admin\Contracts\Dashboard\DashboardContentCountContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardPageLanguageMatcher;
 use Capell\Admin\Contracts\Dashboard\DashboardPublishingContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardWorkDataProvider;
@@ -79,6 +80,7 @@ use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardActivityContribu
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardApprovalsDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardAttentionContributor;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardAttentionRecoveryContributor;
+use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardContentCountContributor;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardPageLanguageMatcher;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardPublishingContributor;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardWorkDataProvider;
@@ -171,6 +173,8 @@ class AdminServiceProvider extends ServiceProvider
 
     private function registerDashboardDataProviders(): self
     {
+        $this->app->tag([WorkspaceDashboardContentCountContributor::class], DashboardContentCountContributor::TAG);
+
         if (interface_exists(DashboardPageLanguageMatcher::class)) {
             $this->app->extend(DashboardPageLanguageMatcher::class, static fn ($base): WorkspaceDashboardPageLanguageMatcher => new WorkspaceDashboardPageLanguageMatcher($base));
         }

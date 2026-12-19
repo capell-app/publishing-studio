@@ -242,7 +242,7 @@ class PublishingStudioTable implements TableConfigurator
                 ->description(fn (Workspace $record): ?string => $record->latestApproval?->action?->getLabel())
                 ->toggleable(),
             TextColumn::make('creator.name')
-                ->label(__('capell-admin::table.owner'))
+                ->label(__('capell-publishing-studio::workspace.owner_column'))
                 ->toggleable(),
             DateColumn::make('updated_at'),
             DateColumn::make('created_at')

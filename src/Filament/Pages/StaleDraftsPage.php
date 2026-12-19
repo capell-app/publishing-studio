@@ -31,6 +31,8 @@ class StaleDraftsPage extends Page implements HasActions, HasTable
 
     protected static ?string $cluster = PublishingStudioCluster::class;
 
+    protected static bool $shouldRegisterNavigation = true;
+
     protected static ?string $slug = 'stale-drafts';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;

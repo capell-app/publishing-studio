@@ -35,7 +35,7 @@ final class WorkspaceDashboardUrl
             $siteId = $sites[0];
         }
         $filters['dashboard_scope'] = ['site_id' => $siteId, 'language' => $language];
-        $parameters = ['tableFilters' => $filters];
+        $parameters = ['filters' => $filters];
         if ($siteId !== null) {
             $parameters['site_id'] = $siteId;
         }

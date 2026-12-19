@@ -29,7 +29,7 @@ final class WorkspaceMergeHistoryFilamentWidget extends Widget implements Capell
     protected string $view = 'capell-publishing-studio::widgets.workspace-merge-history';
 
     /** @var int|string|array<string, int|null> */
-    protected int|string|array $columnSpan = ['md' => 2];
+    protected int|string|array $columnSpan = 'full';
 
     #[Override]
     public static function canView(): bool

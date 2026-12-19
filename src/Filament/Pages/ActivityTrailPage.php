@@ -24,6 +24,8 @@ class ActivityTrailPage extends Page implements HasActions, HasTable
 
     protected static ?string $cluster = PublishingStudioCluster::class;
 
+    protected static bool $shouldRegisterNavigation = true;
+
     protected static ?string $slug = 'reports/activity-trail';
 
     protected static BackedEnum|string|null $navigationIcon = Heroicon::OutlinedSparkles;

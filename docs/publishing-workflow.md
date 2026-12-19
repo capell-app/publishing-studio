@@ -82,6 +82,14 @@ review pressure, scheduled releases, and stale work.
 
 ![Workflow dashboard](screenshots/editorial-timeline-dashboard.png)
 
+The main dashboard also shows a "Waiting for your review" tile to people who can
+approve workspaces. It counts the workspaces in review that still need your
+sign-off and opens the workflow list filtered to that same queue, so the number
+and the list always match. It is not labelled "In review" because that would
+count every workspace in review, including ones you have already signed off,
+and the list it opens would show a different number. The tile is hidden when
+workspaces are turned off or you cannot approve them.
+
 ### 2. Editor Responsibility
 
 Editors own draft changes and submit the workspace for approval. Draft content

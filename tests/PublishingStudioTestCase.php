@@ -46,6 +46,7 @@ use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tags\Providers\TagsServiceProvider;
 use Capell\Tests\AbstractTestCase;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\ManifestProviders;
 use CodeWithDennis\FilamentSelectTree\FilamentSelectTreeServiceProvider;
 use Filament\Actions\ActionsServiceProvider;
 use Filament\FilamentServiceProvider;
@@ -173,7 +174,7 @@ class PublishingStudioTestCase extends AbstractTestCase
             PublishingStudioConsoleServiceProvider::class,
             AdminPanelProvider::class,
             BlogServiceProvider::class,
-            TagsServiceProvider::class,
+            ...ManifestProviders::for('tags'),
         ];
     }
 

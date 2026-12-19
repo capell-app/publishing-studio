@@ -10,7 +10,7 @@
     "description": "Prepare changes to several pages in a draft workspace, get them approved, then publish at once or on a schedule, with a preview link for clients.",
     "product": {
         "group": "Capell Publishing",
-        "tier": "premium",
+        "tier": "free",
         "bundle": "publishing"
     },
     "namespace": "Capell\\PublishingStudio",
@@ -211,7 +211,8 @@
                 "2026_11_12_120000_grant_workspace_record_permissions_to_workspace_roles",
                 "2026_11_14_120000_remove_workspace_review_assignments",
                 "2026_12_03_120000_drop_stale_preview_link_token_unique_index",
-                "2026_12_06_000001_shorten_prefixed_publishing_studio_index_names"
+                "2026_12_06_000001_shorten_prefixed_publishing_studio_index_names",
+                "2026_12_12_000001_convert_publishing_studio_timestamp_columns_to_datetime"
             ]
         },
         {
@@ -386,10 +387,10 @@
         }
     ],
     "commercial": {
-        "proposedLicense": "paid",
+        "proposedLicense": "free",
         "requestedCertification": "first-party",
-        "supportPolicy": "priority",
-        "privateDocsRequested": true
+        "supportPolicy": "capell-first-party",
+        "privateDocsRequested": false
     },
     "marketplace": {
         "summary": "Draft changes in workspaces, compare and approve them, then publish together or at a set time, with private preview links.",

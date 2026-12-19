@@ -9,7 +9,7 @@ Developer reference for `capell-app/publishing-studio`. Start with the [README](
 Publishing Studio is an **Available** Capell package in the **Capell Publishing** product group. It ships as `capell-app/publishing-studio` and extends these surfaces: admin, console.
 
 - Status: Available
-- Tier: paid
+- Tier: free
 - Bundle: publishing
 - Composer package: `capell-app/publishing-studio`
 - Namespace: `Capell\PublishingStudio`
@@ -52,6 +52,7 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 - `packages/publishing-studio/database/migrations/2026_11_14_120000_remove_workspace_review_assignments.php`
 - `packages/publishing-studio/database/migrations/2026_12_03_120000_drop_stale_preview_link_token_unique_index.php`
 - `packages/publishing-studio/database/migrations/2026_12_06_000001_shorten_prefixed_publishing_studio_index_names.php`
+- `packages/publishing-studio/database/migrations/2026_12_12_000001_convert_publishing_studio_timestamp_columns_to_datetime.php`
 
 ### Settings migrations
 
@@ -351,7 +352,7 @@ Publishing Studio is an **Available** Capell package in the **Capell Publishing*
 - Required tables: `preview_links`, `publishing_revisions`, `publishing_scheduler_deliveries`, `publishing_scheduler_events`, `publishing_scheduler_ical_tokens`, `versions`, `workspace_approvals`, `workspace_field_comments`, `workspace_fork_revisions`, `workspaces`.
 - Models: `PreviewLink`, `PublishingRevision`, `SchedulerDelivery`, `SchedulerEvent`, `SchedulerIcalToken`, `Version`, `Workspace`, `WorkspaceApproval`, `WorkspaceFieldComment`.
 - Core record references in migrations: `sites via site_id`, `languages via language_id`.
-- Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`, `2026_07_12_000000_widen_preview_link_token_before_encryption.php`, `2026_07_12_000001_protect_preview_link_tokens.php`, `2026_07_12_000002_widen_preview_link_token_storage.php`, `2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio.php`, `2026_11_01_120000_create_workspace_fork_revisions_table.php`, `2026_11_12_120000_grant_workspace_record_permissions_to_workspace_roles.php`, `2026_11_14_120000_remove_workspace_review_assignments.php`, `2026_12_03_120000_drop_stale_preview_link_token_unique_index.php`, `2026_12_06_000001_shorten_prefixed_publishing_studio_index_names.php`.
+- Migration files: `2026_05_10_190866_01_create_preview_links_table.php`, `2026_05_10_190866_02_create_publishing-studio_table.php`, `2026_05_10_190866_03_create_versions_table.php`, `2026_05_10_190866_04_create_workspace_approvals_table.php`, `2026_05_10_190866_05_create_workspace_field_comments_table.php`, `2026_05_10_190866_06_create_workspace_review_assignments_table.php`, `2026_05_10_190866_07_seed_bootstrap_workspace_version.php`, `2026_05_10_190866_08_z_add_workspace_columns_to_core_tables.php`, `2026_05_10_190866_09_z_add_workspace_id_to_external_tables.php`, `2026_05_10_190866_10_z_add_workspace_id_to_import_sessions_table.php`, `2026_05_10_190866_11_create_publishing_revisions_table.php`, `2026_05_10_190866_12_create_publishing_scheduler_tables.php`, `2026_07_10_000003_add_retry_schedule_to_publishing_scheduler_events.php`, `2026_07_12_000000_widen_preview_link_token_before_encryption.php`, `2026_07_12_000001_protect_preview_link_tokens.php`, `2026_07_12_000002_widen_preview_link_token_storage.php`, `2026_09_29_120000_remove_implicit_timestamp_updates_from_publishing_studio.php`, `2026_11_01_120000_create_workspace_fork_revisions_table.php`, `2026_11_12_120000_grant_workspace_record_permissions_to_workspace_roles.php`, `2026_11_14_120000_remove_workspace_review_assignments.php`, `2026_12_03_120000_drop_stale_preview_link_token_unique_index.php`, `2026_12_06_000001_shorten_prefixed_publishing_studio_index_names.php`, `2026_12_12_000001_convert_publishing_studio_timestamp_columns_to_datetime.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
 - Deletion/retention behaviour: migrations declare cascade-on-delete relationships and null-on-delete relationships; retention is scheduled through `capell:publishing-studio:prune` (registered by the package provider).
 

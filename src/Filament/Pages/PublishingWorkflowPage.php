@@ -23,6 +23,8 @@ class PublishingWorkflowPage extends Page
 
     protected static ?string $cluster = PublishingStudioCluster::class;
 
+    protected static bool $shouldRegisterNavigation = true;
+
     protected static ?string $slug = 'publishing-workflow';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentCheck;
