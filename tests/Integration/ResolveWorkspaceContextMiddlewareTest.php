@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\SiteDomain;
+use Capell\HtmlCache\Support\Cache\AnonymousSessionPages;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Models\PreviewLink;
@@ -172,18 +176,15 @@ it('clears an unsigned workspace cookie', function (): void {
         ->and(array_values($responseCookies)[0]->getExpiresTime())->toBeLessThan(Date::now()->getTimestamp());
 });
 
-it('resolves a workspace from the session when no signed URL or cookie is present', function (): void {
+it('shows visitors the live site whatever workspace a session names', function (): void {
     $workspace = Workspace::factory()->create();
-
-    $sessionStore = new Store('test', new ArraySessionHandler(30));
-    $sessionStore->put(ResolveWorkspaceContext::SESSION_KEY, $workspace->id);
-
+    $session = new Store('test', new ArraySessionHandler(30));
+    // What the workspace switcher stored in sessions that are still open after an update.
+    $session->put('cms_workspace_id', $workspace->id);
     $request = Request::create('/_workspace-preview-test');
-    $request->setLaravelSession($sessionStore);
+    $request->setLaravelSession($session);
 
-    $response = invokeWorkspaceMiddleware($request);
-
-    expect($response->headers->get('X-Workspace-Context-Id'))->toBe((string) $workspace->id)
+    expect(invokeWorkspaceMiddleware($request)->headers->get('X-Workspace-Context-Id'))->toBe('')
         ->and(WorkspaceContext::current())->toBeNull();
 });
 
@@ -447,23 +448,6 @@ it('ignores a cookie-supplied workspace for an authenticated user who lacks view
     expect(WorkspaceContext::current())->toBeNull();
 });
 
-it('ignores a session-supplied workspace for an authenticated user who lacks view permission', function (): void {
-    $workspace = Workspace::factory()->create();
-
-    $user = User::factory()->create();
-
-    $sessionStore = new Store('test', new ArraySessionHandler(30));
-    $sessionStore->put(ResolveWorkspaceContext::SESSION_KEY, $workspace->id);
-
-    $request = Request::create('/_workspace-preview-test');
-    $request->setLaravelSession($sessionStore);
-    $request->setUserResolver(fn () => $user);
-
-    invokeWorkspaceMiddleware($request);
-
-    expect(WorkspaceContext::current())->toBeNull();
-});
-
 function signedPreviewUrlFor(Workspace $workspace): string
 {
     $link = PreviewLink::query()->create([
@@ -527,16 +511,26 @@ it('answers a preview link to a soft-deleted workspace with the ended notice', f
     expect($response->getStatusCode())->toBe(Response::HTTP_GONE);
 });
 
-it('stops applying a stored session workspace once it has been published', function (): void {
-    $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Published->value]);
-    $request = Request::create('/_workspace-preview-test');
-    $session = new Store('test', new ArraySessionHandler(120));
-    $session->put(ResolveWorkspaceContext::SESSION_KEY, $workspace->id);
+it('keeps a visitor holding a preview cookie off pages shared with other sessions', function (): void {
+    $domain = SiteDomain::factory()->create(['scheme' => 'https', 'domain' => 'example.test', 'path' => null]);
+    $page = Page::factory()->create(['site_id' => $domain->site_id]);
+    PageUrl::query()->where('pageable_id', $page->getKey())->where('pageable_type', $page->getMorphClass())->forceDelete();
+    PageUrl::factory()->create([
+        'site_id' => $domain->site_id,
+        'language_id' => $domain->language_id,
+        'pageable_id' => $page->getKey(),
+        'pageable_type' => $page->getMorphClass(),
+        'url' => '/listing',
+        'type' => null,
+        'status' => true,
+    ]);
+    $pages = resolve(AnonymousSessionPages::class);
+    $pages->declarePageType((string) $page->blueprint?->key);
 
-    $request->setLaravelSession($session);
+    $visitor = Request::create('https://example.test/listing');
+    $previewer = Request::create('https://example.test/listing');
+    $previewer->cookies->set(ResolveWorkspaceContext::COOKIE_NAME, 'preview');
 
-    $response = invokeWorkspaceMiddleware($request);
-
-    expect($response->headers->get('X-Workspace-Context-Id'))->toBe('')
-        ->and($session->has(ResolveWorkspaceContext::SESSION_KEY))->toBeFalse();
+    expect($pages->matches($visitor))->toBeTrue()
+        ->and($pages->matches($previewer))->toBeFalse();
 });

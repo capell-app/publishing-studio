@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Filament\Actions\Review;
 use Capell\Core\Actions\Publishing\Review\SubmitPageForReviewAction as CoreSubmitPageForReviewAction;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\PublishingStudio\Actions\Review\ResolvePageReviewStatusAction;
 use Capell\PublishingStudio\Support\Review\PageReviewActionOutcome;
 use Filament\Actions\Action;
@@ -28,6 +29,7 @@ class SubmitPageForReviewAction extends Action
             ->icon('heroicon-o-paper-airplane')
             ->color('gray')
             ->visible(fn (mixed $record): bool => $record instanceof Page
+                && PageReviewGuard::isStagedCopy($record)
                 && Gate::allows('update', $record)
                 && ResolvePageReviewStatusAction::run($record)->canTransitionTo(PageWorkflowStatus::InReview))
             ->requiresConfirmation()

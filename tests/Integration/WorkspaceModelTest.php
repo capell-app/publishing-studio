@@ -51,7 +51,7 @@ it('submitForApproval records a Submitted approval and flips status to InReview'
 
 it('approve at level 1 does not yet flip status when two levels are required', function (): void {
     $user = User::factory()->create();
-    $workspace = Workspace::factory()->inReview()->create();
+    $workspace = Workspace::factory()->inReview()->create(['settings' => ['required_approval_levels' => 2]]);
 
     $workspace->approve($user, level: 1, notes: 'Content looks good');
 
@@ -66,7 +66,7 @@ it('approve at level 1 does not yet flip status when two levels are required', f
 it('approve at level 2 flips the status to Approved and stamps approved_at', function (): void {
     $firstApprover = User::factory()->create();
     $secondApprover = User::factory()->create();
-    $workspace = Workspace::factory()->inReview()->create();
+    $workspace = Workspace::factory()->inReview()->create(['settings' => ['required_approval_levels' => 2]]);
 
     $workspace->approve($firstApprover, level: 1);
     $workspace->approve($secondApprover, level: 2);
@@ -78,10 +78,8 @@ it('approve at level 2 flips the status to Approved and stamps approved_at', fun
         ->and($workspace->approvals()->count())->toBe(2);
 });
 
-it('honours a custom required_approval_levels setting', function (): void {
-    $workspace = Workspace::factory()
-        ->inReview()
-        ->create(['settings' => ['required_approval_levels' => 1]]);
+it('needs one approval where nobody set a number', function (): void {
+    $workspace = Workspace::factory()->inReview()->create(['settings' => null]);
 
     $approver = User::factory()->create();
 

@@ -45,9 +45,9 @@ final class PublishingStudioValueDataTest extends TestCase
         $this->assertNull($options->description);
     }
 
-    public function test_workspace_settings_default_to_two_approval_levels(): void
+    public function test_workspace_settings_default_to_one_approval_level(): void
     {
-        $this->assertSame(2, (new WorkspaceSettingsData)->requiredApprovalLevels);
+        $this->assertSame(1, (new WorkspaceSettingsData)->requiredApprovalLevels);
     }
 
     public function test_scheduler_event_table_record_includes_labels_colours_and_source_metadata(): void

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\Tables\StaleDraftsTable;
@@ -22,10 +22,10 @@ use Override;
 
 class StaleDraftsPage extends Page implements HasActions, HasTable
 {
-    use HasNavigationBadge;
-    use HasPageShield {
-        canAccess as shieldCanAccess;
+    use HasCapellPageShield {
+        canAccess as rolesAllowThisPage;
     }
+    use HasNavigationBadge;
     use InteractsWithActions;
     use InteractsWithTable;
 
@@ -46,7 +46,7 @@ class StaleDraftsPage extends Page implements HasActions, HasTable
     #[Override]
     public static function canAccess(): bool
     {
-        return PublishingStudioSettings::workspacesEnabled() && static::shieldCanAccess();
+        return PublishingStudioSettings::workspacesEnabled() && static::rolesAllowThisPage();
     }
 
     #[Override]

@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Actions\Workflow;
 
 use Aimeos\Nestedset\QueryBuilder;
 use Capell\Admin\Support\SiteScope;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildStaleDraftsQueryAction;
@@ -289,7 +290,11 @@ final class BuildPublishingWorkflowCommandCenterAction
     private function workspaceCount(WorkspaceStatusEnum $status, ?Authenticatable $user): int
     {
         return $this->visibleWorkspaceQuery($user)
-            ->where('status', $status->value)
+            ->when(
+                $status === WorkspaceStatusEnum::Scheduled,
+                static fn (Builder $query): Builder => $query->stillScheduled(),
+                static fn (Builder $query): Builder => $query->where('status', $status->value),
+            )
             ->count();
     }
 
@@ -386,7 +391,7 @@ final class BuildPublishingWorkflowCommandCenterAction
             ->whereBetween('scheduled_for', [now()->subMonth(), now()->addMonths(6)]);
 
         if ($user instanceof Authenticatable && ! $this->isGlobalActor($user)) {
-            $siteIds = $user->getAssignedSiteIds();
+            $siteIds = resolve(UserAccess::class)->assignedSiteIds($user);
 
             return $siteIds->isNotEmpty()
                 ? $query->whereIn('site_id', $siteIds)->count()
@@ -414,7 +419,7 @@ final class BuildPublishingWorkflowCommandCenterAction
         $query = Page::query()->withoutGlobalScopes();
 
         if ($user instanceof Authenticatable && ! $this->isGlobalActor($user)) {
-            $siteIds = $user->getAssignedSiteIds();
+            $siteIds = resolve(UserAccess::class)->assignedSiteIds($user);
 
             return $siteIds->isNotEmpty()
                 ? $query->whereIn('site_id', $siteIds)

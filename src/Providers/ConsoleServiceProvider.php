@@ -8,6 +8,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\PublishingStudio\Console\Commands\InstallCommand;
 use Capell\PublishingStudio\Console\Commands\LoadTestPublishingStudioCommand;
 use Capell\PublishingStudio\Console\Commands\PruneAbandonedPublishingStudioCommand;
+use Capell\PublishingStudio\Console\Commands\RepairRecordCopiesCommand;
 use Capell\PublishingStudio\PublishScheduledPublishingStudioJob;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +25,7 @@ final class ConsoleServiceProvider extends ServiceProvider
             InstallCommand::class,
             LoadTestPublishingStudioCommand::class,
             PruneAbandonedPublishingStudioCommand::class,
+            RepairRecordCopiesCommand::class,
         ]);
 
         if ($this->app->runningInConsole()) {

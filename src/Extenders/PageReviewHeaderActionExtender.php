@@ -8,18 +8,15 @@ use Capell\Admin\Contracts\Extenders\PageHeaderActionExtender;
 use Capell\PublishingStudio\Filament\Actions\Review\ApprovePageReviewAction;
 use Capell\PublishingStudio\Filament\Actions\Review\RequestPageReviewChangesAction;
 use Capell\PublishingStudio\Filament\Actions\Review\SubmitPageForReviewAction;
-use Capell\PublishingStudio\Settings\PublishingStudioSettings;
+use Capell\PublishingStudio\Support\SiteApprovals;
 use Override;
 
+/** The review of a page's copy in a workspace. Any other page or article is sent and decided as {@see SiteApprovals} says. */
 class PageReviewHeaderActionExtender implements PageHeaderActionExtender
 {
     #[Override]
     public function actions(): array
     {
-        if (! PublishingStudioSettings::workspacesEnabled()) {
-            return [];
-        }
-
         return [
             SubmitPageForReviewAction::make(),
             ApprovePageReviewAction::make(),

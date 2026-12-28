@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio;
 
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\References\RecordRule;
+use Capell\PublishingStudio\Support\RecordIdentity;
 use Capell\PublishingStudio\Support\RecordUuidResolver;
 use Illuminate\Database\Eloquent\Model;
 
@@ -22,12 +24,15 @@ final readonly class RegisteredDraftable
      * @param  null|callable(Model): Model  $finalizeOnPublish
      * @param  list<string>  $naturalKey  unique-key columns (besides workspace_id) that identify the live
      *                                    counterpart of a model without a uuid; publish replaces that row
+     * @param  RecordRule|null  $rule  what publishing does to the live copy and to everything that refers to it; without one the shared
+     *                                 references still follow, but columns only this type is referred to by are not known
      */
     public function __construct(
         public string $modelClass,
         private mixed $cloneUsing,
         private mixed $finalizeOnPublish,
         public array $naturalKey = [],
+        public ?RecordRule $rule = null,
     ) {}
 
     /**
@@ -37,6 +42,8 @@ final readonly class RegisteredDraftable
      */
     public function cloneInto(Model $source, Workspace $workspace): Model
     {
+        new RecordIdentity()->ensureUuid($source);
+
         if ($this->cloneUsing !== null) {
             return ($this->cloneUsing)($source, $workspace);
         }
@@ -45,9 +52,10 @@ final readonly class RegisteredDraftable
     }
 
     /**
-     * Hook that runs against a workspace-scoped record just before publish
-     * flips its `workspace_id` back to 0. A place for packages to rebuild
-     * caches, regenerate slugs, or notify listeners.
+     * Hook that runs against a record just before it goes live: a workspace
+     * row before publish flips its `workspace_id` back to 0, or an earlier
+     * copy (`workspace_id` already 0) before a rollback restores it. What refers
+     * to the record is moved by its {@see RecordRule}, not here.
      */
     public function finalizeOnPublish(Model $record): Model
     {

@@ -30,7 +30,7 @@
             <tr class="border-b border-gray-100 dark:border-gray-800">
                 <td class="px-4 py-2">{{ $copy->workspace?->name ?? '—' }}</td>
                 <td class="px-4 py-2">
-                    {{ $copy->workspace?->status?->getLabel() ?? '—' }}
+                    {{ $copy->workspace?->statusLabel() ?? '—' }}
                 </td>
                 <td class="px-4 py-2 text-gray-500">
                     {{ $copy->updated_at?->diffForHumans() }}

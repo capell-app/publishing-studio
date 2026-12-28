@@ -17,6 +17,7 @@ class PublishCheckResult extends Data
     /**
      * @param  array<int, string>  $messages
      * @param  array<int, array{model?: string, uuid?: string, field?: string}>  $entityRefs
+     * @param  list<int>|null  $blocking  which messages stop the publish, when an error result also holds warnings; null means all of them
      */
     public function __construct(
         public string $identifier,
@@ -24,6 +25,7 @@ class PublishCheckResult extends Data
         public PublishCheckSeverity $severity,
         public array $messages = [],
         public array $entityRefs = [],
+        public ?array $blocking = null,
     ) {}
 
     public function isError(): bool

@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Schemas;
 
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
+use Capell\PublishingStudio\Data\WorkspaceSettingsData;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Filament\Forms\Components\ColorPicker;
@@ -57,11 +58,14 @@ class WorkspaceForm implements FormConfigurator
                         ->state(new HtmlString(__('capell-admin::workspace.workflow.roles_overview'))),
                     TextInput::make('settings.required_approval_levels')
                         ->label(__('capell-admin::workspace.workflow.approvals_required'))
-                        ->helperText(__('capell-admin::workspace.workflow.approvals_required_helper'))
+                        ->helperText(__('capell-publishing-studio::workspace.approval.required_helper'))
                         ->numeric()
                         ->minValue(1)
                         ->maxValue(10)
-                        ->default(2),
+                        ->required()
+                        ->default(WorkspaceSettingsData::DEFAULT_APPROVAL_LEVELS)
+                        // A workspace made without settings needs the default number, so that is what it shows.
+                        ->formatStateUsing(fn (mixed $state): mixed => $state ?? WorkspaceSettingsData::DEFAULT_APPROVAL_LEVELS),
                 ]),
         ]);
     }

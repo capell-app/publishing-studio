@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Support\TableName;
+use Capell\PublishingStudio\Support\FirstInstall;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -63,7 +64,8 @@ return new class extends SettingsMigration
     /**
      * A role counts when someone holds it and it either grants a review
      * permission, is the page contributor role, or can update pages without
-     * publishing them (that person's page edits went to review). The package
+     * publishing them (that person's page edits went to review). The last says
+     * nothing on a first install, where Core's own Author role is one. The package
      * installer creates its review roles on every site, so a role only counts
      * once someone holds it. The super admin holds every permission on every
      * site and never counts.
@@ -110,10 +112,10 @@ return new class extends SettingsMigration
             ->where(function (Builder $query) use ($roles, $grants): void {
                 $query->where($roles . '.name', self::CONTRIBUTOR_ROLE)
                     ->orWhereExists($grants(self::REVIEW_PERMISSIONS))
-                    ->orWhere(function (Builder $editsNeedReview) use ($grants): void {
+                    ->when(! FirstInstall::isRunning(), static fn (Builder $roleQuery): Builder => $roleQuery->orWhere(function (Builder $editsNeedReview) use ($grants): void {
                         $editsNeedReview->whereExists($grants([self::permission('update', 'Page')]))
                             ->whereNotExists($grants([CapellPermission::PublishPage->name()]));
-                    });
+                    }));
             })
             ->whereExists(function (Builder $assigned) use ($roles, $modelHasRoles, $roleKey): void {
                 $assigned->from($modelHasRoles)->whereColumn($modelHasRoles . '.' . $roleKey, $roles . '.id');

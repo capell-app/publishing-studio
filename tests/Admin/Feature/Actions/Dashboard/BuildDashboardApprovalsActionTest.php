@@ -8,13 +8,16 @@ use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\Dashboard\BuildDashboardApprovalsAction;
 use Capell\PublishingStudio\Actions\Dashboard\BuildDashboardWorkAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\ManagePublishingStudio;
+use Capell\PublishingStudio\Models\ApprovalRequest;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardApprovalsDataProvider;
+use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
@@ -71,6 +74,7 @@ it('scopes direct review rows and totals to the selected site and remembers comp
         $workspace = Workspace::factory()->inReview()->create();
         Page::withoutEvents(fn () => Page::factory()->create(['site_id' => $site->id, 'workspace_id' => $workspace->id]));
     }
+
     $this->signOff(Workspace::factory()->approved()->create(), $actor);
 
     $data = BuildDashboardApprovalsAction::run($actor, $sites[0]->id, 5);
@@ -88,6 +92,7 @@ it('does not expose a review awaiting the actor containing a foreign site', func
         Permission::findOrCreate($permission, 'web');
         $actor->givePermissionTo($permission);
     }
+
     $north = Site::factory()->create();
     $south = Site::factory()->create();
     DB::table('model_has_roles')->where('model_type', $actor->getMorphClass())->where('model_id', $actor->id)->update(['team_id' => $north->id]);
@@ -111,7 +116,22 @@ it('does not expose a review awaiting the actor containing a foreign site', func
 });
 
 it('binds the optional approval bridge when the foundation contract is available', function (): void {
-    expect(get_class(app()->make(DashboardApprovalsDataProvider::class)))->toBe(WorkspaceDashboardApprovalsDataProvider::class);
+    expect(app()->make(DashboardApprovalsDataProvider::class)::class)->toBe(WorkspaceDashboardApprovalsDataProvider::class);
+});
+
+it('lists what waits with Send for review while workspaces are off', function (): void {
+    $this->setWorkspacesEnabled(false);
+    $this->actingAsAdmin();
+    $actor = $this->authenticatedUser();
+    $page = Page::factory()->create(['visible_from' => PublishSentinel::draftValue()]);
+    $this->setApprovals($page->site, true);
+    $colleague = User::factory()->createOne();
+    ApprovalRequest::query()->create(['site_id' => $page->site_id, 'record_type' => $page->getMorphClass(), 'record_id' => $page->id, 'requested_by' => $colleague->getKey(), 'requested_at' => now()]);
+
+    $data = resolve(DashboardApprovalsDataProvider::class)->build($actor, null, 5);
+
+    expect($data->available)->toBeTrue()
+        ->and(array_column($data->items, 'pageId'))->toBe([$page->getKey()]);
 });
 
 it('retains authorised assigned reviews outside the preview and drops them after the actor signs off', function (): void {
@@ -125,6 +145,7 @@ it('retains authorised assigned reviews outside the preview and drops them after
         $pages[] = Page::withoutEvents(fn () => Page::factory()->create(['site_id' => $site->id, 'workspace_id' => $workspace->id]));
         $reviews[] = $workspace;
     }
+
     $data = BuildDashboardApprovalsAction::run($actor, $site->id, 1, null, [$pages[1]->id]);
     expect($data->assignedReviewCount)->toBe(2)->and(collect($data->items)->pluck('pageId')->all())->toBe([$pages[0]->id, $pages[1]->id]);
     $this->signOff($reviews[1], $actor);
@@ -146,6 +167,7 @@ it('checks review grants in each assigned site and drops revoked retained review
         foreach (['approve_workspace', 'ViewAny:Workspace', 'View:Workspace', 'ViewAny:Page', 'View:Page'] as $permission) {
             $reviewer->givePermissionTo(Permission::findOrCreate($permission, 'web'));
         }
+
         $actor->assignRoleForSite($sites[0], 'dashboard-site-reviewer');
         $registrar->setPermissionsTeamId($sites[1]->id);
         $observer = Role::findOrCreate('dashboard-review-observer', 'web');
@@ -155,6 +177,7 @@ it('checks review grants in each assigned site and drops revoked retained review
             $workspace = Workspace::factory()->inReview()->create();
             $pages[] = Page::withoutEvents(fn () => Page::factory()->create(['site_id' => $site->id, 'workspace_id' => $workspace->id]));
         }
+
         $data = BuildDashboardApprovalsAction::run($actor, null, 10, null, [$pages[1]->id]);
         expect($data->assignedReviewCount)->toBe(1)->and($data->assignedReviewUrl)->toBeNull()->and($data->teamReviewUrl)->toBeNull()->and(collect($data->items)->pluck('pageId')->all())->toBe([$pages[0]->id])
             ->and($registrar->getPermissionsTeamId())->toBe($sites[1]->id);

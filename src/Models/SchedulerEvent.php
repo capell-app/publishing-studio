@@ -133,13 +133,14 @@ class SchedulerEvent extends Model
         return $this->morphTo(__FUNCTION__, 'actor_type', 'actor_id');
     }
 
-    public function markFailed(Throwable $failure): void
+    /** @param  string|null  $message  kept in place of the exception's own, when there are plainer words for it */
+    public function markFailed(Throwable $failure, ?string $message = null): void
     {
         $this->state = SchedulerEventStateEnum::Failed;
         $this->last_failed_at = CarbonImmutable::now();
         $this->failure_count += 1;
         $this->last_failure_class = $failure::class;
-        $this->last_failure_message = Str::limit($failure->getMessage(), 1000, '');
+        $this->last_failure_message = Str::limit($message ?? $failure->getMessage(), 1000, '');
         $this->claimed_at = null;
         $this->next_attempt_at = $this->failure_count < $this->maximumAttempts()
             ? CarbonImmutable::now()->addMinutes($this->retryDelayMinutes($this->failure_count))

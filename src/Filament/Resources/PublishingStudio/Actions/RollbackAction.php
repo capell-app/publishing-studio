@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions;
 
+use Capell\Admin\Support\Permissions\CapellAbility;
+use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Rollback;
+use Capell\PublishingStudio\Support\RecordKeys;
+use Capell\PublishingStudio\Support\RecordSites;
+use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -25,6 +31,9 @@ use Throwable;
  */
 class RollbackAction extends Action
 {
+    /** @var array<int, RecordSites> by the release to go back to, for this request */
+    private array $changedSites = [];
+
     #[Override]
     protected function setUp(): void
     {
@@ -36,14 +45,17 @@ class RollbackAction extends Action
             ->requiresConfirmation()
             ->tooltip(__('capell-admin::workspace.actions.rollback_tooltip'))
             ->modalHeading(__('capell-admin::workspace.rollback.modal_heading'))
-            ->modalDescription(__('capell-admin::workspace.rollback.modal_description'))
+            ->modalDescription(fn (Workspace $record): string => $this->siteRefusal($record) ?? $this->description($record))
+            ->modalSubmitAction(fn (Action $action, Workspace $record): Action|false => $this->siteRefusal($record) === null ? $action : false)
             ->authorize(fn (Workspace $record): bool => $this->userCanRollback($record))
             ->visible(fn (Workspace $record): bool => $this->rollbackTarget($record) instanceof Version)
-            ->schema([
+            ->fillForm(static fn (): array => ['live_release' => Version::currentLive()?->id])
+            ->schema(fn (Workspace $record): array => $this->siteRefusal($record) !== null ? [] : [
                 Textarea::make('reason')
                     ->label(__('capell-admin::workspace.rollback.reason'))
                     ->rows(3)
                     ->required(),
+                Hidden::make('live_release'),
             ])
             ->action(function (Workspace $record, array $data): void {
                 $user = Auth::user();
@@ -64,7 +76,7 @@ class RollbackAction extends Action
                 }
 
                 try {
-                    (new Rollback)->rollbackTo($target, $user, (string) ($data['reason'] ?? ''));
+                    (new Rollback)->rollbackTo($target, $user, (string) ($data['reason'] ?? ''), RecordKeys::int($data['live_release'] ?? null));
                 } catch (Throwable $throwable) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.rollback_failed'))
@@ -96,7 +108,32 @@ class RollbackAction extends Action
             return false;
         }
 
-        return $user->can(PublishingStudioPermission::RollbackWorkspace->value);
+        return CapellAbility::allowsFor($user, PublishingStudioPermission::RollbackWorkspace->value);
+    }
+
+    /** Why the window has no form: rolling back would change sites where this person may not do so. */
+    private function siteRefusal(Workspace $workspace): ?string
+    {
+        $user = Auth::user();
+        $target = $this->rollbackTarget($workspace);
+
+        return ! $user instanceof AuthenticatedUser || ! $target instanceof Version
+            || WorkspaceAccess::actorMayRollBackOn($user, fn (): RecordSites => $this->sitesChangedBy($target))
+            ? null
+            : (string) __('capell-publishing-studio::workspace.revisions.rollback_release_sites_forbidden');
+    }
+
+    private function description(Workspace $workspace): string
+    {
+        $target = $this->rollbackTarget($workspace);
+        $sites = $target instanceof Version ? RollbackPublishingReleaseAction::siteNotice($this->sitesChangedBy($target)) : null;
+
+        return trim(__('capell-admin::workspace.rollback.modal_description') . ' ' . $sites);
+    }
+
+    private function sitesChangedBy(Version $target): RecordSites
+    {
+        return $this->changedSites[$target->id] ??= (new Rollback)->sitesChangedBy($target);
     }
 
     private function rollbackTarget(Workspace $workspace): ?Version

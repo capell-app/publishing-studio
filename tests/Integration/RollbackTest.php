@@ -8,33 +8,23 @@ use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Rollback;
+use Capell\PublishingStudio\Tests\Integration\Fixtures\PreparesRollbackFixtureTables;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\ShadowableDraftableFixture;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-beforeEach(function (): void {
-    Schema::create('workspace_draftable_fixtures', function (Blueprint $table): void {
-        $table->id();
-        $table->unsignedBigInteger('workspace_id')->default(0)->index();
-        $table->unsignedBigInteger('shadowed_by_workspace_id')->default(0)->index();
-        $table->uuid('uuid');
-        $table->string('name');
-        $table->timestamps();
-    });
+uses(PreparesRollbackFixtureTables::class);
 
+beforeEach(function (): void {
     WorkspaceRegistry::reset();
     WorkspaceRegistry::register(WorkspaceDraftableFixture::class);
 });
 
 afterEach(function (): void {
-    Schema::dropIfExists('workspace_draftable_fixtures');
-    Schema::dropIfExists('shadowable_draftable_fixtures');
     WorkspaceRegistry::reset();
 });
 
@@ -223,15 +213,6 @@ it('is transactional — a failing listener leaves the database untouched', func
 });
 
 it('releases obsolete completed claims on rollback while preserving active and snapshot claims', function (): void {
-    Schema::create('shadowable_draftable_fixtures', function (Blueprint $table): void {
-        $table->id();
-        $table->unsignedBigInteger('workspace_id')->default(0)->index();
-        $table->unsignedBigInteger('shadowed_by_workspace_id')->default(0)->index();
-        $table->uuid('uuid');
-        $table->string('name');
-        $table->timestamps();
-        $table->softDeletes();
-    });
     WorkspaceRegistry::register(ShadowableDraftableFixture::class);
     $first = Workspace::factory()->approved()->create();
     $historical = ShadowableDraftableFixture::query()->withoutGlobalScopes()->create([

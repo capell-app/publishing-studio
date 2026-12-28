@@ -5,15 +5,16 @@ declare(strict_types=1);
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\CapellPermission;
-use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\TableName;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\Review\InstallPageReviewRolesAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
@@ -23,8 +24,9 @@ use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
+use Illuminate\Database\Events\MigrationsEnded;
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 
 use function Pest\Laravel\get;
 
@@ -65,24 +67,6 @@ function workspacesSettingLivePage(): Page
     ]);
 }
 
-function workspacesSettingContributor(?Site $site): User
-{
-    throw_unless($site instanceof Site, RuntimeException::class, 'The page needs a site.');
-
-    InstallPageReviewRolesAction::run();
-    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
-
-    /** @var User $user */
-    $user = test()->createUser();
-    $user->assignRoleForSite($site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
-
-    resolve(PermissionRegistrar::class)->setPermissionsTeamId($site->id);
-    test()->actingAs($user);
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
-
-    return $user;
-}
-
 function workspacesSettingAdminPage(): DOMXPath
 {
     $html = get('/admin')->assertOk()->getContent();
@@ -105,7 +89,11 @@ function workspacesSettingCount(DOMXPath $xpath, string $query): int
  */
 function workspacesSettingMigrate(): bool
 {
-    resolve(SettingsMigrator::class)->delete('publishing_studio.workspaces_enabled');
+    $settings = resolve(SettingsMigrator::class);
+
+    if ($settings->exists('publishing_studio.workspaces_enabled')) {
+        $settings->delete('publishing_studio.workspaces_enabled');
+    }
 
     /** @var SettingsMigration $migration */
     $migration = require dirname(__DIR__, 2) . '/database/settings/2026_12_10_120000_add_publishing_studio_workspaces_enabled_setting.php';
@@ -170,8 +158,35 @@ function workspacesSettingPagePermission(string $affix): string
     ))->name;
 }
 
-it('keeps workspaces on when upgrading a site where someone holds a role that edits pages without publishing them', function (): void {
-    $site = workspacesSettingLivePage()->site;
+/** The run of migrations that brings the package's first settings, on a site that has them or not. */
+function workspacesSettingFirstRun(): void
+{
+    $migration = require dirname(__DIR__, 2) . '/database/settings/2026_05_10_190867_01_add_publishing_studio_settings.php';
+    assert($migration instanceof SettingsMigration);
+    event(new MigrationStarted($migration, 'up', '2026_05_10_190867_01_add_publishing_studio_settings'));
+}
+
+it('keeps workspaces on for a role that edits pages without publishing them when upgrading, and not on a first install', function (string $case): void {
+    // Nothing ran since the package was installed, so its first settings are in the last run the site knows of.
+    DB::table('migrations')->where('migration', '2026_05_10_190867_01_add_publishing_studio_settings')->delete();
+    DB::table('migrations')->insert(['migration' => '2026_05_10_190867_01_add_publishing_studio_settings', 'batch' => 99]);
+    $page = workspacesSettingLivePage();
+    // Core keeps this for every page, also on a site without the package.
+    DB::table(TableName::resolve('page_workflow_states'))->insert(['page_uuid' => $page->uuid, 'status' => 'draft', 'created_at' => now(), 'updated_at' => now()]);
+
+    if ($case !== 'an update that lost its list of migrations') {
+        DB::table('settings')->where('group', 'publishing_studio')->delete();
+    }
+
+    if ($case !== 'an update') {
+        workspacesSettingFirstRun();
+    }
+
+    if ($case === 'an update after the install in one process') {
+        event(new MigrationsEnded('up'));
+    }
+
+    $site = $page->site;
     throw_unless($site instanceof Site, RuntimeException::class, 'The page needs a site.');
 
     Role::findOrCreate('writer')->givePermissionTo([workspacesSettingPagePermission('view'), workspacesSettingPagePermission('update')]);
@@ -180,8 +195,9 @@ it('keeps workspaces on when upgrading a site where someone holds a role that ed
     $user = test()->createUser();
     $user->assignRoleForSite($site, 'writer');
 
-    expect(workspacesSettingMigrate())->toBeTrue();
-});
+    expect(workspacesSettingMigrate())->toBe($case !== 'a first install');
+    event(new MigrationsEnded('up'));
+})->with(['a first install', 'an update', 'an update after the install in one process', 'an update that lost its list of migrations']);
 
 it('leaves workspaces off when the only page editors held can also publish', function (): void {
     $site = workspacesSettingLivePage()->site;
@@ -219,17 +235,24 @@ it('treats workspaces as on while the setting has not been migrated, keeping the
         ->and(PageReviewGuard::handler())->not->toBeNull();
 });
 
-it('shows no workspace rows or switcher in the admin until workspaces are turned on', function (bool $enabled): void {
+it('names neither workspaces nor approvals in the admin while both are off', function (bool $enabled): void {
     $this->setWorkspacesEnabled($enabled);
     test()->actingAsAdmin();
-    $workspace = Workspace::factory()->create(['name' => 'Spring launch', 'status' => WorkspaceStatusEnum::Open->value]);
 
     $xpath = workspacesSettingAdminPage();
-    $expected = $enabled ? 1 : 0;
+    $links = workspacesSettingCount($xpath, '//a[contains(@href, "workspace") or contains(@href, "publishing-studio") or contains(@href, "page-review")]');
+    $named = [];
+    // The groups of tools in the admin of Core are called workspaces too.
+    $ofCore = __('capell-admin::workspace.switcher_tools.open');
 
-    expect(workspacesSettingCount($xpath, '//*[@data-capell-header-menu]//*[@data-capell-published-site-row]'))->toBe($expected)
-        ->and(workspacesSettingCount($xpath, '//*[@data-capell-workspace-row="' . $workspace->id . '"]'))->toBe($expected)
-        ->and(workspacesSettingCount($xpath, '//*[@*[name()="wire:name"]="capell-publishing-studio::workspace-switcher"]'))->toBe($expected);
+    foreach ($xpath->query('//body//text()[not(ancestor::script or ancestor::style or ancestor::template)]') ?: [] as $text) {
+        if (trim((string) $text->nodeValue) !== $ofCore && preg_match('/workspace|approval|for review/i', (string) $text->nodeValue) === 1) {
+            $named[] = trim((string) $text->nodeValue);
+        }
+    }
+
+    expect($links > 0)->toBe($enabled)
+        ->and($enabled ? [] : $named)->toBe([]);
 })->with([
     'off' => [false],
     'on' => [true],
@@ -249,35 +272,29 @@ it('refuses the review queue and workspace screens until workspaces are turned o
     'on' => [true],
 ]);
 
-it('saves a contributor change straight to the page and offers no review while workspaces are off', function (): void {
+it('keeps an unfinished workspace within reach while workspaces are off, for whoever has the right', function (): void {
     $this->setWorkspacesEnabled(false);
-    $page = workspacesSettingLivePage();
-    workspacesSettingContributor($page->site);
+    $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Open->value]);
+    test()->actingAsAdmin();
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-    expect(PageReviewGuard::handler())->toBeNull();
+    get(WorkspaceResource::getUrl('index'))->assertOk();
+    expect(WorkspaceResource::shouldRegisterNavigation())->toBeFalse();
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertOk()
-        ->assertActionDoesNotExist('submitPageForReview')
-        ->assertActionDoesNotExist('approvePageReview')
-        ->assertActionVisible('save')
-        ->fillForm(['name' => 'Saved straight away'])
-        ->call('save')
-        ->assertHasNoFormErrors();
-
-    expect($page->refresh()->name)->toBe('Saved straight away')
-        ->and(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->count())->toBe(1);
+    $workspace->update(['status' => WorkspaceStatusEnum::Published->value]);
+    get(WorkspaceResource::getUrl('index'))->assertForbidden();
 });
 
-it('sends a contributor change to review once workspaces are on', function (): void {
-    $this->setWorkspacesEnabled(true);
+it('holds the changes to a live page in its draft, also while a copy of it waits in a workspace', function (): void {
     $page = workspacesSettingLivePage();
-    workspacesSettingContributor($page->site);
 
-    expect(PageReviewGuard::handler())->not->toBeNull();
+    expect(PageReviewGuard::canStage($page))->toBeFalse();
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertOk()
-        ->assertActionVisible('submitPageForReview')
-        ->assertActionHidden('save');
+    $workspace = Workspace::factory()->create(['kind' => WorkspaceKindEnum::SinglePageDraft, 'status' => WorkspaceStatusEnum::Open]);
+    (new CopyOnWriteAction)->cloneForEdit($page, $workspace);
+    $this->setWorkspacesEnabled(false);
+    $copy = Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->where('workspace_id', $workspace->id)->sole();
+
+    expect(PageReviewGuard::canStage($page))->toBeFalse()
+        ->and(PageReviewGuard::canStage($copy))->toBeTrue();
 });

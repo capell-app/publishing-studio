@@ -41,7 +41,7 @@ final class BuildReleaseWorkspaceReadinessAction
         }
 
         if ($workspace->status !== WorkspaceStatusEnum::Approved && $workspace->status !== WorkspaceStatusEnum::Scheduled
-            && ! ($allowPendingReview && in_array($workspace->status, [WorkspaceStatusEnum::Open, WorkspaceStatusEnum::InReview], true))) {
+            && (! $allowPendingReview || ! in_array($workspace->status, [WorkspaceStatusEnum::Open, WorkspaceStatusEnum::InReview], true))) {
             $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.not_approved', [
                 'status' => $workspace->status->getLabel(),
             ]);
@@ -68,10 +68,6 @@ final class BuildReleaseWorkspaceReadinessAction
         }
 
         $rebaseReport = resolve(Rebaser::class)->analyse($workspace);
-
-        if ($workspace->isStale()) {
-            $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.stale_base');
-        }
 
         if ($rebaseReport->hasConflicts()) {
             $blockingIssues[] = __('capell-publishing-studio::workspace.release.blocking.stale_conflicts', [

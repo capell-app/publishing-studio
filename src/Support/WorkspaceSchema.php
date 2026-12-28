@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Support;
 
 use Capell\Core\Models\Page;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -27,6 +29,19 @@ final class WorkspaceSchema
         } catch (Throwable) {
             return false;
         }
+    }
+
+    /** Whether the admin shows workspaces anywhere: they are switched on, and their tables are there. */
+    public static function isShown(): bool
+    {
+        return PublishingStudioSettings::workspacesEnabled() && self::isReady();
+    }
+
+    /** Whether somebody with the right may open workspaces: also while they are switched off, as long as one is unfinished. */
+    public static function isWithinReach(): bool
+    {
+        return self::isReady() && (PublishingStudioSettings::workspacesEnabled()
+            || Workspace::query()->whereNotIn('status', [WorkspaceStatusEnum::Published->value, WorkspaceStatusEnum::Abandoned->value])->exists());
     }
 
     public static function hasWorkspaceTable(): bool

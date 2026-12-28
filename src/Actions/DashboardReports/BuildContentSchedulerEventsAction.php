@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Actions\DashboardReports;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\TableName;
+use Capell\PublishingStudio\Actions\DescribeSchedulerFailureAction;
 use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -166,7 +167,7 @@ final class BuildContentSchedulerEventsAction
         }
 
         $query = SchedulerEvent::query()
-            ->with(['workspace', 'owner'])
+            ->with(['workspace.latestPublishEvent', 'owner'])
             ->whereBetween('scheduled_for', [$startsAt, $endsAt]);
 
         if ($eventType instanceof SchedulerEventTypeEnum) {
@@ -255,6 +256,8 @@ final class BuildContentSchedulerEventsAction
             ? WorkspaceResource::getUrl('index', ['filters' => ['id' => ['value' => $workspace->getKey()]]])
             : null;
 
+        $isMissed = $eventType === SchedulerEventTypeEnum::Publish && $workspace->didNotGoLive();
+
         return new SchedulerEventData(
             id: 'workspace-' . $workspace->id . '-' . $eventType->value,
             sourceType: 'workspace',
@@ -262,8 +265,10 @@ final class BuildContentSchedulerEventsAction
             title: $workspace->name,
             eventType: $eventType,
             scheduledFor: CarbonImmutable::instance($workspace->getAttribute($column)),
-            status: $workspace->status->getLabel(),
-            description: (string) __('capell-publishing-studio::scheduler.descriptions.workspace_' . $eventType->value),
+            status: $isMissed ? $workspace->statusLabel() : $workspace->status->getLabel(),
+            description: $isMissed
+                ? DescribeSchedulerFailureAction::run($workspace->latestPublishEvent)
+                : (string) __('capell-publishing-studio::scheduler.descriptions.workspace_' . $eventType->value),
             recordUrl: $recordUrl,
             state: SchedulerEventStateEnum::Scheduled,
             timezone: config('app.timezone', 'UTC'),
@@ -277,6 +282,9 @@ final class BuildContentSchedulerEventsAction
             ? WorkspaceResource::getUrl('index', ['filters' => ['id' => ['value' => $workspace->getKey()]]])
             : null;
 
+        $isMissed = $event->event_type === SchedulerEventTypeEnum::Publish && $workspace instanceof Workspace
+            && $workspace->latestPublishEvent?->is($event) === true && $workspace->didNotGoLive();
+
         return new SchedulerEventData(
             id: 'scheduler-event-' . $event->id,
             sourceType: 'workspace',
@@ -284,8 +292,10 @@ final class BuildContentSchedulerEventsAction
             title: $workspace->name ?? (string) __('capell-publishing-studio::scheduler.missing_workspace'),
             eventType: $event->event_type,
             scheduledFor: $event->scheduled_for,
-            status: $event->state->getLabel(),
-            description: (string) __('capell-publishing-studio::scheduler.descriptions.workspace_' . $event->event_type->value),
+            status: $isMissed ? $workspace->statusLabel() : $event->state->getLabel(),
+            description: $isMissed
+                ? DescribeSchedulerFailureAction::run($event)
+                : (string) __('capell-publishing-studio::scheduler.descriptions.workspace_' . $event->event_type->value),
             recordUrl: $recordUrl,
             state: $event->state,
             siteId: is_numeric($event->site_id) ? (int) $event->site_id : null,

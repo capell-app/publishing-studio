@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\PageDrafts\KeptPageForm;
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\SiteDomain;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
@@ -135,6 +137,37 @@ it('publishes a page draft as a replacement with its stable uuid and changed dat
         ->and(publishingStudioPageDraftIntegerKey($published))->not->toBe($liveId)
         ->and(Page::query()->withoutGlobalScopes()->whereKey($liveId)->whereNull('deleted_at')->exists())->toBeFalse();
 });
+
+it('publishes the shared draft of a page after a workspace with that page went live', function (): void {
+    $live = Page::factory()->withTranslations()->create(['name' => 'Opening hours', 'visible_from' => now()->subDay()]);
+    Livewire::test(EditPage::class, ['record' => $live->getRouteKey()])->callAction('saveAsDraft', data: ['location' => 'new'])->assertHasNoActionErrors();
+    $copy = Page::query()->withoutGlobalScopes()->where('uuid', $live->uuid)->where('workspace_id', '>', 0)->firstOrFail();
+    $workspace = Workspace::query()->findOrFail($copy->workspace_id);
+    $workspace->runInContext(fn () => $copy->translations()->sole()->update(['title' => 'Title from the workspace']));
+
+    // People go on with the draft that they share on the live page.
+    $form = Livewire::test(EditPage::class, ['record' => $live->getRouteKey()]);
+    $form->set('data.name', 'Winter hours')->set(sprintf('data.translations.%s.title', array_key_first($form->get('data.translations'))), 'Our winter hours')->callAction('saveDraft')->assertHasNoErrors();
+    expect(PageDraft::of($live))->not->toBeNull();
+
+    $this->travel(5)->minutes();
+    $workspace->update(['status' => WorkspaceStatusEnum::Approved]);
+    resolve(Publisher::class)->publish(publishingStudioTestInstance($workspace->fresh(), Workspace::class), $this->authenticatedUser(), bypassWindow: true, bypassChecks: true);
+
+    $published = Page::query()->where('uuid', $live->uuid)->where('workspace_id', 0)->firstOrFail();
+    expect($published->getKey())->not->toBe($live->getKey());
+    expect($published->translations()->pluck('title')->all())->toBe(['Title from the workspace']);
+
+    Livewire::test(EditPage::class, ['record' => $published->getRouteKey()])
+        ->assertSet('data.name', 'Winter hours')
+        // The workspace changed the live page meanwhile, so the form asks first.
+        ->call('save')->assertActionMounted('publishOverLiveChanges')
+        ->callMountedAction()->assertHasNoErrors();
+
+    expect($published->refresh()->name)->toBe('Winter hours');
+    expect($published->translations()->pluck('title')->all())->toBe(['Our winter hours']);
+    expect(PageDraft::query()->count())->toBe(0);
+})->skip(! class_exists(KeptPageForm::class), 'The page form of this Core release does not share a draft yet.');
 
 it('retargets page urls across repeated page publications', function (): void {
     $actor = $this->authenticatedUser();

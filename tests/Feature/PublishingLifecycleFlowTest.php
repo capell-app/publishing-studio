@@ -13,6 +13,7 @@ use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowAttentionIte
 use Capell\PublishingStudio\Console\Commands\InstallCommand;
 use Capell\PublishingStudio\Console\Commands\LoadTestPublishingStudioCommand;
 use Capell\PublishingStudio\Console\Commands\PruneAbandonedPublishingStudioCommand;
+use Capell\PublishingStudio\Console\Commands\RepairRecordCopiesCommand;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
@@ -134,6 +135,7 @@ it('declares operational package metadata for commands settings and health', fun
             InstallCommand::class,
             LoadTestPublishingStudioCommand::class,
             PruneAbandonedPublishingStudioCommand::class,
+            RepairRecordCopiesCommand::class,
         ])
         ->and($commands['loadTest'])->toBe('capell:publishing-studio:load-test')
         ->and($commands['prune'])->toBe('capell:publishing-studio:prune')

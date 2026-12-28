@@ -8,7 +8,10 @@ use Capell\Admin\Contracts\Extenders\PageEditExtender;
 use Capell\Admin\Contracts\Extenders\PageExportExtender;
 use Capell\Admin\Contracts\Extenders\PageHeaderActionExtender;
 use Capell\Admin\Contracts\Extenders\PageResourcePageExtender;
+use Capell\Admin\Contracts\Extenders\PageResourceWidgetExtender;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
+use Capell\Core\Contracts\Pageable;
+use Capell\Core\Contracts\Publishing\PageApprovals;
 use Capell\Core\Events\DatabaseSchemaChanged;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\AssetAttachment;
@@ -25,10 +28,15 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Packages\RegistersInstalledRuntime;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Support\Render\FrontendHookRegistrar;
+use Capell\HtmlCache\Support\Cache\AnonymousSessionPages;
+use Capell\MigrationAssistant\Contracts\ImportTargetGuard;
 use Capell\MigrationAssistant\Contracts\MigrationAssistantContextResolver;
 use Capell\MigrationAssistant\Contracts\PageCollisionDetector;
+use Capell\MigrationAssistant\Contracts\PageDraftCopier;
+use Capell\MigrationAssistant\Contracts\PageImportDestination;
 use Capell\MigrationAssistant\Contracts\PageImportTargetResolver;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\EnsurePublishingStudioPermissionsAction;
@@ -38,6 +46,7 @@ use Capell\PublishingStudio\Contributors\DraftableReleaseWorkspaceItemContributo
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Extenders\PageReviewHeaderActionExtender;
+use Capell\PublishingStudio\Extenders\PagesInWorkspacesWidgetExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageEditExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageExportExtender;
 use Capell\PublishingStudio\Extenders\PublishingStudioPageResourcePageExtender;
@@ -46,6 +55,7 @@ use Capell\PublishingStudio\Http\Livewire\WorkspacePageDraftHandler;
 use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Listeners\AnnounceWorkspaceTransitionToCore;
 use Capell\PublishingStudio\Listeners\StampWorkspaceOnActivity;
+use Capell\PublishingStudio\Models\ApprovalRequest;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\SchedulerDelivery;
@@ -56,13 +66,24 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\PublishingStudio\PublishScheduledPublishingStudioJob;
+use Capell\PublishingStudio\References\RecordReference;
+use Capell\PublishingStudio\References\RecordRule;
 use Capell\PublishingStudio\ReleaseWorkspaceItemRegistry;
-use Capell\PublishingStudio\Settings\PublishingStudioSettings;
+use Capell\PublishingStudio\Support\DraftContent;
+use Capell\PublishingStudio\Support\FirstInstall;
+use Capell\PublishingStudio\Support\PageFormWhileWaiting;
+use Capell\PublishingStudio\Support\PageWords;
+use Capell\PublishingStudio\Support\PublishingStudioImportTargetGuard;
 use Capell\PublishingStudio\Support\PublishingStudioManager;
 use Capell\PublishingStudio\Support\PublishingStudioMigrationAssistantContextResolver;
+use Capell\PublishingStudio\Support\PublishingStudioPageDraftCopier;
+use Capell\PublishingStudio\Support\PublishingStudioPageImportDestination;
 use Capell\PublishingStudio\Support\PublishingStudioPageImportTargetResolver;
 use Capell\PublishingStudio\Support\PublishingStudioPageUrlCollisionDetector;
+use Capell\PublishingStudio\Support\RecordIdentity;
+use Capell\PublishingStudio\Support\RefuseSecondLiveCopy;
 use Capell\PublishingStudio\Support\RenderHooks\WorkspacePreviewPillHook;
+use Capell\PublishingStudio\Support\SiteApprovals;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceContextScope;
 use Capell\PublishingStudio\WorkspaceRegistry;
@@ -75,8 +96,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Override;
 use ReflectionProperty;
 use Spatie\Activitylog\Models\Activity;
@@ -111,7 +134,9 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
         Event::listen(WorkspaceStateChanged::class, AnnounceWorkspaceTransitionToCore::class);
 
-        Event::listen(DatabaseSchemaChanged::class, static function (): void {
+        // Capell's installer sends the first, `migrate` on its own only the second. A table that was read before its
+        // workspace columns were there would show the rows of every workspace for as long as this process runs.
+        Event::listen([DatabaseSchemaChanged::class, MigrationsEnded::class], static function (): void {
             WorkspaceContextScope::flushWorkspaceColumnCache();
         });
         $this->registerInstalledRuntime(self::$packageName);
@@ -120,6 +145,8 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', 'capell-publishing-studio');
+        // Before the package is on: its first migrations run before Core switches it on.
+        FirstInstall::watch();
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
@@ -144,6 +171,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
             ->applyBehaviorToDraftableModels()
             ->registerBuilderMacros()
             ->registerMiddleware()
+            ->keepPreviewVisitorsOutOfSharedPages()
             ->registerEventListeners()
             ->registerFrontendRenderHooks()
             ->registerSchedule();
@@ -193,6 +221,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     private function registerModels(): self
     {
         resolve(PackageSurfaceRegistrar::class)->models([
+            ApprovalRequest::class,
             PreviewLink::class,
             PublishingRevision::class,
             SchedulerDelivery::class,
@@ -209,18 +238,17 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     {
         $this->app->singleton(PublishingStudioManager::class, fn (): PublishingStudioManager => new PublishingStudioManager);
         $this->app->singleton(WorkspaceEventDispatcher::class);
-        // Core holds page edits back for review only while this handler resolves, so it resolves to nothing
-        // until workspaces and approvals are turned on.
+        // Bound whatever the switches say, so that the copies in a workspace open and can be finished. Whether it
+        // also takes a new change is up to stagesChangesTo().
         $this->app->singleton(WorkspacePageDraftHandler::class);
-        $this->app->bind(
-            'capell.workspace.page-draft-handler',
-            fn (): ?WorkspacePageDraftHandler => PublishingStudioSettings::workspacesEnabled()
-                ? $this->app->make(WorkspacePageDraftHandler::class)
-                : null,
-        );
+        $this->app->alias(WorkspacePageDraftHandler::class, PageReviewGuard::HANDLER);
+        $this->app->singleton(PageApprovals::class, SiteApprovals::class);
         $this->app->singleton(MigrationAssistantContextResolver::class, PublishingStudioMigrationAssistantContextResolver::class);
+        $this->app->singleton(ImportTargetGuard::class, PublishingStudioImportTargetGuard::class);
         $this->app->singleton(PageImportTargetResolver::class, PublishingStudioPageImportTargetResolver::class);
+        $this->app->singleton(PageImportDestination::class, PublishingStudioPageImportDestination::class);
         $this->app->singleton(PageCollisionDetector::class, PublishingStudioPageUrlCollisionDetector::class);
+        $this->app->singleton(PageDraftCopier::class, PublishingStudioPageDraftCopier::class);
 
         return $this;
     }
@@ -250,10 +278,12 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     private function registerExtenders(): self
     {
         $this->app->tag([PublishingStudioPageTableExtender::class], PageTableExtender::TAG);
+        $this->app->tag([PagesInWorkspacesWidgetExtender::class], PageResourceWidgetExtender::TAG);
         $this->app->tag([PublishingStudioPageEditExtender::class], PageEditExtender::TAG);
         $this->app->tag([PageReviewHeaderActionExtender::class], PageHeaderActionExtender::TAG);
         $this->app->tag([PublishingStudioPageExportExtender::class], PageExportExtender::TAG);
         $this->app->tag([PublishingStudioPageResourcePageExtender::class], PageResourcePageExtender::TAG);
+        PageFormWhileWaiting::register();
 
         return $this;
     }
@@ -287,6 +317,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
             'scheduler_event' => SchedulerEvent::class,
             'scheduler_ical_token' => SchedulerIcalToken::class,
             'preview_link' => PreviewLink::class,
+            'approval_request' => ApprovalRequest::class,
         ]);
 
         return $this;
@@ -294,161 +325,70 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
     private function registerWorkspaceDraftables(): self
     {
-        $simpleModels = [
+        // An editor with a workspace open can copy one of these into it, and nothing stored says which live row the
+        // copy came from: there is no uuid, or the uuid has to be unique across copies.
+        foreach ([
             Site::class,
             SiteDomain::class,
             Blueprint::class,
             Theme::class,
-            Layout::class,
             Language::class,
             Media::class,
             PageUrl::class,
             AssetAttachment::class,
-        ];
-
-        foreach ($simpleModels as $modelClass) {
-            $this->registerDraftableModel($modelClass);
+        ] as $modelClass) {
+            $this->registerDraftableModel($modelClass, RecordRule::goesLiveBeside('no uuid that a copy can share with its live row'));
         }
 
-        // Page requires a finalizeOnPublish hook to retarget PageUrl + Translation rows.
-        WorkspaceRegistry::register(Page::class, finalizeOnPublish: static function (Model $draftRow): Model {
-            if (! $draftRow instanceof Page) {
-                return $draftRow;
-            }
+        // Many pages use one layout, and other packages keep its id, so publishing a draft of it changes the live row itself.
+        $this->registerDraftableModel(Layout::class, RecordRule::updatesLive(nameColumn: 'key', references: [
+            RecordReference::linkColumn('pages', 'layout_id'),
+            RecordReference::linkColumn('articles', 'layout_id'),
+            RecordReference::linkColumn('events', 'layout_id'),
+            RecordReference::linkColumn('extension_cookbook_guides', 'layout_id'),
+            RecordReference::linkColumn('layout_preset_usages', 'layout_id'),
+            RecordReference::linkColumn('layout_preset_sync_results', 'layout_id'),
+            RecordReference::linkColumn('layout_bulk_change_results', 'layout_id'),
+            RecordReference::linkColumn('layout_content_snapshots', 'layout_id'),
+            RecordReference::linkColumn('public_widget_snapshots', 'layout_id'),
+            RecordReference::linkColumn('capell_public_render_contract_events', 'layout_id'),
+        ]));
 
-            if ($draftRow->uuid === null || $draftRow->uuid === '' || (int) $draftRow->workspace_id === 0) {
-                return $draftRow;
-            }
+        WorkspaceRegistry::register(Page::class, rule: RecordRule::replacesLive(
+            references: [
+                RecordReference::treeParent('pages'),
+                RecordReference::linkColumn('page_property_values', 'referenced_page_id'),
+                RecordReference::linkColumn('term_property_values', 'referenced_page_id'),
+                RecordReference::linkColumn('broken_links', 'page_id'),
+                RecordReference::linkColumn('page_seo_snapshots', 'page_id'),
+                RecordReference::linkColumn('page_speed_audit_results', 'page_id'),
+                RecordReference::linkColumn('ai_discovery_page_profiles', 'page_id'),
+                RecordReference::linkColumn('ai_discovery_snapshots', 'page_id'),
+                RecordReference::linkColumn('aeo_publish_observation_requests', 'page_id'),
+                RecordReference::linkColumn('campaign_landing_pages', 'page_id'),
+                RecordReference::linkColumn('shop_product_pages', 'page_id'),
+                RecordReference::linkColumn('extension_cookbook_entries', 'related_page_id'),
+                RecordReference::contentColumn('page_term', 'page_id')->copiedToDraft(),
+                RecordReference::contentColumn('page_property_values', 'page_id')->copiedToDraft(),
+                RecordReference::columnStays('aeo_pre_publication_captures', 'page_id', 'what this copy said before it was published'),
+                RecordReference::columnStays('capell_ai_creator_draft_operations', 'page_id', 'history'),
+                RecordReference::columnStays('capell_public_render_contract_events', 'page_id', 'history'),
+            ],
+            jsonKeys: ['page_id', 'page_ids'],
+        ));
 
-            $workspaceId = $draftRow->workspace_id;
-            $draftPageId = (int) $draftRow->getKey();
-            $morphClass = $draftRow->getMorphClass();
-
-            $oldLiveId = Page::query()
-                ->withoutGlobalScopes()
-                ->where('uuid', $draftRow->uuid)
-                ->where('workspace_id', 0)
-                ->whereNull('deleted_at')
-                ->value('id');
-
-            if ($oldLiveId === null) {
-                return $draftRow;
-            }
-
-            // A copy staged from the page editor holds its full set of web
-            // addresses. A live address of the old page that one of them
-            // replaces (the same address, or the canonical address in that
-            // language) is removed; any other moves to the published page.
-            $stagedUrls = PageUrl::query()
-                ->withoutGlobalScopes()
-                ->where('pageable_type', $morphClass)
-                ->where('pageable_id', $draftPageId)
-                ->whereIn('workspace_id', [0, $workspaceId])
-                ->whereNull('deleted_at')
-                ->get(['site_id', 'language_id', 'url', 'type']);
-
-            if ($stagedUrls->isNotEmpty()) {
-                $replacedUrlIds = PageUrl::query()
-                    ->withoutGlobalScopes()
-                    ->where('pageable_type', $morphClass)
-                    ->where('pageable_id', $oldLiveId)
-                    ->where('workspace_id', 0)
-                    ->whereNull('deleted_at')
-                    ->get(['id', 'site_id', 'language_id', 'url', 'type'])
-                    ->filter(static fn (PageUrl $liveUrl): bool => $stagedUrls->contains(
-                        static fn (PageUrl $stagedUrl): bool => (int) $stagedUrl->site_id === (int) $liveUrl->site_id
-                            && (int) $stagedUrl->language_id === (int) $liveUrl->language_id
-                            && ($stagedUrl->url === $liveUrl->url || ($stagedUrl->type === null && $liveUrl->type === null)),
-                    ))
-                    ->modelKeys();
-
-                PageUrl::query()->withoutGlobalScopes()->whereKey($replacedUrlIds)->delete();
-            }
-
-            PageUrl::query()
-                ->withoutGlobalScopes()
-                ->where('pageable_type', $morphClass)
-                ->where('pageable_id', $oldLiveId)
-                ->where('workspace_id', 0)
-                ->update(['pageable_id' => $draftPageId]);
-
-            // CoW-cloned translations have translatable_id = oldLiveId (the live page id),
-            // because they were cloned before the page itself was copied. Retarget them to
-            // draftPageId so they point to the correct page after the workspace_id flip.
-            $coveredLanguageIds = Translation::query()
-                ->withoutGlobalScopes()
-                ->where('translatable_type', $morphClass)
-                ->where('translatable_id', $oldLiveId)
-                ->where('workspace_id', $workspaceId)
-                ->pluck('language_id')
-                ->all();
-
-            if ($coveredLanguageIds !== []) {
-                Translation::query()
-                    ->withoutGlobalScopes()
-                    ->where('translatable_type', $morphClass)
-                    ->where('translatable_id', $oldLiveId)
-                    ->where('workspace_id', $workspaceId)
-                    ->update(['translatable_id' => $draftPageId]);
-
-                // Delete live translations that are superseded by workspace ones so the
-                // unique constraint is not violated when workspace translations are flipped
-                // to workspace_id = 0.
-                Translation::query()
-                    ->withoutGlobalScopes()
-                    ->where('translatable_type', $morphClass)
-                    ->where('translatable_id', $oldLiveId)
-                    ->where('workspace_id', 0)
-                    ->whereIn('language_id', $coveredLanguageIds)
-                    ->delete();
-            }
-
-            // A copy staged from the page editor took the page's translations
-            // when it was staged, marking each live one as shadowed by this
-            // workspace. One of those whose language the copy no longer has was
-            // removed in the copy, so it is removed here too. A translation
-            // added to the page since is not marked and stays.
-            $stagedLanguageIds = Translation::query()
-                ->withoutGlobalScopes()
-                ->where('translatable_type', $morphClass)
-                ->where('translatable_id', $draftPageId)
-                ->where('workspace_id', $workspaceId)
-                ->whereNull('deleted_at')
-                ->pluck('language_id')
-                ->all();
-
-            Translation::query()
-                ->withoutGlobalScopes()
-                ->where('translatable_type', $morphClass)
-                ->where('translatable_id', $oldLiveId)
-                ->where('workspace_id', 0)
-                ->where('shadowed_by_workspace_id', $workspaceId)
-                ->whereNotIn('language_id', [...$stagedLanguageIds, ...$coveredLanguageIds])
-                ->delete();
-
-            // Retarget uncovered live translations to the new page id.
-            Translation::query()
-                ->withoutGlobalScopes()
-                ->where('translatable_type', $morphClass)
-                ->where('translatable_id', $oldLiveId)
-                ->where('workspace_id', 0)
-                ->when(
-                    $coveredLanguageIds !== [],
-                    static fn (Builder $query): Builder => $query->whereNotIn('language_id', $coveredLanguageIds),
-                )
-                ->update(['translatable_id' => $draftPageId]);
-
-            return $draftRow;
-        });
-
-        // Translation is registered AFTER Page so that Publisher processes Page first
-        // during publish. Page's finalizeOnPublish retargets and deletes conflicting
-        // live translations before Translation rows are flipped to workspace_id = 0.
+        // Words belong to a page, article or event, so Publisher settles that record first:
+        // PageWords retargets and deletes conflicting live translations before
+        // Translation rows are flipped to workspace_id = 0.
         // Translations have no uuid; the unique key identifies the live row a
         // workspace translation replaces (inline-editor approvals fork only
         // the translation, not the page).
         if (! WorkspaceRegistry::isRegistered(Translation::class)) {
-            WorkspaceRegistry::register(Translation::class, naturalKey: ['language_id', 'translatable_type', 'translatable_id']);
+            WorkspaceRegistry::register(
+                Translation::class,
+                naturalKey: ['language_id', 'translatable_type', 'translatable_id'],
+                rule: RecordRule::replacesLive(references: [RecordReference::linkColumn('page_property_values', 'translation_id')], belongsToAnother: true),
+            );
         }
 
         return $this;
@@ -468,7 +408,9 @@ final class PublishingStudioServiceProvider extends ServiceProvider
             ->filter(fn (mixed $modelClass): bool => is_string($modelClass) && is_a($modelClass, Model::class, true))
             ->each(function (string $modelClass): void {
                 /** @var class-string<Model> $modelClass */
-                $this->registerDraftableModel($modelClass);
+                $this->registerDraftableModel($modelClass, is_a($modelClass, Pageable::class, true)
+                    ? RecordRule::replacesLive()
+                    : RecordRule::goesLiveBeside('no uuid that a copy can share with its live row'));
             });
 
         return $this;
@@ -477,18 +419,45 @@ final class PublishingStudioServiceProvider extends ServiceProvider
     /**
      * @param  class-string<Model>  $modelClass
      */
-    private function registerDraftableModel(string $modelClass): void
+    private function registerDraftableModel(string $modelClass, RecordRule $rule): void
     {
         if (WorkspaceRegistry::isRegistered($modelClass)) {
             return;
         }
 
-        WorkspaceRegistry::register($modelClass);
+        WorkspaceRegistry::register($modelClass, rule: $rule);
     }
 
     private function applyBehaviorToDraftableModels(): self
     {
+        // A replica is a new record. With the original's uuid, publishing either would take the other off live.
+        // Workspace code that wants another copy of the same record sets the uuid back.
+        Event::listen('eloquent.replicating: *', static function (string $event, array $payload): void {
+            $replica = $payload[0] ?? null;
+
+            if ($replica instanceof Model && WorkspaceRegistry::isRegistered($replica::class) && ($replica->getAttributes()['uuid'] ?? null) !== null) {
+                $replica->setAttribute('uuid', (string) Str::uuid());
+            }
+        });
+
         foreach (WorkspaceRegistry::modelClasses() as $modelClass) {
+            if (is_a($modelClass, Pageable::class, true)) {
+                // Restoring a page brings back every address deleted with it, so one it replaced must not be among them.
+                $modelClass::deleting(static function (Model $page): void {
+                    if ($page->exists && (int) $page->getAttribute('workspace_id') === 0 && ! WorkspaceContext::current() instanceof Workspace) {
+                        new PageWords()->handBackReplaced($page, new RecordIdentity()->otherVersions($page));
+                    }
+                });
+
+                Event::listen('eloquent.restoring: ' . $modelClass, static fn (Model $page): ?bool => RefuseSecondLiveCopy::allows($page) ? null : false);
+                Event::listen('eloquent.updated: ' . $modelClass, static function (Model $page): void {
+                    ApprovalRequest::endOncePublished($page);
+                });
+                Event::listen('eloquent.forceDeleted: ' . $modelClass, static function (Model $page): void {
+                    ApprovalRequest::forget($page);
+                });
+            }
+
             if (in_array(BelongsToWorkspace::class, class_uses_recursive($modelClass), true)) {
                 continue;
             }
@@ -527,6 +496,10 @@ final class PublishingStudioServiceProvider extends ServiceProvider
                     return null;
                 }
 
+                if (new DraftContent()->isPictureOfDraft($record, $activeWorkspace)) {
+                    return null;
+                }
+
                 (new CopyOnWriteAction)->cloneForEdit($record, $activeWorkspace);
 
                 return false;
@@ -544,6 +517,10 @@ final class PublishingStudioServiceProvider extends ServiceProvider
                 }
 
                 if ((int) $record->getAttribute('workspace_id') !== 0) {
+                    return null;
+                }
+
+                if (new DraftContent()->isPictureOfDraft($record, $activeWorkspace)) {
                     return null;
                 }
 
@@ -611,6 +588,16 @@ final class PublishingStudioServiceProvider extends ServiceProvider
         if ($this->app->bound(HttpKernel::class) && $this->app->bound(Router::class)) {
             $this->app->make(Router::class)
                 ->aliasMiddleware('workspace.context', ResolveWorkspaceContext::class);
+        }
+
+        return $this;
+    }
+
+    /** A preview link's cookie shows its holder draft pages, so they never get a stored copy in place of the draft. */
+    private function keepPreviewVisitorsOutOfSharedPages(): self
+    {
+        if ($this->app->bound(AnonymousSessionPages::class)) {
+            $this->app->make(AnonymousSessionPages::class)->keepPrivateWithCookie(ResolveWorkspaceContext::COOKIE_NAME);
         }
 
         return $this;

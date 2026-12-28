@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions\DashboardReports;
 
 use Capell\Admin\Support\SiteScope;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\PublishingStudio\Actions\BuildEditorialCalendarEventsAction;
 use Capell\PublishingStudio\Data\EditorialCalendarEventData;
 use Carbon\CarbonInterface;
@@ -35,7 +36,7 @@ final class BuildVisibleEditorialCalendarEventsAction
         $siteIds = null;
 
         if ($actor instanceof Authenticatable && ! SiteScope::isGlobalActor($actor)) {
-            $siteIds = array_values($actor->getAssignedSiteIds()->all());
+            $siteIds = array_values(resolve(UserAccess::class)->assignedSiteIds($actor)->all());
 
             if ($siteIds === []) {
                 return collect();
@@ -62,7 +63,7 @@ final class BuildVisibleEditorialCalendarEventsAction
                     return false;
                 }
 
-                return $actor->getAssignedSiteIds()->contains($event->siteId);
+                return resolve(UserAccess::class)->assignedSiteIds($actor)->contains($event->siteId);
             })
             ->values();
     }

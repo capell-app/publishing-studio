@@ -69,8 +69,8 @@ final class BuildEditorialCalendarEventsAction
                 (string) $event->startsAt->getTimestamp(),
             ]))
             ->sortBy([
-                fn (EditorialCalendarEventData $event): int => $event->startsAt->getTimestamp(),
-                fn (EditorialCalendarEventData $event): string => $event->title,
+                fn (EditorialCalendarEventData $first, EditorialCalendarEventData $second): int => $first->startsAt->getTimestamp() <=> $second->startsAt->getTimestamp(),
+                fn (EditorialCalendarEventData $first, EditorialCalendarEventData $second): int => $first->title <=> $second->title,
             ])
             ->take($query->limit)
             ->values();

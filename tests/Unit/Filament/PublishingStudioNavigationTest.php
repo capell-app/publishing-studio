@@ -27,8 +27,10 @@ use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -179,34 +181,60 @@ it('handles publish action release window and blocked report branches from works
     CarbonImmutable::setTestNow();
 });
 
-it('reports stale publish failures without mutating the approved workspace', function (): void {
+function publishingStudioReleaseGoesLive(string $name): Version
+{
+    Version::query()->update(['is_live' => false]);
+
+    $latestNumber = Version::query()->max('number') ?? 0;
+    throw_unless(is_int($latestNumber), RuntimeException::class, 'Version numbers must be integers.');
+
+    return Version::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'number' => $latestNumber + 1,
+        'name' => $name,
+        'is_live' => true,
+        'manifest' => [],
+        'published_at' => now(),
+    ]);
+}
+
+it('publishes a draft that was started before another release went live', function (): void {
     Gate::before(static fn (User $user): bool => true);
 
     test()->actingAs(User::factory()->create());
     config()->set('capell.publishing-studio.release_windows.enabled', false);
 
-    Version::query()->update(['is_live' => false]);
-
-    $latestNumber = Version::query()->max('number') ?? 0;
-    throw_unless(is_int($latestNumber), RuntimeException::class, 'Version numbers must be integers.');
-    $currentVersion = Version::query()->create([
-        'uuid' => (string) Str::uuid(),
-        'number' => $latestNumber + 1,
-        'name' => 'Current live version',
-        'is_live' => true,
-        'manifest' => [],
-        'published_at' => now(),
-    ]);
-
+    $currentVersion = publishingStudioReleaseGoesLive('Current live version');
     $workspace = Workspace::factory()->create([
         'status' => WorkspaceStatusEnum::Approved,
         'base_version_id' => max(0, $currentVersion->id - 1),
     ]);
 
-    $action = PublishAction::make('publish')
-        ->record($workspace);
+    publishingStudioInvokeWorkspaceAction(PublishAction::make('publish')->record($workspace), $workspace);
+    Notification::assertNotified(__('capell-admin::workspace.notifications.published'));
 
-    publishingStudioInvokeWorkspaceAction($action, $workspace);
+    expect($workspace->fresh()->status)->toBe(WorkspaceStatusEnum::Published);
+});
+
+it('reports a publish that another release overtook without mutating the approved workspace', function (): void {
+    Gate::before(static fn (User $user): bool => true);
+
+    test()->actingAs(User::factory()->create());
+    config()->set('capell.publishing-studio.release_windows.enabled', false);
+
+    $workspace = Workspace::factory()->create([
+        'status' => WorkspaceStatusEnum::Approved,
+        'base_version_id' => publishingStudioReleaseGoesLive('Current live version')->id,
+    ]);
+
+    // The publisher reads the live version, then opens its transaction and locks it.
+    Event::listen(TransactionBeginning::class, static function (): void {
+        if (Version::query()->where('name', 'Overtaking release')->doesntExist()) {
+            publishingStudioReleaseGoesLive('Overtaking release');
+        }
+    });
+
+    publishingStudioInvokeWorkspaceAction(PublishAction::make('publish')->record($workspace), $workspace);
     Notification::assertNotified(__('capell-admin::workspace.notifications.publish_failed'));
 
     expect($workspace->fresh()->status)->toBe(WorkspaceStatusEnum::Approved)

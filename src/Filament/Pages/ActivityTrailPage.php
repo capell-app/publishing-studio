@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Pages;
 
 use BackedEnum;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\Tables\ActivityTrailTable;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Pages\Page;
@@ -43,7 +45,8 @@ class ActivityTrailPage extends Page implements HasActions, HasTable
     #[Override]
     public static function canAccess(): bool
     {
-        return auth()->user()?->can(PublishingStudioPermission::ViewActivityTrailPage->value) ?? false;
+        return PublishingStudioSettings::workspacesEnabled()
+            && CapellAbility::allows(PublishingStudioPermission::ViewActivityTrailPage->value);
     }
 
     #[Override]

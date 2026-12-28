@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Checks;
 
-use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\Workspace;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MissingAltTextCheck implements PublishCheck
 {
+    use ReadsPageText;
+
     public function identifier(): string
     {
         return 'missing-alt-text';
@@ -23,36 +22,15 @@ class MissingAltTextCheck implements PublishCheck
 
     public function run(Workspace $workspace): PublishCheckResult
     {
-        if (! Schema::hasColumn(TableName::resolve('pages'), 'body')) {
-            return new PublishCheckResult(
-                identifier: $this->identifier(),
-                label: $this->label(),
-                severity: PublishCheckSeverity::Info,
-            );
-        }
-
-        $columns = ['uuid', 'body'];
-
-        if (Schema::hasColumn(TableName::resolve('pages'), 'slug')) {
-            $columns[] = 'slug';
-        }
-
-        $pages = DB::table(TableName::resolve('pages'))
-            ->where('workspace_id', $workspace->id)
-            ->whereNotNull('body')
-            ->select($columns)
-            ->get();
-
         $messages = [];
         $entityRefs = [];
 
-        foreach ($pages as $page) {
-            $offendingCount = $this->countImagesWithoutAlt((string) $page->body);
+        foreach ($this->pageTexts($workspace) as $text) {
+            $offendingCount = $this->countImagesWithoutAlt($text->html);
 
             if ($offendingCount > 0) {
-                $identifier = $page->slug ?? $page->uuid;
-                $messages[] = sprintf("Page '%s' has %d image(s) missing alt text.", $identifier, $offendingCount);
-                $entityRefs[] = ['model' => 'Page', 'uuid' => $page->uuid];
+                $messages[] = sprintf("Page '%s' has %d image(s) missing alt text.", $text->name, $offendingCount);
+                $entityRefs[] = $text->reference;
             }
         }
 

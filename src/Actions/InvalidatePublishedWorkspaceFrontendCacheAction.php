@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions;
 
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Models\Concerns\HasTranslations;
+use Capell\Core\Models\Translation;
+use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
 use Capell\Frontend\Support\Cache\PageCacheInvalidator;
+use Capell\PublishingStudio\Support\RecordSites;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -24,23 +28,12 @@ class InvalidatePublishedWorkspaceFrontendCacheAction
     use AsObject;
 
     /**
-     * Owner morph columns, as [type column, id column], checked in order.
-     *
-     * @var list<array{0: string, 1: string}>
+     * @param  array<class-string<Model>, array<int, int>>  $publishedModelIds  Rows whose pages are cleared.
+     * @param  array<class-string<Model>, array<int, int>>  $switchedModelIds  Rows that became live or left live. Pages that show one that is not a page are cleared too.
      */
-    private const array OWNER_COLUMNS = [
-        ['translatable_type', 'translatable_id'],
-        ['pageable_type', 'pageable_id'],
-        ['related_type', 'related_id'],
-        ['model_type', 'model_id'],
-    ];
-
-    /**
-     * @param  array<class-string<Model>, array<int, int>>  $publishedModelIds
-     */
-    public function handle(array $publishedModelIds): void
+    public function handle(array $publishedModelIds, array $switchedModelIds = []): void
     {
-        if ($publishedModelIds === [] || ! app()->bound(PageCacheInvalidator::class)) {
+        if (! app()->bound(PageCacheInvalidator::class)) {
             return;
         }
 
@@ -48,6 +41,29 @@ class InvalidatePublishedWorkspaceFrontendCacheAction
 
         foreach ($this->owningPageables($publishedModelIds) as $pageable) {
             $invalidator->onSaved($pageable);
+        }
+
+        // Not the registry itself: a record handed to it with nothing changed on it reads as one that reached its publish date.
+        $observer = resolve(FrontendCacheInvalidationObserver::class);
+
+        foreach ($switchedModelIds as $modelClass => $modelIds) {
+            if (is_a($modelClass, Pageable::class, true)) {
+                continue;
+            }
+
+            // Core knows which pages show a section by the copy they were built from, which may be the one that left live.
+            foreach (array_unique($modelIds) as $modelId) {
+                // Words published on their own delete the row they replace; Core only needs to know which one it was.
+                $model = $modelClass::query()->withoutGlobalScopes()->find($modelId)
+                    ?? (new $modelClass)->forceFill([(new $modelClass)->getKeyName() => $modelId]);
+                $observer->saved($model);
+
+                // A section's words go live and leave with it, so no release lists them.
+                if (in_array(HasTranslations::class, class_uses_recursive($modelClass), true)) {
+                    Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $model)->get()
+                        ->each($observer->saved(...));
+                }
+            }
         }
     }
 
@@ -76,7 +92,7 @@ class InvalidatePublishedWorkspaceFrontendCacheAction
             $model = new $modelClass;
             $attributes = $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable());
 
-            foreach (self::OWNER_COLUMNS as [$typeColumn, $idColumn]) {
+            foreach (RecordSites::OWNER_COLUMNS as [$typeColumn, $idColumn]) {
                 if (! in_array($typeColumn, $attributes, true) || ! in_array($idColumn, $attributes, true)) {
                     continue;
                 }

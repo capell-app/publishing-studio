@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Capell\Admin\Data\Dashboard\DashboardApprovalItemData;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
+use Capell\PublishingStudio\Actions\Review\ListRecordsSentForReviewAction;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\Tables\PageReviewQueueTable;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Pages\Page;
@@ -21,8 +24,8 @@ use Override;
 
 class PageReviewQueuePage extends Page implements HasActions, HasTable
 {
-    use HasPageShield {
-        canAccess as shieldCanAccess;
+    use HasCapellPageShield {
+        canAccess as rolesAllowThisPage;
     }
     use InteractsWithActions;
     use InteractsWithTable;
@@ -37,14 +40,14 @@ class PageReviewQueuePage extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::ClipboardDocumentCheck;
 
-    protected string $view = 'capell-admin::components.pages.table';
+    protected string $view = 'capell-publishing-studio::filament.pages.page-review-queue';
 
     protected static ?int $navigationSort = 1;
 
     #[Override]
     public static function canAccess(): bool
     {
-        return PublishingStudioSettings::workspacesEnabled() && static::shieldCanAccess();
+        return PublishingStudioSettings::workspacesEnabled() && static::rolesAllowThisPage();
     }
 
     #[Override]
@@ -68,5 +71,24 @@ class PageReviewQueuePage extends Page implements HasActions, HasTable
     public function getTitle(): string|Htmlable
     {
         return __('capell-publishing-studio::review.queue.title');
+    }
+
+    /** Pages and articles sent for review, decided where they open. The table lists pages reviewed on a copy in a workspace. */
+    #[Override]
+    protected function getViewData(): array
+    {
+        $actor = auth()->user();
+
+        return [
+            'records' => $actor === null ? [] : array_map(
+                static fn (DashboardApprovalItemData $item): array => [
+                    'title' => $item->title,
+                    'about' => $item->siteName . ' · ' . $item->submitter,
+                    'submitted' => $item->submittedAt === null ? null : CarbonImmutable::parse($item->submittedAt)->diffForHumans(),
+                    'url' => $item->reviewUrl,
+                ],
+                ListRecordsSentForReviewAction::run($actor),
+            ),
+        ];
     }
 }

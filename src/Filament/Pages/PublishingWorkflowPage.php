@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\PublishingStudio\Actions\Workflow\BuildPublishingWorkflowCommandCenterAction;
 use Capell\PublishingStudio\Data\Workflow\PublishingWorkflowPanelData;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
@@ -19,7 +19,7 @@ use Override;
 
 class PublishingWorkflowPage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
 
     protected static ?string $cluster = PublishingStudioCluster::class;
 

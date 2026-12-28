@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions\Review;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\PublishingStudio\Actions\EnsurePublishingStudioPermissionsAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -38,6 +39,11 @@ final class InstallPageReviewRolesAction
 
     public function handle(?string $guardName = null): void
     {
+        // Inside an application's own panel the role tables are the application's, and Capell never writes to them.
+        if (InstallMode::isEmbedded()) {
+            return;
+        }
+
         $guard = $guardName ?? config()->string('auth.defaults.guard', 'web');
 
         EnsurePublishingStudioPermissionsAction::run($guard);

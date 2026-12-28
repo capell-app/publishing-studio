@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio;
 
 use Capell\Core\Models\Page;
 use Capell\Core\Support\TableName;
+use Capell\PublishingStudio\Actions\ClearStoredPagesForPublishedRowsAction;
 use Capell\PublishingStudio\Actions\InvalidatePublishedWorkspaceFrontendCacheAction;
 use Capell\PublishingStudio\Actions\RecordPublishedPageVersionsAction;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
@@ -18,15 +19,24 @@ use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Exceptions\EmbargoActiveException;
 use Capell\PublishingStudio\Exceptions\LiveEditConflictException;
 use Capell\PublishingStudio\Exceptions\PublishBlockedByChecksException;
+use Capell\PublishingStudio\Exceptions\RecordInUseException;
 use Capell\PublishingStudio\Exceptions\ReleaseWindowClosedException;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Exceptions\UrlCollisionException;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\References\MoveRecordReferences;
+use Capell\PublishingStudio\References\RecordLocks;
+use Capell\PublishingStudio\References\SwitchLiveCopy;
+use Capell\PublishingStudio\References\UpdateLiveRow;
 use Capell\PublishingStudio\Support\ManifestIds;
+use Capell\PublishingStudio\Support\RecordIdentity;
+use Capell\PublishingStudio\Support\RecordKeys;
+use Capell\PublishingStudio\Support\RecordTree;
 use Capell\PublishingStudio\Support\TableColumnCache;
 use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Carbon\CarbonImmutable;
+use Closure;
 use Exception;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +45,7 @@ use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
+use PDOException;
 use Throwable;
 
 /**
@@ -46,8 +57,9 @@ use Throwable;
  *      replaces was edited after the workspace forked it.
  *   2. Collect every workspace-scoped record across registered draftable models.
  *   3. URL collision precheck against live page_urls.
- *   4. Delete the live rows that share a `uuid` with workspace rows (drafts
- *      that are replacing live). Models without `uuid` replace the live row
+ *   4. For each workspace row that replaces a live one, point what refers to
+ *      the live row at the workspace row ({@see SwitchLiveCopy}), then delete
+ *      the live row. Models without `uuid` replace the live row
  *      that shares their registered natural key; when none is registered,
  *      nothing live is deleted and the workspace row simply becomes live.
  *   5. Flip `workspace_id` from the workspace's id to 0 on every remaining
@@ -72,6 +84,10 @@ class Publisher
         $this->schema = new TableColumnCache;
     }
 
+    /**
+     * @param  string|null  $replaceLiveState  The live state ({@see Rebaser::liveState()}) of the conflicts a person reviewed and
+     *                                         agreed to replace. Any live change made after that review still stops the publish.
+     */
     public function publish(
         Workspace $workspace,
         ?Authenticatable $publishedBy = null,
@@ -80,6 +96,7 @@ class Publisher
         bool $makeLive = true,
         bool $bypassWindow = false,
         bool $bypassChecks = false,
+        ?string $replaceLiveState = null,
     ): Version {
         if ($workspace->status !== WorkspaceStatusEnum::Approved
             && $workspace->status !== WorkspaceStatusEnum::Scheduled) {
@@ -114,33 +131,54 @@ class Publisher
         }
 
         $currentLive = Version::currentLive();
-        if ($currentLive instanceof Version
-            && $workspace->base_version_id !== null
-            && $workspace->base_version_id < $currentLive->id) {
-            throw new StaleWorkspaceException($workspace, $currentLive->id);
-        }
-
         $previousStatus = $workspace->status;
 
         $publishedModelIds = [];
+        $replacedModelIds = [];
+        // Publishing takes the pages out of the workspace, and the people of these sites are told afterwards.
+        $siteIds = $workspace->pageSiteIds();
 
         $this->warmSchemaCache();
+        $this->finishCopies($workspace);
+        $locks = RecordLocks::forWorkspace($workspace, $this->schema);
 
-        $version = DB::transaction(function () use ($workspace, $publishedBy, $versionName, $notes, $makeLive, $currentLive, &$publishedModelIds): Version {
+        // Asked before the transaction: MySQL shows it the data as it was at its first read, which must come after the wait.
+        $changesATree = array_any(
+            $this->registry::modelClasses(),
+            fn (string $modelClass): bool => RecordTree::isTree($modelClass)
+                && $this->tableExists(new $modelClass()->getTable())
+                && $modelClass::query()->withoutGlobalScopes()->where('workspace_id', $workspace->id)->toBase()->exists(),
+        );
+
+        // Named here and not written inside the arrow functions below: those copy their variables, and the two lists would stay empty.
+        $release = function () use ($changesATree, $locks, $workspace, $publishedBy, $versionName, $notes, $makeLive, $currentLive, $replaceLiveState, &$publishedModelIds, &$replacedModelIds): Version {
+            if ($changesATree) {
+                RecordTree::waitForTurn(Page::class);
+            }
+
             $lockedLiveId = $this->lockCurrentLiveVersionId();
 
             throw_if($lockedLiveId !== ($currentLive instanceof Version ? $currentLive->id : null), StaleWorkspaceException::class, $workspace, (int) $lockedLiveId);
 
-            throw_if($workspace->base_version_id !== null
-                && $lockedLiveId !== null
-                && $workspace->base_version_id < $lockedLiveId, StaleWorkspaceException::class, $workspace, $lockedLiveId);
+            $locks->take();
 
-            // Direct live edits create no Version, so the pointer checks above
-            // cannot see them. Compare each replaced live row with its fork
-            // baseline, holding the rows locked until the flip commits.
-            $liveEditConflicts = new Rebaser($this->registry, new WorkspaceForkRevisions($this->schema), $this->schema)->analyse($workspace, lockLive: true);
+            // Live may have moved on since this draft was started, by another
+            // workspace publishing or by a direct edit. That only matters where
+            // it touched the draft's own records: compare each live row with its
+            // fork baseline, holding the rows locked until the flip commits.
+            $rebaser = new Rebaser($this->registry, new WorkspaceForkRevisions($this->schema), $this->schema);
+            $liveEditConflicts = $rebaser->analyse($workspace, lockLive: true);
+            $isAgreed = $replaceLiveState !== null && $liveEditConflicts->hasConflicts()
+                && hash_equals($rebaser->liveState($liveEditConflicts, lockLive: true), $replaceLiveState);
 
-            throw_if($liveEditConflicts->hasConflicts(), LiveEditConflictException::class, $workspace, $lockedLiveId, $liveEditConflicts->conflicts());
+            throw_if($liveEditConflicts->hasConflicts() && ! $isAgreed, LiveEditConflictException::class, $workspace, $lockedLiveId, $liveEditConflicts->conflicts(), $liveEditConflicts->differences());
+
+            // Nothing conflicts, or the person agreed to replace what does: the draft now builds on current live.
+            $rebaser->followLiveOwners($workspace);
+
+            if ($lockedLiveId !== null) {
+                $workspace->base_version_id = $lockedLiveId;
+            }
 
             $workspace->status = WorkspaceStatusEnum::Publishing;
             $workspace->save();
@@ -149,8 +187,15 @@ class Publisher
                 $this->assertNoUrlCollisions($workspace);
             }
 
+            if ($makeLive && $currentLive instanceof Version) {
+                $this->keepWhatIsLive($currentLive);
+            }
+
             $manifest = [];
             $pendingRevisions = [];
+            $identity = new RecordIdentity($this->schema);
+            $switch = new SwitchLiveCopy($this->schema);
+            $switch->startPublishing($workspace->id);
 
             foreach ($this->registry::all() as $modelClass => $registeredDraftable) {
                 $modelInstance = new $modelClass;
@@ -183,40 +228,55 @@ class Publisher
 
                 foreach ($workspaceRows as $workspaceRow) {
                     $registeredDraftable->finalizeOnPublish($workspaceRow);
+                    $liveRow = null;
                     $beforePayload = null;
 
-                    if ($hasUuid && $workspaceRow->getAttribute('uuid') !== null) {
-                        $liveRowQuery = $modelClass::query()
-                            ->withoutGlobalScopes()
-                            ->where('workspace_id', 0)
-                            ->where('uuid', $workspaceRow->getAttribute('uuid'));
+                    if ($makeLive && UpdateLiveRow::handles($modelClass) && ($workspaceRow->getAttributes()['deleted_at'] ?? null) === null) {
+                        $liveRow = $identity->updatedBy($workspaceRow, lock: true);
+                    }
 
-                        if ($this->tableHasColumn($table, 'deleted_at')) {
-                            $liveRowQuery->whereNull('deleted_at');
-                        }
+                    if ($liveRow instanceof Model) {
+                        $liveId = RecordKeys::of($liveRow);
+                        $beforePayload = RecordPublishingRevisionAction::payloadFor($liveRow);
+                        new UpdateLiveRow($this->schema)->publish($workspaceRow, $liveRow);
+                        $publishedModelIds[$modelClass] = [...array_diff($publishedModelIds[$modelClass] ?? [], [RecordKeys::of($workspaceRow)]), $liveId];
+                        $replacedModelIds[$modelClass][] = $liveId;
+                        $pendingRevisions[] = [
+                            'revisionable_type' => $modelClass,
+                            'revisionable_id' => $liveId,
+                            'revisionable_uuid' => $this->revisionableUuidFor($liveRow),
+                            'before_payload' => $beforePayload,
+                            'after_payload' => $this->publishedPayloadFor($liveRow),
+                        ];
 
-                        $liveRow = $liveRowQuery->first();
+                        continue;
+                    }
+
+                    if ($hasUuid) {
+                        $liveRow = $identity->replacedBy($workspaceRow);
 
                         $beforePayload = $liveRow instanceof Model
                             ? RecordPublishingRevisionAction::payloadFor($liveRow)
                             : null;
 
-                        if ($makeLive) {
-                            $liveDeleteQuery = $modelClass::query()
-                                ->withoutGlobalScopes()
-                                ->where('workspace_id', 0)
-                                ->where('uuid', $workspaceRow->getAttribute('uuid'));
+                        if ($makeLive && $liveRow instanceof Model) {
+                            $switch->publish($workspaceRow, $liveRow);
 
-                            if ($this->tableHasColumn($table, 'deleted_at')) {
-                                $liveDeleteQuery->whereNull('deleted_at');
+                            if (($liveRow->getAttributes()['deleted_at'] ?? null) === null) {
+                                $modelClass::query()->withoutGlobalScopes()->whereKey($liveRow->getKey())->delete();
                             }
-
-                            $liveDeleteQuery->delete();
                         }
                     }
 
                     if (! $hasUuid && $registeredDraftable->naturalKey !== []) {
-                        $beforePayload = $this->replaceNaturalKeyCounterpart($workspaceRow, $registeredDraftable->naturalKey, $makeLive);
+                        [$liveRow, $beforePayload] = $this->replaceNaturalKeyCounterpart($workspaceRow, $registeredDraftable->naturalKey, $makeLive, $switch);
+                    }
+
+                    // Stored pages were recorded against the live row this publish replaces.
+                    $replacedId = $makeLive ? $liveRow?->getKey() : null;
+
+                    if (is_numeric($replacedId)) {
+                        $replacedModelIds[$modelClass][] = (int) $replacedId;
                     }
 
                     $pendingRevisions[] = [
@@ -242,26 +302,21 @@ class Publisher
                             ->where('shadowed_by_workspace_id', $workspace->id)
                             ->update(['shadowed_by_workspace_id' => 0]);
                     }
-
-                    $liveQuery = $modelClass::query()
-                        ->withoutGlobalScopes()
-                        ->where('workspace_id', 0);
-
-                    if ($this->tableHasColumn($table, 'deleted_at')) {
-                        $liveQuery->whereNull('deleted_at');
-                    }
-
-                    $liveIds = $liveQuery
-                        ->pluck($modelInstance->getKeyName())
-                        ->all();
-                } else {
-                    $liveIds = $workspaceRows
-                        ->pluck($modelInstance->getKeyName())
-                        ->all();
                 }
 
-                $manifest[$modelClass] = ManifestIds::encode($liveIds);
+                $manifest[$modelClass] = ManifestIds::encode($workspaceRows->modelKeys());
             }
+
+            $content = $switch->finish();
+
+            // Read once everything is settled: a page's publish also takes addresses off live, after the addresses had their turn.
+            if ($makeLive) {
+                foreach (array_keys($manifest) as $modelClass) {
+                    $manifest[$modelClass] = ManifestIds::encode($this->liveIds($modelClass));
+                }
+            }
+
+            $manifest = [...$manifest, ...$content];
 
             if ($makeLive) {
                 RecordPublishedPageVersionsAction::run(
@@ -312,14 +367,18 @@ class Publisher
             }
 
             return $newVersion;
-        });
+        };
+
+        // Two releases at the same moment can wait for each other. The database then ends one of them, and nothing of it is kept.
+        $version = $this->sayingOnlyWhatIsTrue($workspace, fn (): Version => RecordInUseException::unlessBusy(fn (): Version => DB::transaction($release), 'busy_publishing'));
 
         // Dispatch afterPublish event
         $dispatcher->afterPublish($workspace);
 
-        InvalidatePublishedWorkspaceFrontendCacheAction::run($publishedModelIds);
+        InvalidatePublishedWorkspaceFrontendCacheAction::run($publishedModelIds, array_merge_recursive($publishedModelIds, $replacedModelIds));
+        ClearStoredPagesForPublishedRowsAction::run($replacedModelIds, $publishedModelIds);
 
-        event(new WorkspaceStateChanged($workspace, $previousStatus, $workspace->status, WorkspaceTransitionEnum::Published->value, $publishedBy, $notes));
+        event(new WorkspaceStateChanged($workspace, $previousStatus, $workspace->status, WorkspaceTransitionEnum::Published->value, $publishedBy, $notes, $siteIds));
 
         return $version;
     }
@@ -361,7 +420,8 @@ class Publisher
 
         try {
             DB::transaction(function () use ($workspace, $bypassWindow, &$wouldPublish): void {
-                $this->publish($workspace, bypassWindow: $bypassWindow, bypassChecks: true);
+                // Nothing changes in the end, so nobody may be told that something did: stored pages would be cleared for nothing.
+                Model::withoutEvents(fn (): Version => $this->publish($workspace, bypassWindow: $bypassWindow, bypassChecks: true));
 
                 $wouldPublish = true;
 
@@ -422,6 +482,16 @@ class Publisher
                     ->orWhereColumn('live_urls.pageable_type', '!=', 'workspace_urls.pageable_type')
                     ->orWhereColumn('live_urls.pageable_id', '!=', 'workspace_urls.pageable_id');
             })
+            // The page itself: its live row is another one than the workspace's copy. An address it got since the copy was
+            // made is its own, and publishing replaces it.
+            ->whereNotExists(static fn (Builder $query): Builder => $query->from(TableName::resolve('pages') . ' as copies')
+                ->join(TableName::resolve('pages') . ' as live_pages', 'live_pages.uuid', '=', 'copies.uuid')
+                ->where('workspace_urls.pageable_type', (new Page)->getMorphClass())
+                ->whereColumn('live_urls.pageable_type', 'workspace_urls.pageable_type')
+                ->whereColumn('copies.id', 'workspace_urls.pageable_id')
+                ->where('copies.workspace_id', $workspace->id)
+                ->whereColumn('live_pages.id', 'live_urls.pageable_id')
+                ->where('live_pages.workspace_id', 0))
             ->distinct()
             ->get(['workspace_urls.site_id', 'workspace_urls.language_id', 'workspace_urls.url'])
             ->map(static fn (object $collision): array => [
@@ -455,6 +525,76 @@ class Publisher
         $highest = Version::query()->orderByDesc('number')->lockForUpdate()->toBase()->value('number');
 
         return ((int) $highest) + 1;
+    }
+
+    /**
+     * The database can also refuse something after the release was kept, such as work that waits for the commit. The
+     * release is live then, and saying that nothing was published would be untrue, so the database's own error goes on.
+     *
+     * @param  Closure(): Version  $release
+     */
+    private function sayingOnlyWhatIsTrue(Workspace $workspace, Closure $release): Version
+    {
+        $status = $workspace->status;
+        $publishedAt = $workspace->published_at;
+
+        try {
+            return $release();
+        } catch (RecordInUseException $recordInUseException) {
+            $failure = $recordInUseException->getPrevious();
+
+            if ($failure instanceof PDOException && $this->isPublishedInTheDatabase($workspace)) {
+                throw $failure;
+            }
+
+            // Nothing was kept, so the workspace in memory says so too, and whoever shows it next offers Publish again.
+            $workspace->forceFill(['status' => $status, 'published_at' => $publishedAt])->syncOriginalAttributes(['status', 'published_at']);
+
+            // The person is told in words, so without this nobody would learn how often it happens.
+            report($recordInUseException);
+
+            throw $recordInUseException;
+        }
+    }
+
+    private function isPublishedInTheDatabase(Workspace $workspace): bool
+    {
+        try {
+            return $workspace->fresh()?->status === WorkspaceStatusEnum::Published;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * The baseline release starts empty, and people add content on the live
+     * site between releases. Listing it all in the release being replaced is
+     * what lets a rollback to that release bring it back.
+     */
+    private function keepWhatIsLive(Version $currentLive): void
+    {
+        $manifest = $currentLive->manifest;
+
+        foreach (array_keys($this->registry::all()) as $modelClass) {
+            if ($this->tableHasColumn((new $modelClass)->getTable(), 'workspace_id')) {
+                $manifest[$modelClass] = ManifestIds::encode([...$currentLive->manifestIdsFor($modelClass), ...$this->liveIds($modelClass)]);
+            }
+        }
+
+        $currentLive->manifest = $manifest;
+    }
+
+    /**
+     * @param  class-string<Model>  $modelClass
+     * @return list<int>
+     */
+    private function liveIds(string $modelClass): array
+    {
+        $model = new $modelClass;
+
+        return RecordKeys::all($modelClass::query()->withoutGlobalScopes()->where('workspace_id', 0)
+            ->when($this->tableHasColumn($model->getTable(), 'deleted_at'), static fn ($query) => $query->whereNull('deleted_at'))
+            ->pluck($model->getKeyName()));
     }
 
     private function assertNoUrlCollisions(Workspace $workspace): void
@@ -496,12 +636,13 @@ class Publisher
      * unique key that includes workspace_id. The live row must leave that key
      * before the flip or the flip violates it, and a soft-deleted row still
      * holds the key, so it is removed outright. Its state is kept as the
-     * publish revision's before payload. Returns that payload.
+     * publish revision's before payload. Returns the replaced row and that
+     * payload.
      *
      * @param  list<string>  $naturalKey
-     * @return array<string, mixed>|null
+     * @return array{0: Model|null, 1: array<string, mixed>|null}
      */
-    private function replaceNaturalKeyCounterpart(Model $workspaceRow, array $naturalKey, bool $makeLive): ?array
+    private function replaceNaturalKeyCounterpart(Model $workspaceRow, array $naturalKey, bool $makeLive, SwitchLiveCopy $switch): array
     {
         $query = $workspaceRow::query()->withoutGlobalScopes()->where('workspace_id', 0);
 
@@ -515,12 +656,16 @@ class Publisher
         $beforePayload = $liveRow instanceof Model ? RecordPublishingRevisionAction::payloadFor($liveRow) : null;
 
         if ($makeLive) {
+            if ($liveRow instanceof Model) {
+                $switch->publish($workspaceRow, $liveRow);
+            }
+
             DB::table($workspaceRow->getTable())
                 ->whereIn($workspaceRow->getKeyName(), (clone $query)->pluck($workspaceRow->getKeyName()))
                 ->delete();
         }
 
-        return $beforePayload;
+        return [$liveRow, $beforePayload];
     }
 
     private function tableHasColumn(string $table, string $column): bool
@@ -531,6 +676,18 @@ class Publisher
     private function tableExists(string $table): bool
     {
         return $this->schema->hasTable($table);
+    }
+
+    /** Before the transaction, because it can mean copying files, and nobody should wait for those. */
+    private function finishCopies(Workspace $workspace): void
+    {
+        $references = new MoveRecordReferences($this->schema);
+
+        foreach ($this->registry::modelClasses() as $modelClass) {
+            if ($this->tableExists(new $modelClass()->getTable()) && $this->tableHasColumn(new $modelClass()->getTable(), 'workspace_id')) {
+                $modelClass::query()->withoutGlobalScopes()->where('workspace_id', $workspace->id)->get()->each($references->finishCopies(...));
+            }
+        }
     }
 
     /**

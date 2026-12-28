@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio;
 
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -13,6 +14,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class RebaseReport
 {
+    /** @var array<class-string<Model>, array<string, list<string>>> what differs, where that is known */
+    private array $differences = [];
+
     /**
      * @param  array<class-string<Model>, array<int, string>>  $conflicts
      *                                                                     Map of model class => list of uuids that conflict.
@@ -25,9 +29,11 @@ final class RebaseReport
 
     /**
      * @param  class-string<Model>  $modelClass
+     * @param  list<string>  $differs  see {@see WorkspaceForkRevisions::conflicts()}
      */
-    public function addConflict(string $modelClass, string $uuid): void
+    public function addConflict(string $modelClass, string $uuid, array $differs = []): void
     {
+        $this->differences[$modelClass][$uuid] = $differs;
         $this->conflicts[$modelClass] ??= [];
         if (! in_array($uuid, $this->conflicts[$modelClass], true)) {
             $this->conflicts[$modelClass][] = $uuid;
@@ -40,6 +46,12 @@ final class RebaseReport
     public function conflicts(): array
     {
         return $this->conflicts;
+    }
+
+    /** @return array<class-string<Model>, array<string, list<string>>> */
+    public function differences(): array
+    {
+        return $this->differences;
     }
 
     public function hasConflicts(): bool

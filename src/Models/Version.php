@@ -45,6 +45,15 @@ class Version extends Model
     /** @use HasFactory<Factory<static>> */
     use HasFactory;
 
+    /**
+     * Manifest key, beside the model classes, for the content rows each draft of the release brought itself. Only present
+     * when there are any.
+     */
+    public const string BROUGHT_WITH_DRAFT = '_brought_with_draft';
+
+    /** Manifest key for the content of each copy the release took off live, by its id, so that going back to it finds the same. */
+    public const string CONTENT_LEFT = '_content_left';
+
     protected $fillable = [
         'uuid',
         'number',
@@ -101,6 +110,12 @@ class Version extends Model
     public function manifestIdsFor(string $modelClass): array
     {
         return ManifestIds::decode($this->manifest[$modelClass] ?? []);
+    }
+
+    /** @return array<array-key, array<array-key, mixed>> what a publish or roll back noted under one of the content keys, by model class */
+    public function contentNotes(string $key): array
+    {
+        return array_filter(is_array($this->manifest[$key] ?? null) ? $this->manifest[$key] : [], is_array(...));
     }
 
     #[Override]

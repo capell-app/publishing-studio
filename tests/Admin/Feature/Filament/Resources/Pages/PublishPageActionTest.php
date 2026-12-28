@@ -6,12 +6,17 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Actions\Review\InstallPageReviewRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
+use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\WorkspaceContext;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -237,4 +242,113 @@ it('offers Submit for review, never a Publish that says Published, to someone wh
     throw_unless($editor instanceof EditPage, RuntimeException::class, 'Expected the page editor.');
 
     expect($editor->getAction('submitPageForReview')?->getColor())->toBe('primary');
+});
+
+it('quotes the advice setup wrote before a draft that still shows it is published', function (): void {
+    // Bug caught: Publish on a draft puts setup's advice to the owner in front of visitors without a word.
+    $page = Page::factory()->withTranslations()->create();
+    $advice = '<p>Give the best way to reach you first, whether that is a phone number or a form.</p>';
+    $page->translations()->firstOrFail()->update(['content' => $advice]);
+    $site = Site::query()->whereKey($page->site_id)->firstOrFail();
+    $site->forceFill(['meta' => [...$site->meta ?? [], 'guided_setup' => [
+        'page_uuids' => [$page->uuid],
+        'spec' => ['pages' => [['slug' => 'contact', 'sections' => [['content' => $advice]]]]],
+    ]]])->save();
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction('saveAsDraft', data: ['location' => 'new'])
+        ->assertHasNoActionErrors();
+    $draft = Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->where('workspace_id', '>', 0)->firstOrFail();
+    $workspace = Workspace::query()->whereKey($draft->getAttribute('workspace_id'))->firstOrFail();
+    $otherPage = Page::factory()->withTranslations()->create(['site_id' => $page->site_id])->refresh();
+    WorkspaceContext::set($workspace);
+
+    Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
+        ->mountAction('publish')
+        ->assertMountedActionModalSee('Give the best way to reach you first');
+
+    // Every page of the workspace goes live with the one that is open, so the other one is named.
+    $other = (new CopyOnWriteAction)->cloneForEdit($otherPage, $workspace);
+
+    Livewire::test(EditPage::class, ['record' => $other->getRouteKey()])
+        ->mountAction('publish')
+        ->assertMountedActionModalSee('These pages still show advice on what to write: ' . $page->name);
+});
+
+/** An approved draft of one page, opened by someone with only a page review role on its site. */
+function approvedPageDraftFor(string $role): Page
+{
+    $draft = draftInWorkspace(WorkspaceStatusEnum::Approved);
+    draftWorkspace($draft)->update(['kind' => WorkspaceKindEnum::SinglePageDraft]);
+    config(['permission.teams' => true]);
+    resolve(PermissionRegistrar::class)->teams = true;
+    InstallPageReviewRolesAction::run();
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    $user = User::factory()->createOne();
+    $user->assignRoleForSite(Site::query()->findOrFail($draft->site_id), $role);
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($draft->site_id);
+    test()->actingAs($user);
+    WorkspaceContext::set(draftWorkspace($draft));
+
+    return $draft;
+}
+
+function changeLivePageName(Page $draft, string $name): void
+{
+    DB::table($draft->getTable())->where('uuid', $draft->uuid)->where('workspace_id', 0)->update(['name' => $name]);
+}
+
+function livePageName(Page $draft): mixed
+{
+    return DB::table($draft->getTable())->where('uuid', $draft->uuid)->where('workspace_id', 0)->whereNull('deleted_at')->value('name');
+}
+
+it('lets a page reviewer, who cannot open Workspaces, choose to replace live changes on the page itself', function (): void {
+    $draft = approvedPageDraftFor(InstallPageReviewRolesAction::ROLE_REVIEWER);
+    changeLivePageName($draft, 'Corrected <b>name</b>');
+
+    expect(WorkspaceResource::canAccess())->toBeFalse();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
+        ->mountAction('publish')
+        ->assertMountedActionModalSee('This was changed on the live site after this draft was started')
+        ->assertMountedActionModalSee(__('capell-publishing-studio::workspace.live_edit_conflict.replace'))
+        ->callMountedAction()
+        ->assertHasActionErrors(['replace_live_changes']);
+
+    expect(livePageName($draft))->toBe('Corrected <b>name</b>');
+
+    $editor->setActionData(['replace_live_changes' => true])
+        ->callMountedAction()
+        ->assertHasNoActionErrors()
+        ->assertNotified(__('capell-admin::message.published_notification', ['page' => 'draft name']));
+
+    expect(livePageName($draft))->toBe('draft name');
+});
+
+it('publishes nothing from the page when live changes again after the choice was shown', function (): void {
+    $draft = approvedPageDraftFor(InstallPageReviewRolesAction::ROLE_REVIEWER);
+    changeLivePageName($draft, 'First correction');
+
+    $editor = Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])->mountAction('publish');
+    changeLivePageName($draft, 'Second correction');
+    $editor->setActionData(['replace_live_changes' => true])
+        ->callMountedAction()
+        ->assertNotified(__('capell-admin::workspace.notifications.publish_blocked'));
+
+    expect(livePageName($draft))->toBe('Second correction');
+});
+
+it('refuses the choice on the server when the publish permission was taken away while the window was open', function (): void {
+    $draft = approvedPageDraftFor(InstallPageReviewRolesAction::ROLE_REVIEWER);
+    changeLivePageName($draft, 'Corrected name');
+    $editor = Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])->mountAction('publish');
+
+    auth()->user()?->syncRoles([InstallPageReviewRolesAction::ROLE_CONTRIBUTOR]);
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    auth()->user()?->unsetRelation('roles')->unsetRelation('permissions');
+
+    $editor->setActionData(['replace_live_changes' => true])->callMountedAction();
+
+    expect(livePageName($draft))->toBe('Corrected name')
+        ->and(draftWorkspace($draft)->refresh()->status)->toBe(WorkspaceStatusEnum::Approved);
 });

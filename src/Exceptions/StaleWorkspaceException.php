@@ -8,9 +8,9 @@ use Capell\PublishingStudio\Models\Workspace;
 use RuntimeException;
 
 /**
- * Thrown when publish is attempted on a workspace whose `base_version_id` is
- * behind the current live version. The workspace must be rebased via the
- * {@see Rebaser} before it can publish.
+ * Thrown when another release goes live while a publish or a rollback is
+ * starting. Nothing was changed, and trying again starts from the new live
+ * version.
  */
 class StaleWorkspaceException extends RuntimeException
 {
@@ -20,16 +20,11 @@ class StaleWorkspaceException extends RuntimeException
     ) {
         $message = $workspace instanceof Workspace
             ? sprintf(
-                'Workspace #%d "%s" is based on version %d but live is now at version %d. Rebase before publishing.',
-                $workspace->id,
+                'Nothing was published. Version %d went live while "%s" was being published. Publish it again.',
+                $currentLiveVersionId,
                 $workspace->name,
-                (int) $workspace->base_version_id,
-                $currentLiveVersionId,
             )
-            : sprintf(
-                'Live version changed during rollback; expected previous live but found version %d. Retry the rollback.',
-                $currentLiveVersionId,
-            );
+            : (string) __('capell-publishing-studio::workspace.revisions.rollback_release_newer');
 
         parent::__construct($message);
     }

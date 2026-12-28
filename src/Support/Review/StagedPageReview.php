@@ -41,14 +41,6 @@ final class StagedPageReview
             ->first();
     }
 
-    /** Whether this is the page itself while a staged copy of it is in review. */
-    public static function isReviewedOnCopy(Page $page): bool
-    {
-        $workspaceId = $page->getAttributes()['workspace_id'] ?? 0;
-
-        return (! is_numeric($workspaceId) || (int) $workspaceId === 0) && self::copyInReview($page) instanceof Page;
-    }
-
     public static function approve(Page $page, AuthenticatedUser $actor): void
     {
         $workspace = self::workspaceInReview($page);

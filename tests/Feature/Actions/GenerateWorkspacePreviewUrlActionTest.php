@@ -152,6 +152,18 @@ it('persists a PreviewLink row and embeds its token in the signed URL', function
         ->and($rawLink?->token_hash)->toBe(hash('sha256', $link->token));
 });
 
+it('keeps the time a link was issued apart from the time it ends', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-10-25 10:00:00'));
+    $workspace = Workspace::factory()->create();
+
+    GenerateWorkspacePreviewUrlAction::run($workspace, ttlMinutes: 60);
+
+    $link = PreviewLink::query()->where('workspace_id', $workspace->id)->firstOrFail();
+
+    expect($link->issued_at->toDateTimeString())->toBe('2026-10-25 10:00:00')
+        ->and($link->expires_at->toDateTimeString())->toBe('2026-10-25 11:00:00');
+});
+
 it('stores encrypted preview tokens in a column wide enough for the cipher text', function (): void {
     expect(Schema::getColumnType('preview_links', 'token'))->toBe('text');
 });

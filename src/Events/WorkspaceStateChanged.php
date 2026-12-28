@@ -23,6 +23,7 @@ class WorkspaceStateChanged implements ShouldDispatchAfterCommit
     use Dispatchable;
     use SerializesModels;
 
+    /** @param  list<int>|null  $siteIds  the sites of its pages, when they have already left the workspace */
     public function __construct(
         public readonly Workspace $workspace,
         public readonly WorkspaceStatusEnum $previousStatus,
@@ -30,5 +31,6 @@ class WorkspaceStateChanged implements ShouldDispatchAfterCommit
         public readonly string $transition,
         public readonly ?Authenticatable $actor = null,
         public readonly ?string $notes = null,
+        public readonly ?array $siteIds = null,
     ) {}
 }

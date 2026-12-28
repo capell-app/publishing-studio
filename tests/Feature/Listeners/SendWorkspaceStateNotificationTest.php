@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
@@ -11,6 +14,7 @@ use Capell\PublishingStudio\Listeners\SendWorkspaceStateNotification;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Notifications\WorkspaceStateNotification;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
+use Capell\PublishingStudio\Publisher;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\Notification;
 
@@ -23,6 +27,7 @@ it('sends no workspace notifications while Publishing Studio is disabled, and re
     $actor = User::factory()->create();
     $reviewer = User::factory()->create();
     $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+
     $event = new WorkspaceStateChanged(
         Workspace::factory()->open()->create(),
         WorkspaceStatusEnum::Open,
@@ -204,22 +209,114 @@ it('renders non-submitted transitions with their transition-specific CTA', funct
     $reviewer = User::factory()->create();
     $workspace = Workspace::factory()->approved()->create(['name' => 'Q2 Launch']);
 
-    $approved = (new WorkspaceStateNotification(
+    $approved = new WorkspaceStateNotification(
         $workspace,
         WorkspaceTransitionEnum::Approved->value,
-    ))->toMail($reviewer);
+    )->toMail($reviewer);
 
-    $rejected = (new WorkspaceStateNotification(
+    $rejected = new WorkspaceStateNotification(
         $workspace,
         WorkspaceTransitionEnum::Rejected->value,
-    ))->toMail($reviewer);
+    )->toMail($reviewer);
 
-    $published = (new WorkspaceStateNotification(
+    $published = new WorkspaceStateNotification(
         $workspace,
         WorkspaceTransitionEnum::Published->value,
-    ))->toMail($reviewer);
+    )->toMail($reviewer);
 
     expect($approved->actionText)->toBe('Publish workspace')
         ->and($rejected->actionText)->toBe('Edit workspace')
         ->and($published->actionText)->toBe('View on live');
+});
+
+it("tells the people who hold Capell roles inside an application's own panel, and never by the application's roles", function (): void {
+    $actor = User::factory()->create();
+    $hostReviewer = User::factory()->create();
+    $hostReviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    config(['capell.install.mode' => 'embedded']);
+    [$author, $editor, $administrator] = User::factory()->count(3)->create();
+    resolve(UserAccess::class)->assignGlobally($author, 'author');
+    resolve(UserAccess::class)->assignGlobally($editor, 'editor');
+    resolve(UserAccess::class)->assignGlobally($administrator, 'administrator');
+    resolve(UserAccess::class)->assignGlobally($actor, 'editor');
+
+    $workspace = Workspace::factory()->open()->create();
+    Page::factory()->createOne(['workspace_id' => $workspace->getKey()]);
+    $tell = static function (WorkspaceTransitionEnum $transition) use ($workspace, $actor): void {
+        Notification::fake();
+        (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged($workspace, WorkspaceStatusEnum::Open, WorkspaceStatusEnum::InReview, $transition->value, $actor));
+    };
+
+    $tell(WorkspaceTransitionEnum::Submitted);
+    Notification::assertSentTo([$editor, $administrator], WorkspaceStateNotification::class);
+    Notification::assertNotSentTo([$author, $actor, $hostReviewer], WorkspaceStateNotification::class);
+
+    $tell(WorkspaceTransitionEnum::ChangesRequested);
+    Notification::assertSentTo($author, WorkspaceStateNotification::class);
+    Notification::assertNotSentTo([$editor, $administrator, $hostReviewer], WorkspaceStateNotification::class);
+});
+
+it("tells nobody in an application's own panel about a workspace of a site they do not work on", function (): void {
+    config(['capell.install.mode' => 'embedded']);
+    [$first, $second] = Site::factory()->count(2)->create()->all();
+    $access = resolve(UserAccess::class);
+    [$author, $editor, $elsewhere, $authorHere, $everywhere, $bystander] = User::factory()->count(6)->create();
+    $access->assignOnSite($author, $first, 'author');
+    $access->assignOnSite($editor, $first, 'editor');
+    $access->assignOnSite($elsewhere, $second, 'editor');
+    // An Editor there and an Author here does not review here.
+    $access->assignOnSite($authorHere, $first, 'author');
+    $access->assignOnSite($authorHere, $second, 'editor');
+    $access->assignGlobally($everywhere, 'administrator');
+
+    $tell = static function (Workspace $workspace) use ($author): void {
+        Notification::fake();
+        (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged($workspace, WorkspaceStatusEnum::Open, WorkspaceStatusEnum::InReview, WorkspaceTransitionEnum::Submitted->value, $author, 'A private note'));
+    };
+
+    $workspace = Workspace::factory()->open()->create();
+    Page::factory()->site($first)->createOne(['workspace_id' => $workspace->getKey()]);
+    $tell($workspace);
+    Notification::assertSentTo([$editor, $everywhere], WorkspaceStateNotification::class);
+    Notification::assertNotSentTo([$elsewhere, $authorHere, $author, $bystander], WorkspaceStateNotification::class);
+
+    // With a page on the second site as well, it is for people with a role on every site.
+    Page::factory()->site($second)->createOne(['workspace_id' => $workspace->getKey()]);
+    $tell($workspace);
+    Notification::assertSentTo($everywhere, WorkspaceStateNotification::class);
+    Notification::assertNotSentTo([$editor, $elsewhere, $authorHere], WorkspaceStateNotification::class);
+});
+
+it('tells the people of the site when its pages are published, and nobody of another site', function (): void {
+    config(['capell.install.mode' => 'embedded']);
+    [$first, $second] = Site::factory()->count(2)->create()->all();
+    $access = resolve(UserAccess::class);
+    [$publisher, $editor, $author, $elsewhere, $everywhere, $bystander] = User::factory()->count(6)->create();
+    $access->assignOnSite($publisher, $first, 'administrator');
+    $access->assignOnSite($editor, $first, 'editor');
+    $access->assignOnSite($author, $first, 'author');
+    $access->assignOnSite($elsewhere, $second, 'editor');
+    $access->assignGlobally($everywhere, 'administrator');
+
+    $publish = static function (Site ...$sites) use ($publisher): void {
+        $workspace = Workspace::factory()->approved()->create();
+
+        foreach ($sites as $site) {
+            Page::factory()->site($site)->createOne(['workspace_id' => $workspace->getKey()]);
+        }
+
+        Notification::fake();
+        (new Publisher)->publish($workspace, $publisher, bypassWindow: true, bypassChecks: true);
+        expect($workspace->pageSiteIds())->toBe([]);
+    };
+
+    $publish($first);
+    Notification::assertSentToTimes($editor, WorkspaceStateNotification::class, 1);
+    Notification::assertSentTo([$author, $everywhere], WorkspaceStateNotification::class);
+    Notification::assertNotSentTo([$publisher, $elsewhere, $bystander], WorkspaceStateNotification::class);
+
+    // With pages on both sites it is for people with a role on every site, as before it was published.
+    $publish($first, $second);
+    Notification::assertSentTo($everywhere, WorkspaceStateNotification::class);
+    Notification::assertNotSentTo([$editor, $author, $elsewhere, $bystander], WorkspaceStateNotification::class);
 });

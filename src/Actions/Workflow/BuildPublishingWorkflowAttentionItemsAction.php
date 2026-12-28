@@ -35,7 +35,7 @@ final class BuildPublishingWorkflowAttentionItemsAction implements ContributesWo
      */
     public function attentionItems(?Authenticatable $user = null): array
     {
-        if (! WorkspaceSchema::isReady()) {
+        if (! WorkspaceSchema::isShown()) {
             return [];
         }
 

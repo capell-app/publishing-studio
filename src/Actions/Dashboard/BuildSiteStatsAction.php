@@ -6,7 +6,6 @@ namespace Capell\PublishingStudio\Actions\Dashboard;
 
 use Capell\Admin\Data\Dashboard\SiteStatsData;
 use Capell\Core\Models\Page;
-use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
@@ -35,7 +34,7 @@ final class BuildSiteStatsAction
             ->count();
 
         $scheduledCount = Workspace::query()
-            ->where('status', WorkspaceStatusEnum::Scheduled->value)
+            ->stillScheduled()
             ->count();
 
         return new SiteStatsData(

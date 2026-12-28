@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Support;
 use Capell\Core\Support\TableName;
 use Capell\MigrationAssistant\Contracts\PageCollisionDetector;
 use Capell\MigrationAssistant\Data\PageReviewRow;
+use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -34,7 +35,9 @@ final class PublishingStudioPageUrlCollisionDetector implements PageCollisionDet
                 $query->where('language_id', $languageId);
             }
 
-            if ($hasWorkspaceId && (clone $query)->where('workspace_id', '!=', 0)->exists()) {
+            // A discarded draft keeps its rows, but no longer claims their addresses. Publishing checks
+            // addresses again, so a restored draft cannot take one that has gone live since.
+            if ($hasWorkspaceId && (clone $query)->where('workspace_id', '!=', 0)->whereNotIn('workspace_id', Workspace::onlyTrashed()->select('id'))->exists()) {
                 return [
                     PageReviewRow::COLLISION_URL_WORKSPACE,
                     [sprintf('URL "%s" is already claimed by another workspace.', $url)],

@@ -13,10 +13,8 @@ return [
         'submit_description' => 'Sendet diese Seite an eine Prüferin oder einen Prüfer. Sie können weiter bearbeiten, aber die Seite geht erst nach Freigabe und Veröffentlichung live.',
     ],
     'notifications' => [
-        'already_staged' => 'Für diese Seite warten bereits Änderungen auf Prüfung',
-        'already_staged_body' => 'Sie liegen in „:workspace“, das gerade geprüft wird oder für Sie nicht zugänglich ist. Öffnen Sie diese Änderungen oder bitten Sie eine Prüferin oder einen Prüfer, die Prüfung zuerst abzuschließen.',
-        'staged' => 'Änderungen zur Prüfung gespeichert',
-        'staged_body' => 'Besucher sehen die Seite weiterhin wie bisher. Bearbeiten Sie hier weiter und reichen Sie die Änderungen dann zur Prüfung ein.',
+        'in_another_workspace' => 'Diese Seite hat bereits Änderungen in einem anderen Arbeitsbereich',
+        'in_another_workspace_body' => 'Sie liegen in „:workspace“, und eine Seite kann nur in einem Arbeitsbereich gleichzeitig sein. Speichern Sie dort, oder veröffentlichen oder verwerfen Sie diese Änderungen zuerst. Ihre Eingaben sind noch hier.',
         'approved' => 'Seite freigegeben. Veröffentlichen Sie sie, wenn Sie bereit sind.',
         'changes_requested' => 'Änderungen angefordert. Die Autorin oder der Autor sieht Ihre Notiz.',
         'not_allowed' => 'Sie können das mit dieser Seite nicht tun. Bitten Sie jemanden, der sie veröffentlichen darf.',
@@ -28,6 +26,8 @@ return [
     'queue' => [
         'empty' => 'Keine Seiten warten auf Prüfung',
         'navigation' => 'Prüfwarteschlange für Seiten',
+        'other_description' => 'Öffnen Sie einen Eintrag, um ihn zu veröffentlichen oder zurückzugeben.',
+        'other_title' => 'Seiten und Artikel, die auf Prüfung warten',
         'subheading' => 'Seiten, die auf den Websites zur Prüfung eingereicht wurden, für die Sie veröffentlichen dürfen. Geben Sie eine Seite frei oder senden Sie sie mit einer Notiz zurück.',
         'submitted_at' => 'Eingereicht',
         'title' => 'Prüfwarteschlange für Seiten',

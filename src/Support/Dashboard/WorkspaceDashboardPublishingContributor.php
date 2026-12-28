@@ -28,7 +28,7 @@ final class WorkspaceDashboardPublishingContributor implements DashboardPublishi
     #[Override]
     public function buildForHorizon(Authenticatable $actor, ?int $siteId, ?string $language, int $horizonDays): array
     {
-        if (! WorkspaceSchema::isReady()) {
+        if (! WorkspaceSchema::isShown()) {
             return [];
         }
 

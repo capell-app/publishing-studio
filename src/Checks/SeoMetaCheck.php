@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Checks;
 
-use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\Workspace;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class SeoMetaCheck implements PublishCheck
 {
@@ -29,51 +26,11 @@ class SeoMetaCheck implements PublishCheck
 
     public function run(Workspace $workspace): PublishCheckResult
     {
-        $seoToolsResult = $this->runSeoSuiteProvider($workspace);
-
-        if ($seoToolsResult instanceof PublishCheckResult) {
-            return $seoToolsResult;
-        }
-
-        if (! Schema::hasColumn(TableName::resolve('pages'), 'meta_title') || ! Schema::hasColumn(TableName::resolve('pages'), 'meta_description')) {
-            return new PublishCheckResult(
-                identifier: $this->identifier(),
-                label: $this->label(),
-                severity: PublishCheckSeverity::Info,
-            );
-        }
-
-        $columns = ['id'];
-
-        if (Schema::hasColumn(TableName::resolve('pages'), 'slug')) {
-            $columns[] = 'slug';
-        }
-
-        $pages = DB::table(TableName::resolve('pages'))
-            ->where('workspace_id', $workspace->id)
-            ->whereRaw("(meta_title IS NULL OR meta_title = '' OR meta_description IS NULL OR meta_description = '')")
-            ->select($columns)
-            ->get();
-
-        if ($pages->isEmpty()) {
-            return new PublishCheckResult(
-                identifier: $this->identifier(),
-                label: $this->label(),
-                severity: PublishCheckSeverity::Info,
-            );
-        }
-
-        $messages = $pages->map(function (object $page): string {
-            $identifier = $page->slug ?? (string) $page->id;
-
-            return sprintf("Page '%s' is missing meta title or meta description.", $identifier);
-        })->all();
-
-        return new PublishCheckResult(
+        // Without SEO Suite nothing says which titles and descriptions a page needs.
+        return $this->runSeoSuiteProvider($workspace) ?? new PublishCheckResult(
             identifier: $this->identifier(),
             label: $this->label(),
-            severity: PublishCheckSeverity::Warn,
-            messages: $messages,
+            severity: PublishCheckSeverity::Info,
         );
     }
 
@@ -91,7 +48,8 @@ class SeoMetaCheck implements PublishCheck
 
         $report = $provider->forWorkspace($workspace);
         $messages = [];
-        $hasBlockingIssue = false;
+        $entityRefs = [];
+        $blocking = [];
         $hasWarningIssue = false;
 
         foreach ($report as $pageReport) {
@@ -119,7 +77,7 @@ class SeoMetaCheck implements PublishCheck
                 }
 
                 if ($mode === self::SEO_CHECK_MODE_BLOCKER) {
-                    $hasBlockingIssue = true;
+                    $blocking[] = count($messages);
                 } elseif ($mode === self::SEO_CHECK_MODE_WARNING) {
                     $hasWarningIssue = true;
                 }
@@ -129,11 +87,12 @@ class SeoMetaCheck implements PublishCheck
                     : 'SEO issue detected.';
 
                 $messages[] = sprintf("Page '%s': %s", $pageLabel, $message !== '' ? $message : 'SEO issue detected.');
+                $entityRefs[] = $this->pageReference($pageReport['page'] ?? null);
             }
         }
 
         $severity = match (true) {
-            $hasBlockingIssue => PublishCheckSeverity::Error,
+            $blocking !== [] => PublishCheckSeverity::Error,
             $hasWarningIssue => PublishCheckSeverity::Warn,
             default => PublishCheckSeverity::Info,
         };
@@ -143,7 +102,17 @@ class SeoMetaCheck implements PublishCheck
             label: $this->label(),
             severity: $severity,
             messages: $messages,
+            entityRefs: $entityRefs,
+            blocking: $blocking,
         );
+    }
+
+    /** @return array{model: string, uuid?: string} */
+    private function pageReference(mixed $page): array
+    {
+        $uuid = is_array($page) ? $page['uuid'] ?? null : null;
+
+        return is_string($uuid) && $uuid !== '' ? ['model' => 'Page', 'uuid' => $uuid] : ['model' => 'Page'];
     }
 
     private function pageLabel(mixed $page): string

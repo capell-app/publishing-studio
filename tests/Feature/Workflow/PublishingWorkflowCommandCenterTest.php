@@ -183,6 +183,16 @@ it('renders an empty workflow state when nothing needs attention', function (): 
         ->assertDontSee('Drafting');
 });
 
+it('names Publishing Studio on the overview, never the package behind it', function (): void {
+    $this->actingAs($this->createUserWithRole('super_admin'));
+    Workspace::factory()->inReview()->create();
+
+    livewire(PublishingWorkflowPage::class)
+        ->assertOk()
+        ->assertSee('Awaiting review')
+        ->assertDontSee('capell-app/publishing-studio');
+});
+
 it('publishes workflow attention items for the core dashboard entry point', function (): void {
     $user = $this->createUserWithRole('super_admin');
     Workspace::factory()->inReview()->create();

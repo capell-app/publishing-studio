@@ -63,6 +63,28 @@ final class ExampleReleaseWorkspaceItemContributorImplementation implements \Cap
 app()->bind(\Capell\PublishingStudio\Contracts\ReleaseWorkspaceItemContributor::class, ExampleReleaseWorkspaceItemContributorImplementation::class);
 ```
 
+<!-- example: contract Capell\PublishingStudio\Contracts\SettlesSettingsBetweenCopies -->
+
+```php
+<?php
+declare(strict_types=1);
+final class ExampleSettlesSettingsBetweenCopiesImplementation implements \Capell\PublishingStudio\Contracts\SettlesSettingsBetweenCopies
+{
+    public function settingsKey(): string
+    {
+        return 'example_setting';
+    }
+    public function settle(\Illuminate\Database\Eloquent\Model $incoming, \Illuminate\Database\Eloquent\Model $outgoing, bool $isRestore): mixed
+    {
+        // Keeps what the live copy says, whatever the draft or earlier release says.
+        return data_get($outgoing->getAttribute('meta'), $this->settingsKey());
+    }
+}
+
+app()->bind('example.settles-settings', ExampleSettlesSettingsBetweenCopiesImplementation::class);
+app()->tag(['example.settles-settings'], \Capell\PublishingStudio\Contracts\SettlesSettingsBetweenCopies::TAG);
+```
+
 <!-- example: contract Capell\PublishingStudio\Contracts\WorkspaceTableActionContributor -->
 
 ```php

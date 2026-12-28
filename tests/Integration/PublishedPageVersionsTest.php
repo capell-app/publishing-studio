@@ -18,6 +18,7 @@ use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\PageOwnedDraftableFixture;
+use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -144,6 +145,22 @@ it('records a version when a publish changes only a page-owned layout row', func
     } finally {
         Schema::dropIfExists('page_owned_draftable_fixtures');
     }
+});
+
+it('keeps the live words when a live page is restored while a workspace with a copy of them is open', function (): void {
+    $page = publishedVersionsPage('First words');
+    $history = resolve(RollbackService::class);
+    $first = $history->currentVersion((string) $page->uuid);
+    $words = Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $page)->where('language_id', Language::query()->where('code', 'en')->value('id'));
+    (clone $words)->toBase()->update(['title' => 'Live now']);
+    $workspace = Workspace::factory()->createOne();
+    resolve(CopyOnWriteAction::class)->cloneForEdit((clone $words)->sole()->fill(['title' => 'Staged words']), $workspace);
+
+    WorkspaceContext::runWith($workspace, static fn (): mixed => ApplyRollbackAction::run($page->refresh(), $first));
+
+    expect((clone $words)->pluck('title', 'workspace_id')->sortKeys()->all())->toBe([0 => 'Live now', $workspace->id => 'First words'])
+        // The words it replaced are kept as a version first.
+        ->and(data_get($history->targetStateAt((string) $page->uuid, $first + 1), 'translations.*.title'))->toContain('Staged words');
 });
 
 it('rolls the whole publish back when its page version cannot be recorded', function (): void {

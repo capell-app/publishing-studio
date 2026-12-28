@@ -148,7 +148,7 @@ it('restores covered and inherited translations through a complete release rollb
     }
 
     $revision = PublishingRevision::query()->where('version_id', $target->id)->where('revisionable_type', Page::class)->firstOrFail();
-    $publishedManifests = Version::query()->whereIn('id', [$target->id, $second->id])->pluck('manifest', 'id')->all();
+    $publishedManifests = Version::query()->whereIn('id', [$target->id, $second->id])->orderBy('id')->pluck('manifest', 'id')->all();
     $before = multilingualRollbackDatabaseSnapshot();
     $armed = $failLate;
     $wrappedVersions = DB::connection()->getQueryGrammar()->wrapTable((new Version)->getTable());
@@ -222,7 +222,7 @@ it('restores covered and inherited translations through a complete release rollb
     }
 
     expect(WorkspaceRegistry::modelClasses())->toBe($registered)
-        ->and(Version::query()->whereIn('id', [$target->id, $second->id])->pluck('manifest', 'id')->all())->toBe($publishedManifests);
+        ->and(Version::query()->whereIn('id', [$target->id, $second->id])->orderBy('id')->pluck('manifest', 'id')->all())->toBe($publishedManifests);
 })->with([
     'both languages covered' => [true, false],
     'French inherited' => [false, false],

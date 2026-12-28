@@ -9,7 +9,11 @@ use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Events\VersionRolledBack;
 use Capell\PublishingStudio\Exceptions\EntityNotInVersionException;
 use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\References\RecordLocks;
+use Capell\PublishingStudio\References\SwitchLiveCopy;
+use Capell\PublishingStudio\Support\RecordTree;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +71,15 @@ class EntityRollbackAction
             throw EntityNotInVersionException::missing($modelClass, $entityUuid, $targetVersion->id);
         }
 
-        $report = DB::transaction(function () use ($modelClass, $entityUuid, $targetRow, $targetVersion, $actor, $reason): EntityRollbackReport {
+        $locks = RecordLocks::forCopies($modelClass, $entityUuid);
+
+        $report = DB::transaction(function () use ($locks, $modelClass, $entityUuid, $targetRow, $targetVersion, $actor, $reason): EntityRollbackReport {
+            RecordTree::waitForTurn($modelClass);
+            // As a publish does, so the two wait for each other, and nobody saves items on the copy that is about to go.
+            Version::query()->where('is_live', true)->lockForUpdate()->value('id');
+            $locks->take();
+            $targetRow->refresh();
+
             $prototype = new $modelClass;
             $keyName = $prototype->getKeyName();
             $usesSoftDeletes = $this->usesSoftDeletes($prototype);
@@ -77,6 +89,9 @@ class EntityRollbackAction
                 ->where('workspace_id', 0)
                 ->where('uuid', $entityUuid)
                 ->where($keyName, '!=', $targetRow->getKey())
+                // Earlier releases left deleted copies, which are not the one to replace.
+                ->when($usesSoftDeletes, static fn (Builder $query): Builder => $query->orderByRaw('case when deleted_at is null then 0 else 1 end'))
+                ->orderByDesc($keyName)
                 ->first();
 
             if ($targetRow->getAttribute('workspace_id') === 0
@@ -87,7 +102,6 @@ class EntityRollbackAction
                     entityUuid: $entityUuid,
                     targetVersionId: $targetVersion->id,
                     restoredId: (int) $targetRow->getKey(),
-                    replacedId: null,
                     noOp: true,
                 );
             }
@@ -97,6 +111,10 @@ class EntityRollbackAction
                 : null;
 
             if ($currentLive instanceof Model) {
+                $switch = new SwitchLiveCopy;
+                $switch->restore($targetRow, [$currentLive], $targetVersion);
+                $switch->finish();
+
                 if ($usesSoftDeletes) {
                     $modelClass::query()
                         ->withoutGlobalScopes()
@@ -146,7 +164,6 @@ class EntityRollbackAction
             event(new VersionRolledBack(
                 version: $targetVersion,
                 rolledBackTo: $targetVersion,
-                previousLiveVersion: null,
                 actor: $actor,
                 reason: $reason,
             ));

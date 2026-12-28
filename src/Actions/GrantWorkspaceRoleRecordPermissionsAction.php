@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Enums\Install\InstallMode;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Permission\Models\Permission;
@@ -41,6 +42,11 @@ final class GrantWorkspaceRoleRecordPermissionsAction
 
     public function handle(?string $guardName = null): void
     {
+        // Inside an application's own panel the role tables are the application's, and Capell never writes to them.
+        if (InstallMode::isEmbedded()) {
+            return;
+        }
+
         $guard = $guardName ?? config()->string('auth.defaults.guard', 'web');
 
         $permissions = array_map(

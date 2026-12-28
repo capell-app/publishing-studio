@@ -7,12 +7,17 @@ namespace Capell\PublishingStudio\Models;
 use Capell\Core\Concerns\HasCapellTable;
 use Capell\Core\Models\Concerns\HasUserstamps;
 use Capell\Core\Models\Contracts\Userstampable;
+use Capell\Core\Models\Page;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Activity\LogOptions;
 use Capell\Core\Support\Activity\LogsActivity;
+use Capell\PublishingStudio\Actions\CopyContentToDraftsAction;
+use Capell\PublishingStudio\Actions\DiscardDraftContentAction;
 use Capell\PublishingStudio\Actions\ReleaseWorkspaceShadowsAction;
 use Capell\PublishingStudio\Data\WorkspaceSettingsData;
 use Capell\PublishingStudio\Database\Factories\WorkspaceFactory;
+use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
+use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
@@ -20,6 +25,7 @@ use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Exceptions\InvalidWorkspaceApprovalException;
+use Capell\PublishingStudio\Support\WorkspaceApprovers;
 use Capell\PublishingStudio\WorkspaceContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -65,6 +71,7 @@ use Override;
  * @property CarbonImmutable|null $deleted_at
  * @property-read Version|null $baseVersion
  * @property-read Version|null $publishedVersion
+ * @property-read SchedulerEvent|null $latestPublishEvent
  * @property-read Collection<int, WorkspaceApproval> $approvals
  * @property-read Collection<int, PublishingRevision> $publishingRevisions
  */
@@ -79,6 +86,9 @@ class Workspace extends Model implements Userstampable
     use HasUuids;
     use LogsActivity;
     use SoftDeletes;
+
+    /** The scheduler runs every minute and hands its work to a queue, so a publish may start a little late. */
+    private const int PUBLISH_GRACE_MINUTES = 5;
 
     protected $fillable = [
         'uuid',
@@ -142,37 +152,45 @@ class Workspace extends Model implements Userstampable
         return $this->hasMany(WorkspaceApproval::class);
     }
 
-    /**
-     * Workspaces whose current review round holds an approval from this user.
-     *
-     * @param  Builder<Workspace>  $query
-     * @return Builder<Workspace>
-     */
-    public function scopeApprovedInCurrentRoundBy(Builder $query, Authenticatable $user): Builder
-    {
-        $table = (new WorkspaceApproval)->getTable();
-        $workspaces = $this->getTable();
-
-        return $query->whereExists(function (QueryBuilder $approvals) use ($table, $workspaces, $user): void {
-            $approvals->selectRaw('1')
-                ->from($table, 'round_approvals')
-                ->whereColumn('round_approvals.workspace_id', $workspaces . '.id')
-                ->where('round_approvals.action', WorkspaceApprovalActionEnum::Approved->value)
-                ->where('round_approvals.actionable_type', $user instanceof Model ? $user->getMorphClass() : $user::class)
-                ->where('round_approvals.actionable_id', $user->getAuthIdentifier())
-                ->where('round_approvals.id', '>', function (QueryBuilder $query) use ($table, $workspaces): void {
-                    $query->selectRaw('coalesce(max(submissions.id), 0)')
-                        ->from($table, 'submissions')
-                        ->whereColumn('submissions.workspace_id', $workspaces . '.id')
-                        ->where('submissions.action', WorkspaceApprovalActionEnum::Submitted->value);
-                });
-        });
-    }
-
     /** @return HasOne<WorkspaceApproval, $this> */
     public function latestApproval(): HasOne
     {
         return $this->hasOne(WorkspaceApproval::class)->latestOfMany();
+    }
+
+    /** @return HasOne<SchedulerEvent, $this> */
+    public function latestPublishEvent(): HasOne
+    {
+        return $this->hasOne(SchedulerEvent::class)->ofMany(
+            ['id' => 'max'],
+            static fn (Builder $query): Builder => $query->where('event_type', SchedulerEventTypeEnum::Publish->value),
+        );
+    }
+
+    /**
+     * Whether the moment it was scheduled for has passed without it going
+     * live. A publish that waits for the release window or the embargo is
+     * still on its way, and so is one that is running or is only minutes late.
+     */
+    public function didNotGoLive(): bool
+    {
+        if ($this->status !== WorkspaceStatusEnum::Scheduled || $this->publish_at === null || $this->publish_at->isFuture()) {
+            return false;
+        }
+
+        return match ($this->latestPublishEvent?->state) {
+            SchedulerEventStateEnum::Failed, SchedulerEventStateEnum::SkippedStale => true,
+            SchedulerEventStateEnum::Executing, SchedulerEventStateEnum::SkippedEmbargo, SchedulerEventStateEnum::SkippedReleaseWindow => false,
+            default => $this->publish_at->lessThanOrEqualTo(CarbonImmutable::now()->subMinutes(self::PUBLISH_GRACE_MINUTES)),
+        };
+    }
+
+    /** The status as people read it: one that missed its moment is not called scheduled. */
+    public function statusLabel(): string
+    {
+        return $this->didNotGoLive()
+            ? (string) __('capell-publishing-studio::scheduler.did_not_run.label')
+            : (string) $this->status->getLabel();
     }
 
     public function isEditable(): bool
@@ -230,7 +248,8 @@ class Workspace extends Model implements Userstampable
             $locked = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
 
             throw_unless($locked->status === WorkspaceStatusEnum::InReview, InvalidWorkspaceApprovalException::notInReview($locked));
-            throw_if($locked->hasApprovedCurrentRound($user), InvalidWorkspaceApprovalException::alreadyApprovedThisRound($locked));
+            throw_if($locked->hasApprovedCurrentRound($user) && ! $locked->hasEnoughSignOffs(), InvalidWorkspaceApprovalException::alreadyApprovedThisRound($locked));
+            throw_if(WorkspaceApprovers::mustLeaveItToOthers($user, $locked), InvalidWorkspaceApprovalException::authorWhileOthersMayApprove($locked));
 
             $nextLevel = $locked->nextApprovalLevel();
 
@@ -260,9 +279,31 @@ class Workspace extends Model implements Userstampable
         }
     }
 
+    /** @return list<int> the sites its pages are on now */
+    public function pageSiteIds(): array
+    {
+        return array_values(Page::query()
+            ->withoutGlobalScopes()
+            ->where('workspace_id', $this->getKey())
+            ->whereNotNull('site_id')
+            ->distinct()
+            ->pluck('site_id')
+            ->map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0)
+            ->all());
+    }
+
     public function requiredApprovalLevels(): int
     {
-        return max(1, $this->settings->requiredApprovalLevels ?? 2);
+        return max(1, $this->settings->requiredApprovalLevels ?? WorkspaceSettingsData::DEFAULT_APPROVAL_LEVELS);
+    }
+
+    /**
+     * Whether the current review round has the sign-offs it needs. A workspace that waited for a second one under
+     * the earlier default of two can have them while it is still in review.
+     */
+    public function hasEnoughSignOffs(): bool
+    {
+        return $this->currentRoundApprovals()->count() >= $this->requiredApprovalLevels();
     }
 
     /** The approval level the next sign-off in the current review round would give. */
@@ -402,6 +443,12 @@ class Workspace extends Model implements Userstampable
             // A deleted workspace can never publish, so the live rows it was
             // shadowing are free for other drafts again.
             ReleaseWorkspaceShadowsAction::run($workspace);
+            DiscardDraftContentAction::run($workspace);
+        });
+
+        // Its drafts were left without the content they had copied, so they start again with what is live now.
+        static::restored(static function (Workspace $workspace): void {
+            CopyContentToDraftsAction::run($workspace);
         });
     }
 
@@ -419,6 +466,33 @@ class Workspace extends Model implements Userstampable
                     $workspace->base_version_id = $liveVersion->id;
                 }
             }
+        });
+    }
+
+    /**
+     * Workspaces whose current review round holds an approval from this user.
+     *
+     * @param  Builder<Workspace>  $query
+     * @return Builder<Workspace>
+     */
+    protected function scopeApprovedInCurrentRoundBy(Builder $query, Authenticatable $user): Builder
+    {
+        $table = (new WorkspaceApproval)->getTable();
+        $workspaces = $this->getTable();
+
+        return $query->whereExists(function (QueryBuilder $approvals) use ($table, $workspaces, $user): void {
+            $approvals->selectRaw('1')
+                ->from($table, 'round_approvals')
+                ->whereColumn('round_approvals.workspace_id', $workspaces . '.id')
+                ->where('round_approvals.action', WorkspaceApprovalActionEnum::Approved->value)
+                ->where('round_approvals.actionable_type', $user instanceof Model ? $user->getMorphClass() : $user::class)
+                ->where('round_approvals.actionable_id', $user->getAuthIdentifier())
+                ->where('round_approvals.id', '>', function (QueryBuilder $query) use ($table, $workspaces): void {
+                    $query->selectRaw('coalesce(max(submissions.id), 0)')
+                        ->from($table, 'submissions')
+                        ->whereColumn('submissions.workspace_id', $workspaces . '.id')
+                        ->where('submissions.action', WorkspaceApprovalActionEnum::Submitted->value);
+                });
         });
     }
 
@@ -447,6 +521,48 @@ class Workspace extends Model implements Userstampable
     protected function scopeApproved(Builder $query): Builder
     {
         return $query->where('status', WorkspaceStatusEnum::Approved->value);
+    }
+
+    /**
+     * The same question as {@see self::didNotGoLive()}, for a list.
+     *
+     * @param  Builder<Workspace>  $query
+     * @return Builder<Workspace>
+     */
+    protected function scopeWhichDidNotGoLive(Builder $query): Builder
+    {
+        return $query
+            ->where('status', WorkspaceStatusEnum::Scheduled->value)
+            ->where('publish_at', '<=', CarbonImmutable::now())
+            ->where(static function (Builder $missed): void {
+                $missed
+                    ->whereHas('latestPublishEvent', static fn (Builder $event): Builder => $event->whereIn('state', [
+                        SchedulerEventStateEnum::Failed->value,
+                        SchedulerEventStateEnum::SkippedStale->value,
+                    ]))
+                    ->orWhere(static function (Builder $late): void {
+                        $late
+                            ->where('publish_at', '<=', CarbonImmutable::now()->subMinutes(self::PUBLISH_GRACE_MINUTES))
+                            ->whereDoesntHave('latestPublishEvent', static fn (Builder $event): Builder => $event->whereIn('state', [
+                                SchedulerEventStateEnum::Executing->value,
+                                SchedulerEventStateEnum::SkippedEmbargo->value,
+                                SchedulerEventStateEnum::SkippedReleaseWindow->value,
+                            ]));
+                    });
+            });
+    }
+
+    /**
+     * Scheduled, and still going to be published.
+     *
+     * @param  Builder<Workspace>  $query
+     * @return Builder<Workspace>
+     */
+    protected function scopeStillScheduled(Builder $query): Builder
+    {
+        return $query
+            ->where('status', WorkspaceStatusEnum::Scheduled->value)
+            ->whereNotIn('id', self::query()->withTrashed()->select('id')->whichDidNotGoLive());
     }
 
     /**

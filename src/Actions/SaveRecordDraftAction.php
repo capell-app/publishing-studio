@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions;
 
 use Capell\PublishingStudio\Data\SavedRecordDraftData;
+use Capell\PublishingStudio\Exceptions\RecordInUseException;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\References\RecordLocks;
+use Capell\PublishingStudio\Support\DraftContent;
+use Capell\PublishingStudio\Support\RecordKeys;
+use Capell\PublishingStudio\Support\RecordTree;
 use Capell\PublishingStudio\Support\RecordUuidResolver;
 use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Capell\PublishingStudio\WorkspaceRegistry;
@@ -14,6 +19,7 @@ use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 use UnexpectedValueException;
 
 /** @method static SavedRecordDraftData run(Model $record, array<string, mixed> $data, AuthenticatedUser $user, ?Workspace $workspace = null, ?callable $saveRelationships = null) */
@@ -32,11 +38,28 @@ final class SaveRecordDraftAction
         ?Workspace $workspace = null,
         ?callable $saveRelationships = null,
     ): SavedRecordDraftData {
-        $workspace ??= CreateRecordDraftWorkspaceAction::run($record, $user);
+        $ownWorkspace = null;
+
+        if (! $workspace instanceof Workspace) {
+            $workspace = $ownWorkspace = CreateRecordDraftWorkspaceAction::run($record, $user);
+        }
 
         $forkedFromLive = (int) $record->getAttribute('workspace_id') === 0;
 
-        $draft = DB::transaction(function () use ($record, $data, $workspace, $saveRelationships, $forkedFromLive): Model {
+        // A new draft takes a place in the tree, and so does one that moves.
+        $takesPlace = $forkedFromLive || (array_key_exists('parent_id', $data) && RecordKeys::int($data['parent_id']) !== RecordKeys::int($record->getRawOriginal('parent_id')));
+
+        $save = function () use ($record, $data, $workspace, $saveRelationships, $forkedFromLive, $takesPlace): Model {
+            if ($takesPlace) {
+                RecordTree::waitForTurn($record::class);
+            }
+
+            RecordLocks::holdForDraft($record);
+
+            if ($forkedFromLive) {
+                RecordTree::takeOverParent($record);
+            }
+
             $draft = $this->resolveDraft($record, $workspace);
             $draft->fill($data);
             $draft->save();
@@ -45,7 +68,11 @@ final class SaveRecordDraftAction
             // live edits made afterwards. The first fork wins, so re-saving an
             // existing draft keeps the original baseline.
             if ($forkedFromLive) {
-                new WorkspaceForkRevisions()->recordFork($record, $workspace);
+                new WorkspaceForkRevisions()->recordFork($record, $workspace, $draft);
+
+                if ($draft->wasRecentlyCreated) {
+                    new DraftContent()->start($record, $draft, $workspace, array_key_exists('parent_id', $data) ? $data['parent_id'] : $record->getAttributes()['parent_id'] ?? null);
+                }
             }
 
             if ($saveRelationships !== null) {
@@ -60,7 +87,16 @@ final class SaveRecordDraftAction
             }
 
             return $draft;
-        });
+        };
+
+        try {
+            $draft = RecordInUseException::unlessBusy(static fn (): Model => DB::transaction($save));
+        } catch (Throwable $throwable) {
+            // Nothing is in it, and nobody asked for an empty workspace.
+            $ownWorkspace?->forceDelete();
+
+            throw $throwable;
+        }
 
         $userId = $user->getKey();
 

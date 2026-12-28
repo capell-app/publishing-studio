@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions;
 
+use Capell\Admin\Support\Publishing\SetupAdviceWarning;
+use Capell\PublishingStudio\Actions\ListPublishBlockersAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Exceptions\EmbargoActiveException;
+use Capell\PublishingStudio\Exceptions\LiveEditConflictException;
+use Capell\PublishingStudio\Exceptions\PublishBlockedByChecksException;
 use Capell\PublishingStudio\Exceptions\ReleaseWindowClosedException;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Exceptions\UrlCollisionException;
+use Capell\PublishingStudio\Filament\Concerns\AsksBeforeReplacingLiveChanges;
+use Capell\PublishingStudio\Filament\Concerns\ListsPublishBlockers;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
-use Capell\PublishingStudio\Rebaser;
-use Capell\PublishingStudio\RebaseReport;
 use Capell\PublishingStudio\ReleaseWindowGuard;
+use Capell\PublishingStudio\Support\WorkspaceSetupAdvice;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -24,10 +30,11 @@ use Override;
 
 class PublishAction extends Action
 {
-    /**
-     * @var array<int, array{collisions: array<int|string, mixed>, report: RebaseReport}>
-     */
-    private array $reportCache = [];
+    use AsksBeforeReplacingLiveChanges;
+    use ListsPublishBlockers;
+
+    /** @var array<int, array<int|string, mixed>> */
+    private array $collisionCache = [];
 
     #[Override]
     protected function setUp(): void
@@ -41,18 +48,21 @@ class PublishAction extends Action
             ->tooltip(__('capell-admin::workspace.actions.publish_tooltip'))
             ->authorize('publish')
             ->visible(fn (Workspace $record): bool => $record->status === WorkspaceStatusEnum::Approved)
-            ->modalDescription(fn (Workspace $record): string => $this->describeReport($record))
-            ->schema(function (): array {
+            ->modalDescription(fn (Workspace $record): string => SetupAdviceWarning::before(WorkspaceSetupAdvice::warning($record), $this->describeReport($record)))
+            ->schema(function (Workspace $record): array {
                 $guard = new ReleaseWindowGuard;
                 $user = Auth::user();
                 $canBypass = $user instanceof AuthenticatedUser
                     && $user->can(config('capell.publishing-studio.release_windows.bypass_permission', 'publish_outside_release_window'));
 
+                $conflictFields = $this->liveChangeFields($record);
+
                 if ($guard->isOpen() || ! $canBypass) {
-                    return [];
+                    return $conflictFields;
                 }
 
                 return [
+                    ...$conflictFields,
                     Checkbox::make('bypass_window')
                         ->label(__('capell-admin::workspace.publish.bypass_window'))
                         ->helperText($this->windowHelperText($guard))
@@ -68,12 +78,15 @@ class PublishAction extends Action
 
                 $publisher = new Publisher;
 
-                ['collisions' => $collisions, 'report' => $report] = $this->reportFor($record);
+                $collisions = $this->collisionsFor($record);
+                $replaceLiveState = $this->agreedLiveState($data);
+                // The window opened before live changed, so it never showed what the person would be agreeing to.
+                $wasNotAsked = $this->liveChanges($record)->hasConflicts() && $replaceLiveState === null;
 
-                if ($collisions !== [] || $report->hasConflicts()) {
+                if ($collisions !== [] || $wasNotAsked) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.publish_blocked'))
-                        ->body($this->describeReport($record))
+                        ->body(trim($this->describeReport($record) . ' ' . ($wasNotAsked ? __('capell-publishing-studio::workspace.live_edit_conflict.reopen') : '')))
                         ->danger()
                         ->send();
 
@@ -84,13 +97,33 @@ class PublishAction extends Action
                     && $user->can(config('capell.publishing-studio.release_windows.bypass_permission', 'publish_outside_release_window'));
 
                 try {
-                    $publisher->publish($record, $user, bypassWindow: $bypassWindow);
+                    $publisher->publish($record, $user, bypassWindow: $bypassWindow, replaceLiveState: $replaceLiveState);
                 } catch (ReleaseWindowClosedException $exception) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.publish_window_closed'))
                         ->body($exception->getMessage())
                         ->warning()
                         ->persistent()
+                        ->send();
+
+                    return;
+                } catch (PublishBlockedByChecksException $exception) {
+                    $this->notifyBlockers(
+                        (string) __('capell-publishing-studio::scheduler.blockers.not_published'),
+                        (string) __('capell-publishing-studio::scheduler.blockers.not_published_body'),
+                        ListPublishBlockersAction::run($record, $exception->checkResults),
+                    );
+
+                    return;
+                } catch (LiveEditConflictException $exception) {
+                    $this->notifyLiveChangedAgain($exception);
+
+                    return;
+                } catch (EmbargoActiveException $exception) {
+                    Notification::make()
+                        ->title(__('capell-admin::workspace.notifications.publish_failed'))
+                        ->body(__('capell-publishing-studio::workspace.publish_refused.embargo', ['time' => $exception->embargoUntil->isoFormat('LLL') . ' (' . $exception->embargoUntil->getTimezone()->getName() . ')']))
+                        ->danger()
                         ->send();
 
                     return;
@@ -128,22 +161,18 @@ class PublishAction extends Action
         ]);
     }
 
-    /**
-     * @return array{collisions: array<int|string, mixed>, report: RebaseReport}
-     */
-    private function reportFor(Workspace $workspace): array
+    /** @return array<int|string, mixed> */
+    private function collisionsFor(Workspace $workspace): array
     {
-        return $this->reportCache[$workspace->id] ??= [
-            'collisions' => (new Publisher)->detectUrlCollisions($workspace),
-            'report' => (new Rebaser)->analyse($workspace),
-        ];
+        return $this->collisionCache[$workspace->id] ??= (new Publisher)->detectUrlCollisions($workspace);
     }
 
     private function describeReport(Workspace $workspace): string
     {
-        ['collisions' => $collisions, 'report' => $report] = $this->reportFor($workspace);
+        $collisions = $this->collisionsFor($workspace);
+        $hasLiveChanges = $this->liveChanges($workspace)->hasConflicts();
 
-        if ($collisions === [] && ! $report->hasConflicts()) {
+        if ($collisions === [] && ! $hasLiveChanges) {
             return __('capell-admin::workspace.publish.ready');
         }
 
@@ -153,8 +182,8 @@ class PublishAction extends Action
             $messages[] = trans_choice('capell-admin::workspace.publish.url_collisions', count($collisions), ['count' => count($collisions)]);
         }
 
-        if ($report->hasConflicts()) {
-            $messages[] = trans_choice('capell-admin::workspace.publish.rebase_conflicts', $report->conflictCount(), ['count' => $report->conflictCount()]);
+        if ($hasLiveChanges) {
+            $messages[] = $this->describeLiveChanges($workspace);
         }
 
         return implode(' ', $messages);

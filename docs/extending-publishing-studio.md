@@ -8,13 +8,14 @@ Publishing Studio owns workspaces, drafts, previews, approvals, publish checks, 
 | ----------------------------- | --------------------------------------------------------------------------------- |
 | Make a model draftable        | `WorkspaceRegistry::register()`                                                   |
 | Add release workspace rows    | `ReleaseWorkspaceItemRegistry::register()` with `ReleaseWorkspaceItemContributor` |
+| Settle a page setting         | `SettlesSettingsBetweenCopies::TAG`                                               |
 | Add workspace table actions   | `WorkspaceTableActionContributor::TAG`                                            |
 | Extend page edit UI           | `PageEditExtender::TAG`                                                           |
 | Extend page table UI          | `PageTableExtender::TAG`                                                          |
 | Extend page export            | `PageExportExtender::TAG`                                                         |
 | Extend page resource pages    | `PageResourcePageExtender::TAG`                                                   |
 | Add publish checks            | `PublishCheckPipeline` / `PublishCheck` classes                                   |
-| Integrate Migration Assistant | bind `MigrationAssistantContextResolver`                                          |
+| Integrate Migration Assistant | binds `MigrationAssistantContextResolver` and `PageDraftCopier`                   |
 
 Core page, site, layout, language, media, translation, URL, and asset-relation models are registered by the package. Page-type models discovered later are also registered after Capell page types boot.
 

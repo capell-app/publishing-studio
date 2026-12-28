@@ -13,12 +13,12 @@ use Capell\Admin\Filament\ListKit\ListKitChart;
 use Capell\Admin\Filament\ListKit\ListKitTile;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
+use Capell\PublishingStudio\Filament\Concerns\HiddenWhileWorkspacesAreOff;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\CompareVersionPage;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages\ManagePublishingStudio;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Schemas\WorkspaceForm;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Tables\PublishingStudioTable;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Filament\Resources\Resource;
@@ -37,6 +37,7 @@ class WorkspaceResource extends Resource implements DeclaresListKit
     use HasNavigationBadge {
         getNavigationBadge as protected getConfiguredNavigationBadge;
     }
+    use HiddenWhileWorkspacesAreOff;
 
     protected static ?string $cluster = PublishingStudioCluster::class;
 
@@ -74,6 +75,7 @@ class WorkspaceResource extends Resource implements DeclaresListKit
                 'creator',
                 'editor',
                 'baseVersion',
+                'latestPublishEvent',
             ])
             ->whereIn('status', [
                 WorkspaceStatusEnum::Open->value,
@@ -107,12 +109,28 @@ class WorkspaceResource extends Resource implements DeclaresListKit
             ->query(static fn (Builder $query): Builder => $query->where('status', $status->value))
             ->filters(['status' => ['value' => $status->value]]);
 
-        return [
+        $stillScheduled = static fn (Builder $query): Builder => $query->whereIn('id', Workspace::query()->withTrashed()->select('id')->stillScheduled());
+        $didNotGoLive = static fn (Builder $query): Builder => $query->whereIn('id', Workspace::query()->withTrashed()->select('id')->whichDidNotGoLive());
+
+        $tiles = [
             $tile(WorkspaceStatusEnum::Open, 'heroicon-o-pencil-square', 'primary'),
             $tile(WorkspaceStatusEnum::InReview, 'heroicon-o-eye', 'warning'),
             $tile(WorkspaceStatusEnum::Approved, 'heroicon-o-check-badge', 'success'),
-            $tile(WorkspaceStatusEnum::Scheduled, 'heroicon-o-calendar', 'info'),
+            $tile(WorkspaceStatusEnum::Scheduled, 'heroicon-o-calendar', 'info')
+                ->query($stillScheduled),
         ];
+
+        // A tile that nearly always says nought would only take room from the others.
+        if (WorkspaceSchema::isReady() && $didNotGoLive(static::listKitQuery())->exists()) {
+            $tiles[] = ListKitTile::make(PublishingStudioTable::DID_NOT_GO_LIVE)
+                ->label((string) __('capell-publishing-studio::scheduler.did_not_run.label'))
+                ->icon('heroicon-o-exclamation-triangle')
+                ->color('danger')
+                ->query($didNotGoLive)
+                ->filters(['status' => ['value' => PublishingStudioTable::DID_NOT_GO_LIVE]]);
+        }
+
+        return $tiles;
     }
 
     #[Override]
@@ -130,13 +148,13 @@ class WorkspaceResource extends Resource implements DeclaresListKit
     #[Override]
     public static function canAccess(): bool
     {
-        return PublishingStudioSettings::workspacesEnabled() && WorkspaceSchema::isReady() && parent::canAccess();
+        return WorkspaceSchema::isWithinReach() && parent::canAccess();
     }
 
     #[Override]
     public static function canGloballySearch(): bool
     {
-        return WorkspaceSchema::isReady() && parent::canGloballySearch();
+        return WorkspaceSchema::isShown() && parent::canGloballySearch();
     }
 
     public static function getNavigationBadge(): ?string

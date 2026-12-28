@@ -73,10 +73,15 @@ final class RunDueSchedulerEventsAction
             ->where('scheduled_for', '<=', now())
             ->orderBy('scheduled_for')
             ->limit($limit)
-            ->get()
-            ->each(function (SchedulerEvent $event) use (&$processedCount): void {
-                ExecuteSchedulerEventAction::run($event);
-                $processedCount++;
+            ->pluck('id')
+            ->each(function (mixed $id) use (&$processedCount): void {
+                // Read one at a time: an event may be about a workspace that the one before it has just published.
+                $event = SchedulerEvent::query()->find($id);
+
+                if ($event instanceof SchedulerEvent) {
+                    ExecuteSchedulerEventAction::run($event);
+                    $processedCount++;
+                }
             });
 
         return $processedCount;

@@ -7,7 +7,6 @@ use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
-use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Exceptions\UrlCollisionException;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
@@ -146,7 +145,7 @@ it('saves without demoting live when makeLive is false', function (): void {
         ->and(Version::liveId())->toBe($originalLiveId);
 });
 
-it('refuses to publish a workspace that is behind the live version', function (): void {
+it('publishes a workspace that is behind the live version when none of its own records changed', function (): void {
     $workspace = Workspace::factory()->approved()->create([
         'base_version_id' => Version::liveId(),
     ]);
@@ -164,9 +163,11 @@ it('refuses to publish a workspace that is behind the live version', function ()
     $newerLive->is_live = true;
     $newerLive->save();
 
-    $publisher = new Publisher;
-    $publisher->publish($workspace);
-})->throws(StaleWorkspaceException::class);
+    $version = (new Publisher)->publish($workspace);
+
+    expect($version->is_live)->toBeTrue()
+        ->and($workspace->refresh()->base_version_id)->toBe($newerLive->id);
+});
 
 it('detects URL collisions before flipping draft rows to live', function (): void {
     $workspace = Workspace::factory()->approved()->create();

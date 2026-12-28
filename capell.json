@@ -47,6 +47,12 @@
     },
     "contributes": [
         {
+            "type": "permission",
+            "class": "Capell\\PublishingStudio\\Manifest\\PublishingStudioPermissionsContribution",
+            "permissions": [],
+            "resolver": "permissions"
+        },
+        {
             "type": "admin-page",
             "label": "Publishing Studio",
             "class": "Capell\\PublishingStudio\\Manifest\\PublishingWorkflowPageContribution",
@@ -119,6 +125,7 @@
             "type": "model",
             "class": "Capell\\PublishingStudio\\Manifest\\PublishingStudioModelsContribution",
             "modelClasses": [
+                "Capell\\PublishingStudio\\Models\\ApprovalRequest",
                 "Capell\\PublishingStudio\\Models\\PreviewLink",
                 "Capell\\PublishingStudio\\Models\\PublishingRevision",
                 "Capell\\PublishingStudio\\Models\\SchedulerDelivery",
@@ -158,12 +165,14 @@
             "commands": [
                 "capell:publishing-studio-install",
                 "capell:publishing-studio:load-test",
-                "capell:publishing-studio:prune"
+                "capell:publishing-studio:prune",
+                "capell:publishing-studio:repair-copies"
             ],
             "commandClasses": [
                 "Capell\\PublishingStudio\\Console\\Commands\\InstallCommand",
                 "Capell\\PublishingStudio\\Console\\Commands\\LoadTestPublishingStudioCommand",
-                "Capell\\PublishingStudio\\Console\\Commands\\PruneAbandonedPublishingStudioCommand"
+                "Capell\\PublishingStudio\\Console\\Commands\\PruneAbandonedPublishingStudioCommand",
+                "Capell\\PublishingStudio\\Console\\Commands\\RepairRecordCopiesCommand"
             ]
         },
         {
@@ -212,7 +221,8 @@
                 "2026_11_14_120000_remove_workspace_review_assignments",
                 "2026_12_03_120000_drop_stale_preview_link_token_unique_index",
                 "2026_12_06_000001_shorten_prefixed_publishing_studio_index_names",
-                "2026_12_12_000001_convert_publishing_studio_timestamp_columns_to_datetime"
+                "2026_12_12_000001_convert_publishing_studio_timestamp_columns_to_datetime",
+                "2026_12_26_120000_create_publishing_approval_requests_table"
             ]
         },
         {
@@ -231,6 +241,7 @@
         "settings": true,
         "requiredTables": [
             "preview_links",
+            "publishing_approval_requests",
             "publishing_revisions",
             "publishing_scheduler_deliveries",
             "publishing_scheduler_events",
@@ -248,7 +259,8 @@
         "demo": null,
         "doctor": null,
         "loadTest": "capell:publishing-studio:load-test",
-        "prune": "capell:publishing-studio:prune"
+        "prune": "capell:publishing-studio:prune",
+        "repairCopies": "capell:publishing-studio:repair-copies"
     },
     "actions": {
         "buildContentSchedulerEvents": "Capell\\PublishingStudio\\Actions\\DashboardReports\\BuildContentSchedulerEventsAction",
@@ -404,7 +416,7 @@
             },
             {
                 "question": "What can stop a release from going out?",
-                "answer": "Broken internal links stop it. Missing alt text or SEO details only warn, except that with SEO Checks installed a critical SEO problem stops it too."
+                "answer": "A missing approval, an address that a live page already uses and, with SEO Checks installed, a critical SEO problem. Broken internal links, missing alt text or missing SEO details only warn."
             },
             {
                 "question": "Can a client see a draft without logging in?",

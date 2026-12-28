@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use Capell\PublishingStudio\Data\Dashboard\MergeHistoryEntryData;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeHistoryData;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceMergeHistoryFilamentWidget as WorkspaceMergeHistoryWidget;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\Tests\Support\LaravelDefaultCache;
 use Illuminate\Support\Facades\Cache;
 use Spatie\LaravelData\DataCollection;
 
@@ -17,41 +19,40 @@ it('caches workspace merge history query result', function (): void {
     $widget = new WorkspaceMergeHistoryWidget;
 
     // Clear cache to ensure fresh state
-    Cache::forget('dashboard:workspace-merge-history');
+    Cache::forget('dashboard:workspace-merge-history-entries');
 
     // First call should execute the action and cache
     $firstResult = $widget->data();
     expect($firstResult)->toBeInstanceOf(WorkspaceMergeHistoryData::class);
 
     // Verify cache was set
-    $cachedResult = Cache::get('dashboard:workspace-merge-history');
-    expect($cachedResult)->toBeInstanceOf(WorkspaceMergeHistoryData::class);
+    $cachedResult = Cache::get('dashboard:workspace-merge-history-entries');
+    expect($cachedResult)->toBeArray();
 
     // Second call should return cached result
     $secondResult = $widget->data();
-    expect($secondResult)->toEqual($firstResult);
+    expect($secondResult->toArray())->toEqual($firstResult->toArray());
 });
 
 it('widget cache key is correct', function (): void {
     $widget = new WorkspaceMergeHistoryWidget;
     $widget->data();
     // Trigger caching
-    $cached = Cache::get('dashboard:workspace-merge-history');
+    $cached = Cache::get('dashboard:workspace-merge-history-entries');
     expect($cached)->not->toBeNull();
-    expect($cached)->toBeInstanceOf(WorkspaceMergeHistoryData::class);
+    expect($cached)->toBeArray();
 });
 
 it('allows clearing cache for widget', function (): void {
     $widget = new WorkspaceMergeHistoryWidget;
 
     // Cache a result
-    $data = $widget->data();
-    Cache::put('dashboard:workspace-merge-history', $data, 300);
-    expect(Cache::has('dashboard:workspace-merge-history'))->toBeTrue();
+    $widget->data();
+    expect(Cache::has('dashboard:workspace-merge-history-entries'))->toBeTrue();
 
     // Clear the cache
-    $widget->clearCacheForWidget('dashboard:workspace-merge-history');
-    expect(Cache::has('dashboard:workspace-merge-history'))->toBeFalse();
+    $widget->clearCacheForWidget('dashboard:workspace-merge-history-entries');
+    expect(Cache::has('dashboard:workspace-merge-history-entries'))->toBeFalse();
 });
 
 it('optimizes queries using withCount for page count', function (): void {
@@ -69,4 +70,14 @@ it('optimizes queries using withCount for page count', function (): void {
 
         expect($entry->pageCount)->toBeInt();
     }
+});
+
+it('shows the history again from a cache that keeps no objects', function (): void {
+    LaravelDefaultCache::use();
+    Workspace::factory()->create(['name' => 'Spring campaign', 'status' => WorkspaceStatusEnum::Published, 'published_at' => now()]);
+
+    $first = (new WorkspaceMergeHistoryWidget)->data();
+
+    expect($first->entries->toCollection()->pluck('name')->all())->toBe(['Spring campaign'])
+        ->and((new WorkspaceMergeHistoryWidget)->data())->toEqual($first);
 });

@@ -29,7 +29,7 @@ final class WorkspaceDashboardActivityContributor implements DashboardActivityCo
     #[Override]
     public function build(Authenticatable $actor, ?int $siteId, ?string $language, int $limit, array $retainedKeys = []): array
     {
-        if (! WorkspaceSchema::isReady() || ! WorkspaceSchema::hasTable((new WorkspaceApproval)->getTable()) || ($limit <= 0 && $retainedKeys === [])) {
+        if (! WorkspaceSchema::isShown() || ! WorkspaceSchema::hasTable((new WorkspaceApproval)->getTable()) || ($limit <= 0 && $retainedKeys === [])) {
             return [];
         }
 

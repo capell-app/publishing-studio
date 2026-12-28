@@ -10,7 +10,8 @@ use RuntimeException;
 /**
  * An approval that would not be a fresh, independent sign-off of the content
  * currently under review: the workspace is not in review, the approver already
- * signed off this round, or the caller named a level out of turn.
+ * signed off this round or wrote the content while somebody else may approve
+ * it, or the caller named a level out of turn.
  */
 class InvalidWorkspaceApprovalException extends RuntimeException
 {
@@ -27,6 +28,14 @@ class InvalidWorkspaceApprovalException extends RuntimeException
     {
         return new self(sprintf(
             'This approver has already signed off workspace #%d in the current review round; another reviewer must give the next level.',
+            $workspace->id,
+        ));
+    }
+
+    public static function authorWhileOthersMayApprove(Workspace $workspace): self
+    {
+        return new self(sprintf(
+            'The author of workspace #%d cannot sign it off while somebody else may; another reviewer must do it.',
             $workspace->id,
         ));
     }

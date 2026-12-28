@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleEditorialCalendarEventsAction;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
 use Capell\PublishingStudio\Filament\Pages\Tables\ScheduledPublishingTable;
 use Capell\PublishingStudio\Filament\Widgets\ContentSchedulerCalendarFilamentWidget;
 use Capell\PublishingStudio\Filament\Widgets\ContentSchedulerOverviewFilamentWidget;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Pages\Page;
@@ -25,8 +26,10 @@ use Override;
 
 class ScheduledPublishingPage extends Page implements HasActions, HasTable
 {
+    use HasCapellPageShield {
+        canAccess as rolesAllowThisPage;
+    }
     use HasNavigationBadge;
-    use HasPageShield;
     use InteractsWithActions;
     use InteractsWithTable;
 
@@ -47,6 +50,12 @@ class ScheduledPublishingPage extends Page implements HasActions, HasTable
     protected string $view = 'capell-admin::components.pages.table';
 
     protected static ?int $navigationSort = 1;
+
+    #[Override]
+    public static function canAccess(): bool
+    {
+        return PublishingStudioSettings::workspacesEnabled() && static::rolesAllowThisPage();
+    }
 
     #[Override]
     public static function getNavigationLabel(): string

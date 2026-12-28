@@ -8,12 +8,16 @@ use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\ComparePublishingRevisionAction;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
+use Capell\PublishingStudio\Actions\SaveRecordDraftAction;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Resources\Pages\Pages\PageVersionHistoryPage;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Dom\HTMLDocument;
 use Filament\Actions\Action;
@@ -432,3 +436,31 @@ test('page history discloses and performs a rollback of the entire release inclu
         }
     }
 });
+
+test('undoes the first release of a page, keeping what was live before it, or says why it cannot', function (bool $recorded): void {
+    config()->set('capell.publishing-studio.release_windows.enabled', false);
+    $page = Page::factory()->create(['name' => 'As it was']);
+    $untouched = Page::factory()->create(['name' => 'Never released']);
+    $saved = SaveRecordDraftAction::run($page, ['name' => 'Changed'], User::factory()->create());
+    $saved->workspace->update(['status' => WorkspaceStatusEnum::Approved]);
+    resolve(Publisher::class)->publish($saved->workspace->refresh(), bypassChecks: true);
+
+    if (! $recorded) {
+        // A site whose first release was published by an older version.
+        Version::query()->whereNull('source_workspace_id')->update(['manifest' => '[]']);
+    }
+
+    $final = __('capell-publishing-studio::workspace.revisions.first_release_final');
+    $history = livewire(PageVersionHistoryPage::class, ['record' => $saved->record->getRouteKey()]);
+    $live = static fn (): array => Page::query()->withoutGlobalScopes()->where('workspace_id', 0)->whereNull('deleted_at')->pluck('name', 'id')->all();
+
+    if (! $recorded) {
+        $history->assertSee($final)->assertActionHidden('rollbackRelease')->assertActionHidden('undoRelease');
+
+        return;
+    }
+
+    $history->assertDontSee($final)->assertSee('Undo this release')->assertActionHidden('rollbackRelease')->callAction('undoRelease')->assertHasNoActionErrors()
+        ->assertDontSee(__('capell-publishing-studio::workspace.revisions.first_release'));
+    expect($live())->toEqual([$page->id => 'As it was', $untouched->id => 'Never released']);
+})->with(['recorded' => [true], 'not recorded' => [false]]);

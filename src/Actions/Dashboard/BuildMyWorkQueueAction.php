@@ -11,9 +11,9 @@ use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
+use Capell\PublishingStudio\Support\WorkspaceApprovers;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\LaravelData\DataCollection;
@@ -89,7 +89,7 @@ final class BuildMyWorkQueueAction
             ->where('status', WorkspaceStatusEnum::InReview)
             ->whereNotIn('id', Workspace::query()->select('id')->approvedInCurrentRoundBy($user))
             ->get()
-            ->filter(fn (Workspace $workspace): bool => Gate::forUser($user)->allows('approve', $workspace))
+            ->filter(fn (Workspace $workspace): bool => WorkspaceApprovers::mayApprove($user, $workspace))
             ->pluck('id')
             ->unique();
 

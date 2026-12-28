@@ -297,7 +297,8 @@ class WorkspaceDiffService
 
     private function attribute(Model $model, string $key): ?string
     {
-        $value = $model->getAttribute($key);
+        // Not every row in a workspace has the column: a page address has no uuid.
+        $value = $model->getAttributes()[$key] ?? null;
 
         return $value === null ? null : (string) $value;
     }

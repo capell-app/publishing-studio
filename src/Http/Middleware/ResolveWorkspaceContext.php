@@ -7,7 +7,6 @@ namespace Capell\PublishingStudio\Http\Middleware;
 use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\WorkspaceContext;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -25,10 +24,8 @@ use Throwable;
  *     mechanism for shareable previews. Drops a short-lived cookie so the
  *     preview survives navigation.
  *  2. Existing `cms_workspace` cookie (previously issued by the same signed
- *     flow or by the admin panel's switcher).
- *  3. Authenticated admin session attribute `cms_workspace_id` (the
- *     Filament switcher sets this).
- *  4. None → context remains live.
+ *     flow).
+ *  3. None → context remains live.
  *
  * Any permissions check is the responsibility of the gate / policy layer —
  * this middleware only resolves the identifier.
@@ -42,8 +39,6 @@ final class ResolveWorkspaceContext
     public const string COOKIE_NAME = 'cms_workspace';
 
     public const int COOKIE_TTL_MINUTES = 240;
-
-    public const string SESSION_KEY = 'cms_workspace_id';
 
     public const string REQUEST_ATTRIBUTE = 'publishing_studio.preview_workspace';
 
@@ -177,11 +172,6 @@ final class ResolveWorkspaceContext
 
     private function resolve(Request $request): ?Workspace
     {
-        // While workspaces and approvals are off, every request sees the live site.
-        if (! PublishingStudioSettings::workspacesEnabled()) {
-            return null;
-        }
-
         if ($request->hasValidSignature()) {
             $uuid = $request->query(self::QUERY_PARAM);
             if (is_string($uuid) && $uuid !== '') {
@@ -232,32 +222,12 @@ final class ResolveWorkspaceContext
             }
         }
 
-        $cookieWorkspace = $this->workspaceFromVerifiedCookie($request);
-        if ($cookieWorkspace instanceof Workspace) {
-            return $cookieWorkspace;
-        }
-
-        if ($request->hasSession()) {
-            $sessionId = $request->session()->get(self::SESSION_KEY);
-            if (is_int($sessionId) || (is_string($sessionId) && ctype_digit($sessionId))) {
-                $workspace = Workspace::query()->find((int) $sessionId);
-                if ($workspace instanceof Workspace && $workspace->isPreviewable() && $this->userMayResolve($request, $workspace)) {
-                    return $workspace;
-                }
-
-                if ($workspace instanceof Workspace && ! $workspace->isPreviewable()) {
-                    // The switcher still points at a workspace that has ended; forget it.
-                    $request->session()->forget(self::SESSION_KEY);
-                }
-            }
-        }
-
-        return null;
+        return $this->workspaceFromVerifiedCookie($request);
     }
 
     /**
      * Authenticated users must have permission to view the workspace
-     * before a stored cookie/session context is trusted — this prevents
+     * before a stored cookie is trusted — this prevents
      * a user whose workspace access was revoked from continuing to
      * operate under that context. Guests are allowed through so that
      * the server-issued signed-preview cookie flow continues to work.

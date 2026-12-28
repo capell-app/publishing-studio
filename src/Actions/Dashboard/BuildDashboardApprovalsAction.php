@@ -9,6 +9,7 @@ use Capell\Admin\Data\Dashboard\DashboardApprovalItemData;
 use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Support\Dashboard\DashboardDeadline;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
@@ -20,6 +21,7 @@ use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardUrl;
 use Capell\PublishingStudio\Support\Dashboard\WorkspacePageLanguages;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
+use Capell\PublishingStudio\Support\WorkspaceApprovers;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +42,7 @@ final class BuildDashboardApprovalsAction
         if (! WorkspaceSchema::isReady() || ! Schema::hasTable((new WorkspaceApproval)->getTable())) {
             return new DashboardApprovalsData(false, false, false, 0, 0, null, []);
         }
+
         $items = [];
         $assigned = 0;
         $team = 0;
@@ -57,6 +60,7 @@ final class BuildDashboardApprovalsAction
             $canReview = $canReview || $data->canReview;
             $hasReviewed = $hasReviewed || $data->hasReviewed;
         }
+
         usort($items, static fn (DashboardApprovalItemData $left, DashboardApprovalItemData $right): int => [
             DashboardDeadline::timestamp($left->deadline), $left->submittedAt ?? '', $left->pageId,
         ] <=> [
@@ -90,7 +94,7 @@ final class BuildDashboardApprovalsAction
         }
 
         if (! $actor instanceof Model
-            || ! Gate::forUser($actor)->allows(PublishingStudioPermission::ApproveWorkspace->value)
+            || ! CapellAbility::allowsFor($actor, PublishingStudioPermission::ApproveWorkspace->value)
             || ! Gate::forUser($actor)->allows('viewAny', Workspace::class)
             || ! Gate::forUser($actor)->allows('viewAny', Page::class)) {
             return new DashboardApprovalsData(true, false, false, 0, 0, null, []);
@@ -111,12 +115,13 @@ final class BuildDashboardApprovalsAction
             ->orderBy('submitted_at')
             ->orderBy('id')
             ->get()->filter(fn (Workspace $workspace): bool => Gate::forUser($actor)->allows('view', $workspace)
-                && (Gate::forUser($actor)->allows('approve', $workspace) || $workspace->hasApprovedCurrentRound($actor)))->keyBy('id');
+                && (WorkspaceApprovers::mayApprove($actor, $workspace) || $workspace->hasApprovedCurrentRound($actor)))->keyBy('id');
 
         $actorId = $actor->getAuthIdentifier();
         if (! is_int($actorId) && ! is_string($actorId)) {
             return new DashboardApprovalsData(true, false, false, 0, 0, null, []);
         }
+
         $items = [];
         $assignedCount = 0;
         $teamCount = 0;
@@ -128,20 +133,25 @@ final class BuildDashboardApprovalsAction
             $matching = resolve(WorkspacePageLanguages::class)->matchingAcrossWorkspaces($pages, $workspaces, $language);
             $pages = $pages->whereIn('id', $matching);
         }
+
         foreach ($pages as $page) {
             if (! $page->site instanceof Site) {
                 continue;
             }
+
             if (! Gate::forUser($actor)->allows('view', $page)) {
                 continue;
             }
+
             $workspace = $workspaces->get($page->workspace_id);
             if (! $workspace instanceof Workspace) {
                 continue;
             }
+
             if (isset($seenWorkspaces[$workspace->id])) {
                 continue;
             }
+
             $seenWorkspaces[$workspace->id] = true;
             // Awaiting this reviewer's sign-off; the rest are in review but already signed off by them.
             $direct = ! $workspace->hasApprovedCurrentRound($actor);
@@ -150,6 +160,7 @@ final class BuildDashboardApprovalsAction
 
                 continue;
             }
+
             $assignedCount++;
             $timezone = resolve(ResolveDashboardSiteTimezoneAction::class)->handle($page->site);
             $name = $workspace->creator?->getAttribute('name');

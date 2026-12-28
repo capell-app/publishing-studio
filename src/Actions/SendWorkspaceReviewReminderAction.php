@@ -11,11 +11,11 @@ use Capell\PublishingStudio\Models\SchedulerDelivery;
 use Capell\PublishingStudio\Models\SchedulerEvent;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Notifications\WorkspaceReviewReminderNotification;
+use Capell\PublishingStudio\Support\WorkspaceApprovers;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -104,7 +104,7 @@ final class SendWorkspaceReviewReminderAction
         foreach ($query->get() as $user) {
             if ($user instanceof Model && $user instanceof Authenticatable
                 && ! $workspace->hasApprovedCurrentRound($user)
-                && Gate::forUser($user)->allows('approve', $workspace)) {
+                && WorkspaceApprovers::mayApprove($user, $workspace)) {
                 $reviewers[] = $user;
             }
         }

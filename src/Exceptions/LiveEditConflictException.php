@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Exceptions;
 
+use Capell\PublishingStudio\Actions\DescribeLiveEditConflictsAction;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,19 +20,22 @@ final class LiveEditConflictException extends StaleWorkspaceException
 {
     /**
      * @param  array<class-string<Model>, list<string>>  $conflicts
+     * @param  array<class-string<Model>, array<string, list<string>>>  $differences  what differs, where that is known
      */
     public function __construct(
         Workspace $workspace,
         ?int $currentLiveVersionId,
         public readonly array $conflicts,
+        public readonly array $differences = [],
     ) {
         parent::__construct($workspace, (int) $currentLiveVersionId);
 
-        $this->message = sprintf(
-            'Workspace #%d "%s" would overwrite %d live record(s) changed after the workspace copied them. Review the conflicts before publishing.',
-            $workspace->id,
-            $workspace->name,
-            array_sum(array_map(count(...), $conflicts)),
-        );
+        $count = array_sum(array_map(count(...), $conflicts));
+
+        $this->message = trans_choice('capell-publishing-studio::workspace.live_edit_conflict.blocked', $count, [
+            'count' => $count,
+            'names' => implode(', ', DescribeLiveEditConflictsAction::run($conflicts, $differences)),
+            'workspace' => $workspace->name,
+        ]);
     }
 }

@@ -13,10 +13,8 @@ return [
         'submit_description' => 'Sends this page to a reviewer. You can keep editing, but it will not go live until it is approved and published.',
     ],
     'notifications' => [
-        'already_staged' => 'This page already has changes waiting for review',
-        'already_staged_body' => 'They are in “:workspace”, which is in review or out of your reach. Open those changes, or ask a reviewer to finish that review first.',
-        'staged' => 'Changes saved for review',
-        'staged_body' => 'Visitors still see the page as it was. Keep editing here, then submit the changes for review.',
+        'in_another_workspace' => 'This page already has changes in another workspace',
+        'in_another_workspace_body' => 'They are in “:workspace”, and a page can be in one workspace at a time. Save there, or publish or discard those changes first. What you typed is still here.',
         'approved' => 'Page approved. Publish it when you are ready.',
         'changes_requested' => 'Changes requested. The author can see your note.',
         'not_allowed' => 'You cannot do this to the page. Ask someone who can publish it.',
@@ -28,6 +26,8 @@ return [
     'queue' => [
         'empty' => 'No pages are waiting for review',
         'navigation' => 'Page review queue',
+        'other_description' => 'Open one to publish it or send it back.',
+        'other_title' => 'Pages and articles waiting for review',
         'subheading' => 'Pages submitted for review on the sites you can publish to. Approve a page or send it back with a note.',
         'submitted_at' => 'Submitted',
         'title' => 'Page review queue',

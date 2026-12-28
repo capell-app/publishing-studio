@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Support;
 
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Support\SiteScope;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
+use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Models\Workspace;
+use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -102,6 +107,28 @@ final class WorkspaceAccess
         )->exists();
     }
 
+    /**
+     * The same question for a workspace whose pages have left it, as they do when it is published.
+     *
+     * @param  list<int>  $siteIds  where those pages are
+     */
+    public static function actorWorksOnEvery(Authenticatable $actor, array $siteIds): bool
+    {
+        return SiteScope::isGlobalActor($actor)
+            || ($siteIds !== [] && array_diff($siteIds, self::assignedSiteIds($actor)->all()) === []);
+    }
+
+    /**
+     * Whether the person may roll back on every site that changes, whichever one they are working on now.
+     *
+     * @param  Closure(): RecordSites  $changed  not asked for a global administrator
+     */
+    public static function actorMayRollBackOn(Authenticatable $actor, Closure $changed): bool
+    {
+        return SiteScope::isGlobalActor($actor)
+            || $changed()->sites()->every(static fn (Site $site): bool => CapellAbility::allowsOnSite($actor, PublishingStudioPermission::RollbackWorkspace->value, $site));
+    }
+
     private static function isWorkspaceCreator(Authenticatable $actor, Workspace $workspace): bool
     {
         $createdBy = $workspace->created_by;
@@ -125,7 +152,7 @@ final class WorkspaceAccess
     private static function assignedSiteIds(Authenticatable $actor): Collection
     {
         try {
-            $siteIds = $actor->getAssignedSiteIds();
+            $siteIds = resolve(UserAccess::class)->assignedSiteIds($actor);
         } catch (Throwable) {
             return collect();
         }

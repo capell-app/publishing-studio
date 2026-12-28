@@ -25,6 +25,7 @@ final class MigrationMetadataServiceProvider extends ServiceProvider
                 '2026_05_10_190866_11_create_publishing_revisions_table' => 'publishing_revisions',
                 '2026_05_10_190866_12_create_publishing_scheduler_tables' => ['publishing_scheduler_events', 'publishing_scheduler_deliveries', 'publishing_scheduler_ical_tokens'],
                 '2026_11_01_120000_create_workspace_fork_revisions_table' => 'workspace_fork_revisions',
+                '2026_12_26_120000_create_publishing_approval_requests_table' => 'publishing_approval_requests',
             ]);
         });
     }

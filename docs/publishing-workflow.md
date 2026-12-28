@@ -38,19 +38,28 @@ Release Workspaces are the campaign-shaped form of the same workflow: editors gr
 - `rollback_workspace`
 - `publish_outside_release_window`
 
-## Page review
+## Approvals
 
-A single page can go through review on its own, without a workspace. The page edit screen shows Submit for review to anyone who can update the page. Approve and Request changes appear once the page is in review, and only to someone who may publish it. Each button calls Core's review actions, which check the permission and the page's state again, so a stale button cannot change a page.
+Two switches in the settings of Publishing Studio decide what people see. Both are off on a new install, and with both off the admin shows nothing of the package but these settings.
 
-The Page review queue lists the pages in review on the sites the signed-in user can reach, oldest first, with the same Approve and Request changes actions. It needs the `View:PageReviewQueuePage` permission.
+- **Changes need approval** is there once for each site. Somebody who may edit but not publish a page or an article gets **Send for review** as the main button. **Save draft** is behind the arrow beside it.
+- **Workspaces** lets people collect the changes to several pages and publish them together.
 
-Install creates two roles for this. `page_contributor` can open, edit and submit pages but not publish them. `page_reviewer` has the same access plus the page `Publish` permission and the queue. Permission names follow your Shield configuration.
+An update keeps both on where the earlier switch, Workspaces and approvals, was on. Where it was off, approvals stay on only for a site with a page or an article that waits for review or was sent back.
 
-### Changes to a page visitors see
+**Send for review** saves first. What visitors see does not change: changes to a live page are kept in its draft. Everybody who may publish on that site is told, except the sender, and the page is listed under Needs approval on the dashboard. Whoever opens it sees who sent it and what changes, and chooses **Publish**, or **Send back** with a short note. **Send back** is beside the line that says who asked, and first behind the arrow of the Publish button. One decision is enough, and nobody decides about a change of their own. The author is told, and sees the note on the page.
 
-Someone who can update a page but not publish it never changes a live, scheduled or expired page directly. Their buttons are Submit for review and Save draft. Both put the form's changes, translations and web addresses included, into a copy of the page in its own review workspace (one approval level) and open that copy; the page visitors see stays as it is. Save draft keeps the copy open for more editing; Submit for review sends it to review, after which it cannot change until a reviewer requests changes. Their direct writes to the page (Save changes, Delete, returning it to draft, cancelling its expiry, web addresses, version restore, the layout builder) are refused on the server, not only hidden.
+While it waits, the author's button is dim and says **Sent for review**. It is **Send for review** again as soon as something is changed, also a picture, a tag or a choice from a list. The box above the form has **See the live page**, and **Discard** for somebody who may not publish.
 
-The reviewer opens the copy from the queue, approves it there and publishes it, which replaces the page, its translations and its web addresses with exactly what was staged. Approve and Request changes are not offered on the live page while its copy is in review, because the live page does not show the changes. Anyone who can update the page may view and submit such a single-page workspace, and anyone who may publish the page may approve and publish it, without the workspace permissions.
+The request ends when the draft is published or discarded, or when a page that was not live is published or gets a date, also from a workspace. When a copy from a workspace takes the place of the page, the request goes with it. A page in the bin keeps its request; one deleted for good loses it. A duplicate starts without one. Requests that wait stay in view after approvals are switched off.
+
+The server checks each step again: only somebody who may edit the page sends it, only somebody who may publish it on that site sends it back.
+
+### Copies made before
+
+Reviews of a live page used to work on a copy of the page in a workspace of its own. Such copies stay, with workspaces on or off. Their editor offers Submit for review, Approve, Request changes and Publish as before, and Page review lists the ones that wait. New changes to the page go into its draft and leave the copy alone.
+
+Install creates two roles. `page_contributor` can open, edit and submit pages but not publish them. `page_reviewer` has the same access plus the page `Publish` permission and the Page review list, which needs `View:PageReviewQueuePage`. Permission names follow your Shield configuration.
 
 ## Draftable Contract
 
@@ -115,6 +124,9 @@ live. Expiry and revocation stay visible in the admin.
 
 Release managers can schedule, reschedule, or unschedule an approved workspace.
 The scheduler publishes only when the release time has elapsed.
+A schedule that the publish checks would stop is refused with the reasons.
+When a scheduled publish fails, the person who scheduled it is told once, and
+the workspace reads **Did not go live** with the reason and **Try again**.
 
 Cancelling a schedule retains its history. Choosing the same time again creates
 a new event for that explicit scheduling decision; repeating a save does not

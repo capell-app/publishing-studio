@@ -2,31 +2,42 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
-use Capell\PublishingStudio\Actions\DeletePageDraftAction;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Actions\CreatePageDraftWorkspaceAction;
+use Capell\PublishingStudio\Actions\Review\AnchorStagedPageContentAction;
 use Capell\PublishingStudio\Actions\Review\InstallPageReviewRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage;
+use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Support\Review\StagedPageReview;
+use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\Rollback;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceContextScope;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\TypedWords;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -104,6 +115,30 @@ function stagedCopyOf(Page $page): Page
         ->sole();
 }
 
+function stagedTranslationOf(Page $page): Translation
+{
+    $copy = stagedCopyOf($page);
+
+    return Translation::query()->withoutGlobalScopes()
+        ->where('translatable_type', $copy->getMorphClass())
+        ->where('translatable_id', $copy->getKey())
+        ->where('workspace_id', $copy->workspace_id)
+        ->whereNull('deleted_at')
+        ->sole();
+}
+
+/** The page's own copy in a workspace, as reviews were made before approvals worked on the page's draft. */
+function copyMadeForReview(Page $page, User $author): Page
+{
+    $workspace = CreatePageDraftWorkspaceAction::make()->build($page, $author, requiredApprovalLevels: 1);
+    $workspace->save();
+    $copy = (new CopyOnWriteAction)->cloneForEdit($page->refresh(), $workspace);
+    throw_unless($copy instanceof Page, RuntimeException::class, 'The page has no copy.');
+    AnchorStagedPageContentAction::run($page, $copy, $workspace);
+
+    return $copy;
+}
+
 /**
  * @return array<int, string>
  */
@@ -126,52 +161,42 @@ function translationTitlePath(Translation $translation): string
     return sprintf('data.translations.record-%d.title', $translation->id);
 }
 
-it("never saves a contributor's changes onto a page visitors see, from the header, Cmd+S or a forged call", function (array $dates): void {
+it("never saves a contributor's changes onto a page visitors see, also by a forged call and while a copy of it waits", function (array $dates, bool $hasCopy): void {
     $page = pageVisitorsSee($dates);
-    signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
-    $translation = liveTranslation($page);
-    $name = $page->name;
-    $title = $translation->title;
-
-    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionHidden('save')
-        ->assertActionVisible('saveDraft')
-        ->assertActionVisible('submitPageForReview');
-
-    $component = $editor->instance();
-    throw_unless($component instanceof EditPage, RuntimeException::class);
-
-    expect($component->getAction('submitPageForReview')?->getColor())->toBe('primary')
-        ->and($component->getAction('saveDraft')?->getKeyBindings())->toBe(['mod+s']);
-
-    $editor->fillForm(['name' => 'Unreviewed name'])
-        ->set(translationTitlePath($translation), 'Unreviewed title')
-        ->call('save')
-        ->assertNotified(__('capell-admin::message.page_changes_need_review'))
-        ->call('saveFormOnly');
-
-    expect($page->refresh()->name)->toBe($name)
-        ->and($translation->refresh()->title)->toBe($title)
-        ->and(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->count())->toBe(1);
-})->with([
-    'live' => [[]],
-    'scheduled' => [['visible_from' => now()->addWeek()]],
-    'expired' => [['visible_from' => now()->subMonth(), 'visible_until' => now()->subDay()]],
-]);
-
-it("submits a contributor's changes, translation included, as a staged copy and leaves the live page and its translation alone", function (): void {
-    $page = pageVisitorsSee();
-    signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
+    $author = signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
+    $copy = $hasCopy ? copyMadeForReview($page, $author) : null;
     $translation = liveTranslation($page);
     $name = $page->name;
     $title = $translation->title;
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHidden('submitPageForReview')
+        ->fillForm(['name' => 'Unreviewed name'])
+        ->set(translationTitlePath($translation), 'Unreviewed title')
+        ->call('save')
+        ->call('saveFormOnly');
+
+    expect($page->refresh()->name)->toBe($name)
+        ->and($translation->refresh()->title)->toBe($title)
+        ->and($copy?->refresh()->name)->toBe($hasCopy ? $name : null)
+        ->and(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->count())->toBe($hasCopy ? 2 : 1);
+})->with([
+    'live' => [[]],
+    'scheduled' => [['visible_from' => now()->addWeek()]],
+])->with(['without a copy' => false, 'with a copy' => true]);
+
+it("submits a contributor's changes, translation included, as a staged copy and leaves the live page and its translation alone", function (): void {
+    $page = pageVisitorsSee();
+    copyMadeForReview($page, signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site));
+    $translation = liveTranslation($page);
+    $name = $page->name;
+    $title = $translation->title;
+
+    Livewire::test(EditPage::class, ['record' => stagedCopyOf($page)->getRouteKey()])
         ->fillForm(['name' => 'Reviewed name'])
-        ->set(translationTitlePath($translation), 'Reviewed title')
+        ->set(translationTitlePath(stagedTranslationOf($page)), 'Reviewed title')
         ->callAction('submitPageForReview')
-        ->assertHasNoFormErrors()
-        ->assertRedirect(PageResource::getUrl('edit', ['record' => stagedCopyOf($page)]));
+        ->assertHasNoFormErrors();
 
     $copy = stagedCopyOf($page);
     $workspace = Workspace::query()->findOrFail($copy->workspace_id);
@@ -191,13 +216,13 @@ it("submits a contributor's changes, translation included, as a staged copy and 
 
 it('lets a reviewer open, approve and publish the staged copy, which puts exactly those changes live', function (): void {
     $page = pageVisitorsSee();
-    signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
+    copyMadeForReview($page, signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site));
     $translation = liveTranslation($page);
     $urls = liveUrlsOf($page);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    Livewire::test(EditPage::class, ['record' => stagedCopyOf($page)->getRouteKey()])
         ->fillForm(['name' => 'Reviewed name'])
-        ->set(translationTitlePath($translation), 'Reviewed title')
+        ->set(translationTitlePath(stagedTranslationOf($page)), 'Reviewed title')
         ->callAction('submitPageForReview');
 
     $copy = stagedCopyOf($page);
@@ -241,15 +266,14 @@ it('lets a reviewer open, approve and publish the staged copy, which puts exactl
 
 it('lets a contributor keep editing what they staged, then freezes it once it is submitted', function (): void {
     $page = pageVisitorsSee();
-    signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
+    copyMadeForReview($page, signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site));
     $translation = liveTranslation($page);
     $title = $translation->title;
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->set(translationTitlePath($translation), 'First staged title')
+    Livewire::test(EditPage::class, ['record' => stagedCopyOf($page)->getRouteKey()])
+        ->set(translationTitlePath(stagedTranslationOf($page)), 'First staged title')
         ->callAction('saveDraft')
-        ->assertNotified(__('capell-publishing-studio::review.notifications.staged'))
-        ->assertRedirect(PageResource::getUrl('edit', ['record' => stagedCopyOf($page)]));
+        ->assertHasNoFormErrors();
 
     $copy = stagedCopyOf($page);
     $workspace = Workspace::query()->findOrFail($copy->workspace_id);
@@ -296,8 +320,9 @@ it('lets a contributor keep editing what they staged, then freezes it once it is
 it('reopens the staged copy for its author when the reviewer requests changes', function (): void {
     $page = pageVisitorsSee();
     $author = signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
+    copyMadeForReview($page, $author);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    Livewire::test(EditPage::class, ['record' => stagedCopyOf($page)->getRouteKey()])
         ->fillForm(['name' => 'Needs work'])
         ->callAction('submitPageForReview');
 
@@ -327,8 +352,7 @@ it('keeps saving a page visitors see for someone who can publish it', function (
     signInForReview(InstallPageReviewRolesAction::ROLE_REVIEWER, $page->site);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionVisible('save')
-        ->assertActionHidden('saveDraft')
+        ->assertActionHasLabel('save', __('capell-admin::page_saving.save'))
         ->fillForm(['name' => 'Published straight away'])
         ->callAction('save')
         ->assertHasNoFormErrors();
@@ -341,9 +365,9 @@ it("opens a single-page review to the page's reviewer only while every staged ro
     $page = pageVisitorsSee();
     // A live page on another site, whose rows are slipped into the review below.
     $other = pageVisitorsSee();
-    signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
+    copyMadeForReview($page, signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site));
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    Livewire::test(EditPage::class, ['record' => stagedCopyOf($page)->getRouteKey()])
         ->fillForm(['name' => 'Reviewed name'])
         ->callAction('submitPageForReview');
 
@@ -368,9 +392,7 @@ it('publishes a staged copy without a language removed from it, keeping a langua
     $kept = liveTranslation($page);
     $removedLanguage = Language::factory()->create();
     Translation::factory()->translatable($page)->language($removedLanguage)->create(['title' => 'Removed in the copy']);
-    signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('saveDraft');
+    copyMadeForReview($page, signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site));
 
     $copy = stagedCopyOf($page);
     $stagedRemoved = Translation::query()->withoutGlobalScopes()
@@ -407,6 +429,53 @@ it('publishes a staged copy without a language removed from it, keeping a langua
     expect($languages)->toBe(collect([$kept->language_id, $addedLanguage->getKey()])->map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0)->sort()->values()->all());
 });
 
+it('publishes the pictures that were on the form its draft was made from', function (string $change): void {
+    Storage::fake('public');
+    $page = pageVisitorsSee();
+    $page->update(['blueprint_id' => Blueprint::factory()->page()->admin('configurator', LandingPageConfigurator::getKey())->create()->id]);
+
+    $picture = $page->addMediaFromString(UploadedFile::fake()->image('front.jpg')->getContent())->usingName('front')->usingFileName('front.jpg')->toMediaCollection('image', 'public');
+    test()->actingAsAdmin();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    expect(array_keys((array) $editor->get('data.image')))->toBe([$picture->uuid]);
+
+    if ($change !== 'kept') {
+        $editor->set('data.image', []);
+    }
+
+    if ($change === 'replaced') {
+        $editor->set('data.image', [UploadedFile::fake()->image('new.jpg')]);
+    }
+
+    $editor->callAction('saveAsDraft', ['location' => 'new'])->assertHasNoActionErrors();
+    expect($page->fresh()?->media()->pluck('uuid')->all())->toBe([$picture->uuid]);
+
+    $copy = stagedCopyOf($page);
+    $workspace = Workspace::query()->sole();
+    $workspace->update(['status' => WorkspaceStatusEnum::Approved]);
+
+    $release = resolve(Publisher::class)->publish($workspace, bypassWindow: true, bypassChecks: true);
+    $published = match ($change) {
+        'removed' => [],
+        'kept' => ['front'],
+        default => ['new'],
+    };
+
+    expect($copy->fresh()?->getAttribute('workspace_id'))->toBe(0)
+        ->and($copy->fresh()?->media()->pluck('name')->all())->toBe($published)
+        ->and($picture->fresh())->not->toBeNull();
+
+    // The page takes its own picture back, and only that.
+    $this->travel(1)->minutes();
+    new Rollback()->rollbackTo(Version::query()->orderBy('number')->firstOrFail());
+    expect($page->fresh()?->media()->pluck('name')->all())->toBe(['front']);
+
+    $this->travel(1)->minutes();
+    new Rollback()->rollbackTo($release->refresh());
+    expect($copy->fresh()?->media()->pluck('name')->all())->toBe($published);
+})->with(['removed', 'kept', 'replaced']);
+
 it("does not let a contributor save into or submit another editor's multi-page workspace", function (): void {
     $page = pageVisitorsSee();
     $workspace = Workspace::factory()->create(['kind' => WorkspaceKindEnum::Manual, 'status' => WorkspaceStatusEnum::Open]);
@@ -427,57 +496,64 @@ it("does not let a contributor save into or submit another editor's multi-page w
         ->and($workspace->refresh()->status)->toBe(WorkspaceStatusEnum::Open);
 });
 
-it("reviews a page on its single-page copy only, and leaves another workspace's claim on a live address alone", function (): void {
+it('refuses in words to save a page to a second workspace, keeps the changes and leaves no empty workspace', function (string $location): void {
+    test()->actingAsAdmin();
     $page = pageVisitorsSee();
-    $other = Workspace::factory()->create(['kind' => WorkspaceKindEnum::Manual, 'status' => WorkspaceStatusEnum::InReview]);
-    $liveUrl = PageUrl::query()->withoutGlobalScopes()->where('pageable_id', $page->getKey())->where('pageable_type', $page->getMorphClass())->firstOrFail();
-    DB::table($liveUrl->getTable())->where('id', $liveUrl->getKey())->update(['shadowed_by_workspace_id' => $other->id]);
-    $wider = $page->replicate();
-    $wider->forceFill(['uuid' => $page->uuid, 'workspace_id' => $other->id, 'shadowed_by_workspace_id' => 0])->saveQuietly();
+    $holder = Workspace::factory()->create(['name' => 'Spring menu', 'status' => WorkspaceStatusEnum::Open]);
+    (new CopyOnWriteAction)->cloneForEdit($page, $holder);
+    $other = Workspace::factory()->create(['name' => 'Summer menu', 'status' => WorkspaceStatusEnum::Open]);
 
-    expect(StagedPageReview::copyInReview($page))->toBeNull();
-
-    signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->callAction('saveDraft')
-        ->assertNotified(__('capell-publishing-studio::review.notifications.already_staged'));
+        ->set('data.name', 'Typed for later')
+        ->callAction('saveAsDraft', ['location' => $location, 'workspace_id' => $other->id])
+        ->assertNotified(__('capell-publishing-studio::review.notifications.in_another_workspace'))
+        ->assertSet('data.name', 'Typed for later');
 
-    expect(DB::table($liveUrl->getTable())->where('id', $liveUrl->getKey())->value('shadowed_by_workspace_id'))->toBe($other->id)
-        ->and(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->whereNotIn('workspace_id', [0, $other->id])->exists())->toBeFalse();
+    // What was typed is still there on coming back.
+    TypedWords::restore(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]))->assertSet('data.name', 'Typed for later');
+
+    expect(Workspace::query()->pluck('name')->all())->toEqualCanonicalizing(['Spring menu', 'Summer menu'])
+        ->and(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->where('workspace_id', $other->id)->exists())->toBeFalse()
+        ->and($page->refresh()->name)->not->toBe('Typed for later');
+})->with(['a new one' => 'new', 'another one' => 'other']);
+
+it('saves a page to the workspace that already holds it', function (): void {
+    test()->actingAsAdmin();
+    $page = pageVisitorsSee();
+    $holder = Workspace::factory()->create(['name' => 'Spring menu', 'status' => WorkspaceStatusEnum::Open]);
+    (new CopyOnWriteAction)->cloneForEdit($page, $holder);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => 'Kept in spring'])
+        ->callAction('saveAsDraft', ['location' => 'other', 'workspace_id' => $holder->id])
+        ->assertHasNoFormErrors();
+
+    expect(stagedCopyOf($page)->name)->toBe('Kept in spring')
+        ->and($page->refresh()->name)->not->toBe('Kept in spring');
 });
 
-it('lets a contributor stage a page again once its earlier staged copy is discarded or its review deleted', function (string $ending): void {
+it('leaves no empty workspace behind when the page has a mistake in it', function (): void {
+    test()->actingAsAdmin();
     $page = pageVisitorsSee();
-    signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('saveDraft');
-
-    $first = stagedCopyOf($page);
-    $workspace = Workspace::query()->findOrFail($first->workspace_id);
-
-    if ($ending === 'discarded') {
-        DeletePageDraftAction::run($first);
-    } else {
-        $workspace->delete();
-    }
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->callAction('saveDraft')
-        ->assertNotified(__('capell-publishing-studio::review.notifications.staged'));
+        ->fillForm(['name' => ''])
+        ->callAction('saveAsDraft', ['location' => 'new'])
+        ->assertHasErrors(['data.name']);
 
-    expect(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->whereNotIn('workspace_id', [0, $workspace->id])->count())->toBe(1);
-})->with(['discarded', 'deleted']);
+    expect(Workspace::query()->count())->toBe(0)
+        ->and(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->count())->toBe(1);
+});
 
-it('does not let a mark left by an ended workspace block staging a page', function (): void {
+it('holds a picture added to a draft copy, and refuses to turn it live without the publish right', function (): void {
+    Storage::fake('public');
     $page = pageVisitorsSee();
-    $ended = Workspace::factory()->create(['kind' => WorkspaceKindEnum::SinglePageDraft, 'status' => WorkspaceStatusEnum::Abandoned]);
-    $translation = liveTranslation($page);
-    DB::table($translation->getTable())->where('id', $translation->id)->update(['shadowed_by_workspace_id' => $ended->id]);
+    $live = $page->addMediaFromString(UploadedFile::fake()->image('front.jpg')->getContent())->usingFileName('front.jpg')->toMediaCollection('image', 'public');
     signInForReview(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, $page->site);
+    $held = new Media;
+    $held->forceFill([...Arr::except($live->getAttributes(), ['id', 'uuid']), 'uuid' => (string) str()->uuid(), 'workspace_id' => 7])->save();
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->callAction('saveDraft')
-        ->assertNotified(__('capell-publishing-studio::review.notifications.staged'));
-
-    expect(stagedCopyOf($page)->workspace_id)->not->toBe($ended->id);
+    expect($held->update(['name' => 'Changed while held']))->toBeTrue()
+        ->and(fn (): bool => $held->forceFill(['workspace_id' => 0])->save())->toThrow(AuthorizationException::class)
+        ->and(fn (): bool => $live->fresh()?->forceFill(['workspace_id' => 7])->save() ?? true)->toThrow(AuthorizationException::class);
 });

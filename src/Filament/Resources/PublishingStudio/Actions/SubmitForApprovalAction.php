@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions;
 
+use Capell\PublishingStudio\Actions\DescribeWorkspaceSignOffsAction;
 use Capell\PublishingStudio\Models\Workspace;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -45,6 +46,7 @@ class SubmitForApprovalAction extends Action
 
                 Notification::make()
                     ->title(__('capell-admin::workspace.notifications.submitted'))
+                    ->body(DescribeWorkspaceSignOffsAction::run($record, $user))
                     ->success()
                     ->send();
             });

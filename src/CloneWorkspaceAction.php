@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio;
 
+use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\References\MoveRecordReferences;
+use Capell\PublishingStudio\References\RecordLocks;
+use Capell\PublishingStudio\References\UpdateLiveRow;
+use Capell\PublishingStudio\Support\RecordIdentity;
+use Capell\PublishingStudio\Support\RecordKeys;
+use Capell\PublishingStudio\Support\RecordTree;
+use Capell\PublishingStudio\Support\RecordUuidResolver;
 use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Exception;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -36,6 +44,10 @@ class CloneWorkspaceAction
         ?Authenticatable $actor = null,
     ): Workspace {
         return DB::transaction(function () use ($source, $options, $actor): Workspace {
+            if ($options->copyDrafts) {
+                RecordTree::waitForTurn(Page::class);
+            }
+
             $clone = new Workspace;
             $clone->name = $options->newName ?? $source->name . ' (copy)';
             $clone->slug = $options->newSlug ?? Str::slug($clone->name) . '-' . Str::lower(Str::random(6));
@@ -60,6 +72,7 @@ class CloneWorkspaceAction
             throw_unless($dispatcher->beforeClone($source, $clone), Exception::class, 'Clone prevented by subscriber');
 
             if ($options->copyDrafts) {
+                RecordLocks::forWorkspace($source)->take();
                 $this->copyDraftableRows($source, $clone);
                 new WorkspaceForkRevisions()->copy($source, $clone);
             }
@@ -94,7 +107,37 @@ class CloneWorkspaceAction
             $replica = $row->replicate();
             $replica->setAttribute('workspace_id', $clone->id);
             $replica->setAttribute('shadowed_by_workspace_id', 0);
+
+            if (($row->getAttributes()['uuid'] ?? null) !== null) {
+                $replica->setAttribute('uuid', $row->getAttribute('uuid'));
+            }
+
             $replica->save();
+
+            if (UpdateLiveRow::handles($modelClass)) {
+                $this->noteWhatItUpdates($source, $row, $clone, $replica);
+
+                continue;
+            }
+
+            $uuid = RecordUuidResolver::resolve($row);
+
+            if ($uuid !== null) {
+                $forks = new WorkspaceForkRevisions;
+                $forks->recordContent($clone->id, $uuid, new MoveRecordReferences()->copyDraft($row, $replica, $forks->contentNotes($source->id, $uuid)));
+            }
+        }
+    }
+
+    /** The clone's draft changes the same live row, and still knows what that row said when the original was made. */
+    private function noteWhatItUpdates(Workspace $source, Model $row, Workspace $clone, Model $replica): void
+    {
+        $forks = new WorkspaceForkRevisions;
+        $live = new RecordIdentity()->updatedBy($row);
+        $baseline = $live instanceof Model ? $forks->baselineOf($source->id, $live::class, (string) RecordKeys::of($live)) : null;
+
+        if ($live instanceof Model && $baseline !== null) {
+            $forks->recordUpdate($clone->id, $live, $replica, $baseline);
         }
     }
 

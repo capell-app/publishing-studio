@@ -7,6 +7,7 @@ use Capell\PublishingStudio\Filament\Widgets\WorkspaceMergeHistoryFilamentWidget
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 
 use function Pest\Livewire\livewire;
 
@@ -37,4 +38,16 @@ it('renders the timestamp of a recently published workspace', function (): void 
         ->assertSuccessful()
         ->assertSee('Workshop launch')
         ->assertSee('1 minute ago');
+});
+
+it('shows the same history when it comes back from a cache that refuses stored classes', function (): void {
+    config()->set('cache.serializable_classes', false);
+    config()->set('cache.stores.array.serialize', true);
+    Cache::purge('array');
+    config()->set('cache.default', 'array');
+    $this->actingAsAdmin();
+    Workspace::factory()->published()->createOne(['name' => 'Workshop launch']);
+
+    livewire(WorkspaceMergeHistoryWidget::class)->assertSee('Workshop launch')->call('$refresh')->assertSee('Workshop launch');
+    livewire(WorkspaceMergeHistoryWidget::class)->assertOk()->assertSee('Workshop launch');
 });

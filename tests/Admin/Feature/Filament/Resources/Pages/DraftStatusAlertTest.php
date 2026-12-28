@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\HtmlCache\Providers\HtmlCacheServiceProvider;
+use Capell\HtmlCache\Support\Cache\HtmlCacheStore;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Filament\Widgets\PageAlertsFilamentWidget;
 use Capell\PublishingStudio\Models\Workspace;
@@ -52,6 +53,8 @@ it('renders an Open workspace action on the draft alert', function (): void {
 it('omits cache alerts when HTML Cache is disabled despite an available cache table', function (): void {
     $page = Page::factory()->create();
 
+    // An extension that is off removes the pages it stored before; another test may have left some.
+    resolve(HtmlCacheStore::class)->deleteStoredCopies();
     CapellCore::forcePackageInstalled(HtmlCacheServiceProvider::$packageName, false);
     $cacheQueries = [];
 

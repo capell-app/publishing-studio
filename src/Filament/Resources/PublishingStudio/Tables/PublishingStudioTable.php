@@ -14,6 +14,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\PublishingStudio\Actions\Dashboard\ScopeWorkspaceReviewQueueAction;
+use Capell\PublishingStudio\Actions\DescribeSchedulerFailureAction;
 use Capell\PublishingStudio\Contracts\WorkspaceTableActionContributor;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
@@ -23,10 +24,12 @@ use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\PreviewA
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\PublishAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\RejectAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\RequestChangesAction;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\RetryMissedPublishAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\RollbackAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\SaveAsDraftAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\ScheduleAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\SchedulerMetadataAction;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\SignOffsAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\SubmitForApprovalAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\UnscheduleAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\ValidateAction;
@@ -54,6 +57,9 @@ use Override;
 
 class PublishingStudioTable implements TableConfigurator
 {
+    /** The status filter's answer for workspaces whose scheduled moment passed without them. */
+    public const string DID_NOT_GO_LIVE = 'did_not_go_live';
+
     #[Override]
     public static function configure(Table $table): Table
     {
@@ -61,6 +67,8 @@ class PublishingStudioTable implements TableConfigurator
             ->defaultSort('updated_at', 'desc')
             ->columns(static::getTableColumns())
             ->recordActions([
+                // Beside the row's menu and not in it: whoever comes from the message looks for it.
+                RetryMissedPublishAction::make()->icon(null),
                 ActionGroup::make(static::getRecordActions())->color('gray'),
             ])
             ->filters([
@@ -112,7 +120,22 @@ class PublishingStudioTable implements TableConfigurator
                     })] : []),
                 SelectFilter::make('status')
                     ->label(__('capell-admin::table.status'))
-                    ->options(WorkspaceStatusEnum::class),
+                    ->options(static fn (): array => [
+                        ...array_column(array_map(
+                            static fn (WorkspaceStatusEnum $status): array => ['value' => $status->value, 'label' => $status->getLabel()],
+                            WorkspaceStatusEnum::cases(),
+                        ), 'label', 'value'),
+                        self::DID_NOT_GO_LIVE => __('capell-publishing-studio::scheduler.did_not_run.label'),
+                    ])
+                    ->query(static function (Builder $query, array $data): Builder {
+                        /** @var Builder<Workspace> $query */
+                        return match ($data['value'] ?? null) {
+                            null, '' => $query,
+                            self::DID_NOT_GO_LIVE => $query->whichDidNotGoLive(),
+                            WorkspaceStatusEnum::Scheduled->value => $query->stillScheduled(),
+                            default => $query->where('status', $data['value']),
+                        };
+                    }),
                 SelectFilter::make('review_assignment')
                     ->label(__('capell-publishing-studio::workspace.dashboard_review_assignment'))
                     ->options([
@@ -159,6 +182,7 @@ class PublishingStudioTable implements TableConfigurator
             SaveAsDraftAction::make(),
             SubmitForApprovalAction::make(),
             ApproveAction::make(),
+            SignOffsAction::make(),
             RequestChangesAction::make(),
             RejectAction::make(),
             PublishAction::make(),
@@ -210,6 +234,7 @@ class PublishingStudioTable implements TableConfigurator
                     ? 'heroicon-m-circle-stack'
                     : '')
                 ->description(fn (Workspace $record): ?string => $record->description)
+                ->wrap()
                 ->searchable([
                     'name',
                     'slug',
@@ -218,7 +243,11 @@ class PublishingStudioTable implements TableConfigurator
             TextColumn::make('status')
                 ->label(__('capell-admin::table.status'))
                 ->badge()
-                ->color(fn (Workspace $record): string => $record->status->getColor() ?? 'gray')
+                ->formatStateUsing(fn (Workspace $record): string => $record->statusLabel())
+                ->icon(fn (Workspace $record): Heroicon => $record->didNotGoLive() ? Heroicon::OutlinedExclamationTriangle : $record->status->getIcon())
+                ->color(fn (Workspace $record): string => $record->didNotGoLive() ? 'danger' : $record->status->getColor())
+                ->description(fn (Workspace $record): ?string => $record->didNotGoLive() ? DescribeSchedulerFailureAction::run($record->latestPublishEvent) : null)
+                ->wrap()
                 ->sortable(),
             TextColumn::make('kind')
                 ->label(__('capell-publishing-studio::workspace.kind_label'))
@@ -236,6 +265,8 @@ class PublishingStudioTable implements TableConfigurator
                 ->sortable(),
             TextColumn::make('latestApproval.notes')
                 ->label(__('capell-admin::table.latest_review_note'))
+                ->wrapHeader()
+                ->wrap()
                 ->placeholder('—')
                 ->limit(80)
                 ->tooltip(fn (Workspace $record): ?string => $record->latestApproval?->notes)

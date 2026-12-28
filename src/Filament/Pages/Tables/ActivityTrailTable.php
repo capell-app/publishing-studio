@@ -17,7 +17,9 @@ class ActivityTrailTable implements TableConfigurator
     public static function configure(Table $table): Table
     {
         return $table
-            ->query(fn (): Builder => resolve(BuildActivityTrailQueryAction::class)->handle())
+            // The report arrives newest first, which would outrank any order the person chooses here.
+            ->query(fn (): Builder => resolve(BuildActivityTrailQueryAction::class)->handle()->reorder())
+            ->defaultSort('created_at', 'desc')
             ->emptyStateHeading(__('capell-publishing-studio::workflow.activity_trail_empty'))
             ->columns([
                 TextColumn::make('subject_type')
@@ -33,8 +35,7 @@ class ActivityTrailTable implements TableConfigurator
                         default => 'gray',
                     }),
                 TextColumn::make('causer.name')
-                    ->label(__('capell-publishing-studio::workflow.activity_trail_table.actor'))
-                    ->sortable(),
+                    ->label(__('capell-publishing-studio::workflow.activity_trail_table.actor')),
                 TextColumn::make('created_at')
                     ->label(__('capell-publishing-studio::workflow.activity_trail_table.timestamp'))
                     ->dateTime('Y-m-d H:i:s')

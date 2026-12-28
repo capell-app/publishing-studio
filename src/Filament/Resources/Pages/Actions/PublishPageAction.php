@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Resources\Pages\Actions;
 
+use Capell\Admin\Support\Publishing\SetupAdviceWarning;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Exceptions\LiveEditConflictException;
+use Capell\PublishingStudio\Filament\Concerns\AsksBeforeReplacingLiveChanges;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
+use Capell\PublishingStudio\Support\WorkspaceSetupAdvice;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\HtmlString;
@@ -17,6 +21,8 @@ use Throwable;
 
 class PublishPageAction extends Action
 {
+    use AsksBeforeReplacingLiveChanges;
+
     #[Override]
     protected function setUp(): void
     {
@@ -30,8 +36,13 @@ class PublishPageAction extends Action
             ->disabled(fn (Pageable $record): bool => $this->shouldBeDisabled($record))
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::message.publish_heading'))
-            ->modalDescription(fn (Pageable $record): HtmlString => new HtmlString($this->buildModalDescription($record)))
-            ->action(function (Pageable $record): void {
+            ->modalDescription(fn (Pageable $record): HtmlString => new HtmlString(SetupAdviceWarning::before($this->setupAdvice($record), $this->buildModalDescription($record))))
+            ->schema(function (Pageable $record): array {
+                $workspace = $this->workspace($record);
+
+                return $workspace?->status === WorkspaceStatusEnum::Approved ? $this->liveChangeFields($workspace) : [];
+            })
+            ->action(function (Pageable $record, array $data): void {
                 $workspace = $this->workspace($record);
 
                 if (! $workspace instanceof Workspace) {
@@ -39,7 +50,11 @@ class PublishPageAction extends Action
                 }
 
                 try {
-                    resolve(Publisher::class)->publish($workspace, auth()->user());
+                    resolve(Publisher::class)->publish($workspace, auth()->user(), replaceLiveState: $this->agreedLiveState($data));
+                } catch (LiveEditConflictException $exception) {
+                    $this->notifyLiveChangedAgain($exception);
+
+                    return;
                 } catch (Throwable $throwable) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.publish_failed'))
@@ -120,6 +135,15 @@ class PublishPageAction extends Action
         return __('capell-admin::button.publish');
     }
 
+    /** Advice from the setup on any page that goes live with this one, ready for the description, which is HTML. */
+    private function setupAdvice(Pageable $record): ?string
+    {
+        $workspace = $this->workspace($record);
+        $warning = $workspace instanceof Workspace ? WorkspaceSetupAdvice::warning($workspace) : null;
+
+        return $warning === null ? null : e($warning);
+    }
+
     private function buildModalDescription(Pageable $record): string
     {
         $workspace = $this->workspace($record);
@@ -137,11 +161,15 @@ class PublishPageAction extends Action
             ->where('workspace_id', $workspace->id)
             ->count();
 
-        if ($pageCount > 1) {
-            return __('capell-admin::message.publish_multi_page', ['count' => $pageCount]);
+        $description = $pageCount > 1
+            ? __('capell-admin::message.publish_multi_page', ['count' => $pageCount])
+            : __('capell-admin::message.publish_single_page', ['page' => $record->name]);
+
+        if ($workspace->status === WorkspaceStatusEnum::Approved && $this->liveChanges($workspace)->hasConflicts()) {
+            return $description . ' ' . e($this->describeLiveChanges($workspace));
         }
 
-        return __('capell-admin::message.publish_single_page', ['page' => $record->name]);
+        return $description;
     }
 
     private function workspace(Pageable $record): ?Workspace

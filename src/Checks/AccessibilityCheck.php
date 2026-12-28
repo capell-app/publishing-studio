@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Checks;
 
-use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\Workspace;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class AccessibilityCheck implements PublishCheck
 {
+    use ReadsPageText;
+
     public function identifier(): string
     {
         return 'accessibility';
@@ -23,40 +22,18 @@ class AccessibilityCheck implements PublishCheck
 
     public function run(Workspace $workspace): PublishCheckResult
     {
-        if (! Schema::hasColumn(TableName::resolve('pages'), 'body')) {
-            return new PublishCheckResult(
-                identifier: $this->identifier(),
-                label: $this->label(),
-                severity: PublishCheckSeverity::Info,
-            );
-        }
-
-        $columns = ['uuid', 'body'];
-
-        if (Schema::hasColumn(TableName::resolve('pages'), 'slug')) {
-            $columns[] = 'slug';
-        }
-
-        $pages = DB::table(TableName::resolve('pages'))
-            ->where('workspace_id', $workspace->id)
-            ->whereNotNull('body')
-            ->select($columns)
-            ->get();
-
         $messages = [];
         $entityRefs = [];
 
-        foreach ($pages as $page) {
-            $pageIssues = $this->detectIssues((string) $page->body);
+        foreach ($this->pageTexts($workspace) as $text) {
+            $pageIssues = $this->detectIssues($text->html);
 
             if ($pageIssues !== []) {
-                $pageIdentifier = $page->slug ?? $page->uuid;
-
                 foreach ($pageIssues as $issue) {
-                    $messages[] = sprintf("Page '%s': %s", $pageIdentifier, $issue);
+                    $messages[] = sprintf("Page '%s': %s", $text->name, $issue);
                 }
 
-                $entityRefs[] = ['model' => 'Page', 'uuid' => $page->uuid];
+                $entityRefs[] = $text->reference;
             }
         }
 

@@ -8,6 +8,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -73,6 +74,7 @@ final class AnchorStagedPageContentAction
                 $translation->setAttribute('shadowed_by_workspace_id', 0);
                 $translation->saveQuietly();
 
+                new WorkspaceForkRevisions()->recordWords($liveTranslation, $workspace);
                 $this->shadow($table, (int) $liveTranslation->id, $workspaceId);
             }
 

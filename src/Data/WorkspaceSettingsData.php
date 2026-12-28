@@ -11,7 +11,10 @@ use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 #[MapName(SnakeCaseMapper::class)]
 class WorkspaceSettingsData extends Data
 {
+    /** One person can run a site, so a workspace needs one sign-off unless somebody asks for more. */
+    public const int DEFAULT_APPROVAL_LEVELS = 1;
+
     public function __construct(
-        public int $requiredApprovalLevels = 2,
+        public int $requiredApprovalLevels = self::DEFAULT_APPROVAL_LEVELS,
     ) {}
 }

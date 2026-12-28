@@ -33,7 +33,7 @@ it('dispatches WorkspaceStateChanged on submit', function (): void {
 it('dispatches WorkspaceStateChanged on approve once threshold is met', function (): void {
     $firstApprover = User::factory()->create();
     $secondApprover = User::factory()->create();
-    $workspace = Workspace::factory()->inReview()->create();
+    $workspace = Workspace::factory()->inReview()->create(['settings' => ['required_approval_levels' => 2]]);
 
     $workspace->approve($firstApprover, level: 1);
     $workspace->approve($secondApprover, level: 2);

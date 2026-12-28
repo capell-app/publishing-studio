@@ -8,11 +8,14 @@ use Capell\PublishingStudio\Actions\BuildSchedulerRecoveryStatusAction;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction;
 use Capell\PublishingStudio\Actions\ExpireWorkspacePublicVisibilityAction;
+use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
+use Capell\PublishingStudio\Actions\ResolveSchedulerIcalFeedAction;
 use Capell\PublishingStudio\Actions\RunDueSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\SendWorkspaceReviewReminderAction;
 use Capell\PublishingStudio\Actions\SetWorkspaceSchedulerMetadataAction;
 use Capell\PublishingStudio\Actions\SyncWorkspaceSchedulerEventsAction;
 use Capell\PublishingStudio\Data\SchedulerEventData;
+use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -25,6 +28,7 @@ use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Notifications\WorkspaceReviewReminderNotification;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\LaravelDefaultCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +39,12 @@ use Spatie\Permission\Models\Permission;
 afterEach(function (): void {
     CarbonImmutable::setTestNow();
 });
+
+/** The revision that publishing a workspace records for each of its pages. */
+function recordThatItPublished(Workspace $workspace, Version $version, Page $page): void
+{
+    RecordPublishingRevisionAction::run(Page::class, $page->id, $page->uuid, PublishingRevisionEventEnum::Published, null, [], $workspace, $version);
+}
 
 it('surfaces stuck and exhausted scheduler events for recovery', function (): void {
     config()->set('capell.publishing-studio.scheduler.max_attempts', 3);
@@ -110,7 +120,7 @@ it('expires public visibility without deleting the published page', function ():
         'visible_until' => null,
     ]));
 
-    Version::query()->create([
+    $version = Version::query()->create([
         'uuid' => (string) Str::uuid(),
         'number' => 10,
         'name' => 'Campaign',
@@ -119,6 +129,7 @@ it('expires public visibility without deleting the published page', function ():
         'source_workspace_id' => $workspace->id,
         'published_at' => CarbonImmutable::parse('2026-05-01 09:00:00', 'UTC'),
     ]);
+    recordThatItPublished($workspace, $version, $page);
 
     ExpireWorkspacePublicVisibilityAction::run($workspace, CarbonImmutable::parse('2026-05-12 09:00:00', 'UTC'));
 
@@ -137,7 +148,7 @@ it('executes unpublish scheduler events idempotently', function (): void {
     $workspace = Workspace::factory()->published()->create();
     $page = Page::withoutEvents(fn (): Page => Page::factory()->create(['visible_until' => null]));
 
-    Version::query()->create([
+    $version = Version::query()->create([
         'uuid' => (string) Str::uuid(),
         'number' => 11,
         'name' => 'Campaign',
@@ -146,6 +157,7 @@ it('executes unpublish scheduler events idempotently', function (): void {
         'source_workspace_id' => $workspace->id,
         'published_at' => CarbonImmutable::parse('2026-05-01 09:00:00', 'UTC'),
     ]);
+    recordThatItPublished($workspace, $version, $page);
 
     $event = SchedulerEvent::query()->create([
         'event_type' => SchedulerEventTypeEnum::Unpublish,
@@ -280,7 +292,7 @@ it('does not resurrect executed due events from legacy due columns', function ()
     ]);
     $page = Page::withoutEvents(fn (): Page => Page::factory()->create(['visible_until' => null]));
 
-    Version::query()->create([
+    $version = Version::query()->create([
         'uuid' => (string) Str::uuid(),
         'number' => 12,
         'name' => 'Campaign',
@@ -289,6 +301,7 @@ it('does not resurrect executed due events from legacy due columns', function ()
         'source_workspace_id' => $workspace->id,
         'published_at' => CarbonImmutable::parse('2026-05-01 09:00:00', 'UTC'),
     ]);
+    recordThatItPublished($workspace, $version, $page);
 
     SyncWorkspaceSchedulerEventsAction::run($workspace);
     RunDueSchedulerEventsAction::run(includePublish: false);
@@ -481,4 +494,19 @@ it('throttles anonymous calendar feed requests including invalid tokens', functi
     $this->get('/capell/publishing-studio/scheduler/ical/ratelimitprobe')
         ->assertStatus(429)
         ->assertHeader('Retry-After');
+});
+
+it('serves the calendar feed again from a cache that keeps no objects', function (): void {
+    LaravelDefaultCache::use();
+    $token = SchedulerIcalToken::query()->create([
+        'token_hash' => hash('sha256', 'feedtoken'),
+        'scope' => SchedulerIcalFeedScopeEnum::Mine,
+        'owner_type' => 'editor',
+        'owner_id' => 1,
+    ]);
+
+    $first = ResolveSchedulerIcalFeedAction::run($token);
+
+    expect($first->body)->toContain('BEGIN:VCALENDAR')
+        ->and(ResolveSchedulerIcalFeedAction::run($token))->toEqual($first);
 });

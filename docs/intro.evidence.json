@@ -8,7 +8,7 @@
         ]
     },
     {
-        "claim": "An editor chooses Save as draft on a page, adds more pages to the same workspace, then submits it for approval.",
+        "claim": "An editor chooses Save to a workspace on a page, adds more pages to the same workspace, then submits it for approval.",
         "evidence": [
             "src/Filament/Resources/Pages/Actions/SaveAsDraftFormAction.php",
             "src/Filament/Resources/PublishingStudio/Actions/SubmitForApprovalAction.php"
@@ -61,12 +61,9 @@
         "evidence": ["config/publishing-studio.php", "src/Publisher.php"]
     },
     {
-        "claim": "Broken internal links stop it.",
-        "evidence": ["src/Checks/BrokenLinkCheck.php", "src/Publisher.php"]
-    },
-    {
-        "claim": "Missing alt text or SEO details only warn, except that with SEO Checks installed a critical SEO problem stops it too.",
+        "claim": "Broken internal links, missing alt text or missing SEO details only warn, except that with SEO Checks installed a critical SEO problem stops it.",
         "evidence": [
+            "src/Checks/BrokenLinkCheck.php",
             "src/Checks/MissingAltTextCheck.php",
             "src/Checks/SeoMetaCheck.php"
         ]

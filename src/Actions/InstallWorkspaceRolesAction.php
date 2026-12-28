@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions;
 
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -57,6 +58,11 @@ class InstallWorkspaceRolesAction
 
     public function handle(?string $guardName = null): void
     {
+        // Inside an application's own panel the role tables are the application's, and Capell never writes to them.
+        if (InstallMode::isEmbedded()) {
+            return;
+        }
+
         $guard = $guardName ?? config('auth.defaults.guard', 'web');
 
         EnsurePublishingStudioPermissionsAction::run($guard);

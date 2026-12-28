@@ -172,7 +172,7 @@ it('evaluates a future release window at the scheduled time', function (): void 
         ->and($closed->blockingIssues)->toContain($windowReason);
 });
 
-it('blocks an older base even when rebasing has no conflicts', function (): void {
+it('does not block an older base when none of the release\'s own records changed', function (): void {
     $base = Version::currentLive();
     if (! $base instanceof Version) {
         $base = Version::query()->create(['uuid' => (string) Str::uuid(), 'number' => 1, 'name' => 'Base', 'is_live' => true, 'manifest' => [], 'published_at' => now()]);
@@ -184,5 +184,5 @@ it('blocks an older base even when rebasing has no conflicts', function (): void
     Version::query()->create(['uuid' => (string) Str::uuid(), 'number' => $nextNumber, 'name' => 'New live', 'is_live' => true, 'manifest' => [], 'published_at' => now()]);
     config()->set('capell.publishing-studio.publish_checks', []);
     $result = BuildReleaseWorkspaceReadinessAction::run($workspace, workspaceRowCount: 1, canBypassReleaseWindow: true);
-    expect($result->wouldPublish)->toBeFalse()->and($result->blockingIssues)->toContain(__('capell-publishing-studio::workspace.release.blocking.stale_base'));
+    expect($result->blockingIssues)->toBe([])->and($result->wouldPublish)->toBeTrue();
 });

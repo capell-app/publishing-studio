@@ -30,7 +30,7 @@ class ManagePublishingStudio extends ManageRecords
     #[Override]
     public function getSubheading(): string|Htmlable|null
     {
-        return __('capell-admin::hints.publishing-studio');
+        return __('capell-admin::hints.publishing-studio') . ' ' . __('capell-publishing-studio::workspace.pages_only');
     }
 
     #[Override]

@@ -7,8 +7,11 @@ namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Exceptions\InvalidScheduleException;
 use Capell\PublishingStudio\Exceptions\InvalidSchedulerMetadataException;
+use Capell\PublishingStudio\Exceptions\ScheduleBlockedException;
+use Capell\PublishingStudio\Filament\Concerns\ListsPublishBlockers;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\SchedulePublishAction;
+use Capell\PublishingStudio\Support\WorkspaceSetupAdvice;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -20,6 +23,8 @@ use Override;
 
 class ScheduleAction extends Action
 {
+    use ListsPublishBlockers;
+
     #[Override]
     protected function setUp(): void
     {
@@ -35,6 +40,7 @@ class ScheduleAction extends Action
                 [WorkspaceStatusEnum::Approved, WorkspaceStatusEnum::Scheduled],
                 true,
             ))
+            ->modalDescription(fn (Workspace $record): ?string => WorkspaceSetupAdvice::warning($record))
             ->schema([
                 DateTimePicker::make('publish_at')
                     ->label(__('capell-admin::workspace.schedule.publish_at'))
@@ -56,6 +62,14 @@ class ScheduleAction extends Action
                         CarbonImmutable::parse($data['publish_at']),
                         $user,
                     );
+                } catch (ScheduleBlockedException $blocked) {
+                    $this->notifyBlockers(
+                        (string) __('capell-publishing-studio::scheduler.blockers.not_scheduled'),
+                        (string) __('capell-publishing-studio::scheduler.blockers.not_scheduled_body'),
+                        $blocked->blockers,
+                    );
+
+                    return;
                 } catch (InvalidScheduleException|InvalidSchedulerMetadataException $invalidScheduleException) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.schedule_failed'))

@@ -7,9 +7,11 @@ use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Actions\CancelSchedulerEventAction;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildContentSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\ExecuteSchedulerEventAction;
+use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Actions\RunDueSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\SetWorkspaceSchedulerMetadataAction;
 use Capell\PublishingStudio\Actions\SyncWorkspaceSchedulerEventsAction;
+use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -119,7 +121,11 @@ it('creates one fresh intent when an editor restores a cancelled schedule time',
     $actor = $this->createUserWithRole('super_admin');
     $this->actingAs($actor);
     // A reminder is only sent while a review round is open, to those who may still sign it off.
-    $workspace = $type === SchedulerEventTypeEnum::ReviewReminder ? Workspace::factory()->inReview()->create() : Workspace::factory()->approved()->create();
+    $workspace = match ($type) {
+        SchedulerEventTypeEnum::ReviewReminder => Workspace::factory()->inReview()->create(),
+        SchedulerEventTypeEnum::Unpublish => Workspace::factory()->published()->create(['published_at' => now()->subDay()]),
+        default => Workspace::factory()->approved()->create(),
+    };
     $actor->givePermissionTo(Permission::findOrCreate(PublishingStudioPermission::ApproveWorkspace->value, 'web'));
     $page = Page::withoutEvents(fn (): Page => Page::factory()->create(['workspace_id' => $workspace->id, 'visible_until' => null]));
     WorkspaceDraftableFixture::query()->withoutGlobalScopes()->create([
@@ -128,7 +134,7 @@ it('creates one fresh intent when an editor restores a cancelled schedule time',
         'name' => 'Scheduled article',
     ]);
     if ($type === SchedulerEventTypeEnum::Unpublish) {
-        Version::query()->create([
+        $version = Version::query()->create([
             'uuid' => (string) Str::uuid(),
             'number' => 1,
             'name' => 'Published article',
@@ -137,6 +143,7 @@ it('creates one fresh intent when an editor restores a cancelled schedule time',
             'source_workspace_id' => $workspace->id,
             'published_at' => now()->subDay(),
         ]);
+        RecordPublishingRevisionAction::run(Page::class, $page->id, $page->uuid, PublishingRevisionEventEnum::Published, null, [], $workspace, $version);
     }
 
     $scheduledFor = CarbonImmutable::now()->addHour();
@@ -661,7 +668,18 @@ it('ignores a stale cancellation after the event has executed', function (): voi
 });
 
 it('executes current workspace intent from cancelled legacy history during a routine tick', function (): void {
-    $workspace = Workspace::factory()->approved()->create();
+    $workspace = Workspace::factory()->published()->create(['published_at' => now()->subDay()]);
+    $page = Page::withoutEvents(fn (): Page => Page::factory()->create());
+    $version = Version::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'number' => 1,
+        'name' => 'Campaign',
+        'is_live' => true,
+        'manifest' => [Page::class => [$page->id]],
+        'source_workspace_id' => $workspace->id,
+        'published_at' => now()->subDay(),
+    ]);
+    RecordPublishingRevisionAction::run(Page::class, $page->id, $page->uuid, PublishingRevisionEventEnum::Published, null, [], $workspace, $version);
     $date = CarbonImmutable::now()->addHour();
     SetWorkspaceSchedulerMetadataAction::run($workspace, ['unpublish_at' => $date]);
     $cancelled = SchedulerEvent::query()->sole();

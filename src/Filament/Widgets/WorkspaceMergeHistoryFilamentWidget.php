@@ -21,6 +21,9 @@ final class WorkspaceMergeHistoryFilamentWidget extends Widget implements Capell
     use CachesDashboardQuery;
     use GatedByRoleAndSettings;
 
+    /** Holds the entries as plain values, because Laravel's default cache setting cannot read an object back. */
+    public const string CACHE_KEY = 'dashboard:workspace-merge-history-entries';
+
     /** @var list<string> */
     protected static array $rolesConfigKeys = ['super_admin'];
 
@@ -34,10 +37,10 @@ final class WorkspaceMergeHistoryFilamentWidget extends Widget implements Capell
     #[Override]
     public static function canView(): bool
     {
-        return WorkspaceSchema::isReady() && self::canViewCheck();
+        return WorkspaceSchema::isShown() && self::canViewCheck();
     }
 
-    #[Computed(persist: true, seconds: 300)]
+    #[Computed]
     public function data(): WorkspaceMergeHistoryData
     {
         if (! WorkspaceSchema::isReady()) {
@@ -46,9 +49,13 @@ final class WorkspaceMergeHistoryFilamentWidget extends Widget implements Capell
             );
         }
 
-        return $this->cacheQueryResult(
-            fn (): WorkspaceMergeHistoryData => BuildWorkspaceMergeHistoryAction::run(),
-            'dashboard:workspace-merge-history',
+        $entries = $this->cacheQueryResult(
+            static fn (): array => BuildWorkspaceMergeHistoryAction::run()->entries->toArray(),
+            self::CACHE_KEY,
+        );
+
+        return new WorkspaceMergeHistoryData(
+            entries: MergeHistoryEntryData::collect($entries, DataCollection::class),
         );
     }
 }

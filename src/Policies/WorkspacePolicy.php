@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
@@ -15,6 +16,7 @@ use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
+use Capell\PublishingStudio\Support\WorkspaceApprovers;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -129,18 +131,30 @@ class WorkspacePolicy
     }
 
     /**
-     * Approve a workspace that is in review (senior-level action). Each approval
-     * level in a review round needs a different approver.
+     * Approve a workspace that is in review (senior-level action). Each
+     * approval level in a review round needs a different person, and the author
+     * may be one of them only when nobody else is left.
      */
     public function approve(Authenticatable $user, Workspace $workspace): bool
     {
-        if (! $this->userHasPermission($user, PublishingStudioPermission::ApproveWorkspace->value) && ! $this->pageAllows($user, $workspace, PublishAbility::ABILITY)) {
+        return $this->signOff($user, $workspace) && WorkspaceApprovers::roundAllows($user, $workspace);
+    }
+
+    /** Whether this person may sign off a workspace in review at all, whoever made it and whoever signed it before. */
+    public function signOff(Authenticatable $user, Workspace $workspace): bool
+    {
+        if (! $this->userHasPermission($user, PublishingStudioPermission::ApproveWorkspace->value) && ! $this->publishesPageOf($user, $workspace)) {
             return false;
         }
 
         return WorkspaceAccess::actorCanUseWorkspace($user, $workspace)
-            && $workspace->status === WorkspaceStatusEnum::InReview
-            && ! $workspace->hasApprovedCurrentRound($user);
+            && $workspace->status === WorkspaceStatusEnum::InReview;
+    }
+
+    /** Whether the workspace holds one page's staged changes and this person may publish that page without any review. */
+    public function publishesPageOf(Authenticatable $user, Workspace $workspace): bool
+    {
+        return $this->pageAllows($user, $workspace, PublishAbility::ABILITY);
     }
 
     /** Reject a workspace that is in review (senior-level action). */
@@ -263,7 +277,7 @@ class WorkspacePolicy
     private function userHasPermission(Authenticatable $user, string $permission): bool
     {
         try {
-            return $user->checkPermissionTo($permission);
+            return resolve(UserAccess::class)->hasPermission($user, $permission);
         } catch (PermissionDoesNotExist) {
             return false;
         }

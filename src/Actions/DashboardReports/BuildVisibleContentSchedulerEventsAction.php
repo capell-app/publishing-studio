@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Actions\DashboardReports;
 
 use Capell\Admin\Support\SiteScope;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -34,7 +35,7 @@ final class BuildVisibleContentSchedulerEventsAction
         $siteIds = null;
 
         if ($actor instanceof Authenticatable && ! SiteScope::isGlobalActor($actor)) {
-            $siteIds = $actor->getAssignedSiteIds()->all();
+            $siteIds = resolve(UserAccess::class)->assignedSiteIds($actor)->all();
 
             if ($siteIds === []) {
                 return collect();
@@ -61,7 +62,7 @@ final class BuildVisibleContentSchedulerEventsAction
                     return false;
                 }
 
-                return $actor->getAssignedSiteIds()->contains($event->siteId);
+                return resolve(UserAccess::class)->assignedSiteIds($actor)->contains($event->siteId);
             })
             ->values();
     }

@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Filament\Pages\Tables;
 
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Support\SiteScope;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\PublishingStudio\Actions\BuildSchedulerRecoveryStatusAction;
 use Capell\PublishingStudio\Actions\CancelSchedulerEventAction;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleContentSchedulerEventsAction;
@@ -368,7 +369,7 @@ class ScheduledPublishingTable implements TableConfigurator
             return true;
         }
 
-        return $siteId !== null && $actor->getAssignedSiteIds()->contains($siteId);
+        return $siteId !== null && resolve(UserAccess::class)->assignedSiteIds($actor)->contains($siteId);
     }
 
     /**

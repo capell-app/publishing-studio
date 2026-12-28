@@ -2,17 +2,17 @@
 
 <!-- prettier-ignore-start -->
 
-Prepare changes to several pages in a workspace, a private draft area, and they stay off the live site until someone publishes them. An editor chooses Save as draft on a page, adds more pages to the same workspace, then submits it for approval. Reviewers compare the draft with the live pages, and a release manager publishes it all at once or picks a time.
+Prepare changes to several pages in a workspace, a private draft area, and they stay off the live site until someone publishes them. An editor chooses Save to a workspace on a page, adds more pages to the same workspace, then submits it for approval. Reviewers compare the draft with the live pages, and a release manager publishes it all at once or picks a time.
 
 After installing, run the publishing studio install command once. It creates three roles for editors, reviewers and release managers, each with permission to view and edit workspaces and to create new ones. Give people the one that fits. Reviewers and release managers get an email when work waits for them, which needs a queue worker, a program on your server that handles background jobs. Timed publishing also needs the Laravel scheduler, which runs timed tasks, running every minute.
 
-Before a release goes out, checks look at the pages. Broken internal links stop it. Missing alt text or SEO details only warn, except that with SEO Checks installed a critical SEO problem stops it too.
+Before a release goes out, checks look at the pages. Broken internal links, missing alt text or missing SEO details only warn, except that with SEO Checks installed a critical SEO problem stops it.
 
 To show a client the draft, create a preview link that works without a login for four hours. Whoever opens it sees the draft with a small bottom-right bar that names the workspace and has an Exit link.
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/publishing-studio).
 - **Licence:** Published under MIT in `composer.json`.
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.95`, `capell-app/migration-assistant ^1.0`, `capell-app/core ^1.0.95`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`, `jfcherng/php-diff ^7.0`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.100`, `capell-app/migration-assistant ^1.0.62`, `capell-app/core ^1.0.100`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`, `jfcherng/php-diff ^7.0`.
 - **Install:** `composer require capell-app/publishing-studio`.
 
 ## Quick Start
@@ -30,11 +30,11 @@ Custom draftable models plug into the same Actions through an extension contract
 
 - **Configuration files:** `config/publishing-studio.php`.
 - **Admin settings:** `Capell\PublishingStudio\Settings\PublishingStudioSettings`.
-- **Commands:** `php artisan capell:publishing-studio-install`, `php artisan capell:publishing-studio:load-test`, `php artisan capell:publishing-studio:prune`.
+- **Commands:** `php artisan capell:publishing-studio-install`, `php artisan capell:publishing-studio:load-test`, `php artisan capell:publishing-studio:prune`, `php artisan capell:publishing-studio:repair-copies`.
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.95`, `capell-app/migration-assistant ^1.0`, `capell-app/core ^1.0.95`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.100`, `capell-app/migration-assistant ^1.0.62`, `capell-app/core ^1.0.100`, `capell-app/html-cache ^1.0`, `capell-app/navigation ^1.0`.
 - Run migrations before opening package resources or public routes.
 - Review middleware, throttling, signatures, and public-output safety in `routes/web.php` before exposing routes.
 - Keep the host Laravel scheduler running so package-registered schedules can execute: `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (package registered)`.
@@ -67,14 +67,14 @@ Custom draftable models plug into the same Actions through an extension contract
 - Required packages: `capell-app/admin`, `capell-app/core`, `capell-app/html-cache`, `capell-app/migration-assistant`, `capell-app/navigation`.
 - Admin navigation: declares `admin-page: ActivityTrailPageContribution`, `admin-page: PageReviewQueuePageContribution`, `admin-page: PublishingStudioClusterContribution`, `admin-page: PublishingWorkflowPageContribution`, `admin-page: ScheduledPublishingPageContribution`, `admin-page: StaleDraftsPageContribution`, `admin-resource: PublishingStudioAdminResourcesContribution`; each Filament page or resource controls its own navigation visibility.
 - Admin/editor extensions: `dashboard-widget: PublishingStudioDashboardFilamentWidgetsContribution`, `overview-stat: ContentSchedulerOverviewStatsContribution`, `workflow-attention: BuildPublishingWorkflowAttentionItemsAction`.
-- Permissions: `submit_workspace_for_approval`, `approve_workspace`, `publish_workspace`, `rollback_workspace`, `publish_outside_release_window`, `View:ActivityTrailPage`, `View:PageReviewQueuePage`, `View:PublishingWorkflowPage`, `View:ScheduledPublishingPage`, `View:StaleDraftsPage`; Shield-generated page permissions for `Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage`, `Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage`, `Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage`, `Capell\PublishingStudio\Filament\Pages\StaleDraftsPage` (names and grants depend on host Shield configuration); access also governed by package policies: `PreviewLinkPolicy`, `WorkspacePolicy`.
+- Permissions: `submit_workspace_for_approval`, `approve_workspace`, `publish_workspace`, `rollback_workspace`, `publish_outside_release_window`, `View:ActivityTrailPage`, `View:PageReviewQueuePage`, `View:PublishingWorkflowPage`, `View:ScheduledPublishingPage`, `View:StaleDraftsPage`; permission contributions: `Capell\PublishingStudio\Manifest\PublishingStudioPermissionsContribution`; access also governed by package policies: `PreviewLinkPolicy`, `WorkspacePolicy`.
 - Public routes: loads `routes/web.php`; registers `PublishingStudioRoutesContribution`.
 - Database changes: package migrations are declared.
 - Config: `config/publishing-studio.php`.
 - Settings: `Capell\PublishingStudio\Settings\PublishingStudioSettings`.
 - Queues or schedules: scheduled commands `Capell\PublishingStudio\Manifest\ScheduledPublishingJobContribution (everyMinute; manifest declared)`, `capell:publishing-studio:prune (package registered)`.
 - Cache tags: none declared.
-- Commands: `capell:publishing-studio-install`, `capell:publishing-studio:load-test`, `capell:publishing-studio:prune`.
+- Commands: `capell:publishing-studio-install`, `capell:publishing-studio:load-test`, `capell:publishing-studio:prune`, `capell:publishing-studio:repair-copies`.
 
 ## Troubleshooting
 

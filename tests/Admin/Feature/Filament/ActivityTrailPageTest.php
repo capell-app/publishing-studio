@@ -71,6 +71,24 @@ describe('ActivityTrailPage', function (): void {
             ->assertSeeText('No recent activity found');
     });
 
+    it('shows the newest activity first and turns round when sorted by time', function (): void {
+        test()->actingAsAdmin();
+        $page = Page::factory()->create();
+        Activity::query()->delete();
+        $older = activity()->causedBy(auth()->user())->performedOn($page)->event('created')->createdAt(now()->subDays(2))->log('created');
+        $newer = activity()->causedBy(auth()->user())->performedOn($page)->event('updated')->createdAt(now()->subDay())->log('updated');
+
+        $list = Livewire::test(ActivityTrailPage::class)
+            ->assertCanSeeTableRecords([$newer, $older], inOrder: true)
+            ->sortTable('created_at')
+            ->assertCanSeeTableRecords([$older, $newer], inOrder: true)
+            ->instance();
+        throw_unless($list instanceof ActivityTrailPage, RuntimeException::class, 'Expected the ActivityTrailPage component.');
+
+        // The person is found through whichever kind of account acted, which a list cannot sort by.
+        expect($list->getTable()->getColumn('causer.name')?->isSortable())->toBeFalse();
+    });
+
     it('denies access to unauthorized users', function (): void {
         test()->actingAsUser();
 

@@ -43,7 +43,7 @@ class GenerateWorkspacePreviewUrlAction
 
         $ttl = $ttlMinutes ?? ResolveWorkspaceContext::COOKIE_TTL_MINUTES;
         $now = Date::now();
-        $expiresAt = $now->addMinutes($ttl);
+        $expiresAt = $now->copy()->addMinutes($ttl);
 
         $plainToken = PreviewLink::generateToken();
         $link = PreviewLink::query()->create([

@@ -9,13 +9,20 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\Activity\ActivityChangeDetailsPresenter;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\BuildPublishingRevisionChangeSetAction;
 use Capell\PublishingStudio\Actions\ListPublishingRevisionsAction;
 use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
 use Capell\PublishingStudio\Models\PublishingRevision;
+use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Rollback;
+use Capell\PublishingStudio\Support\RecordKeys;
+use Capell\PublishingStudio\Support\RecordSites;
+use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page as FilamentPage;
@@ -48,6 +55,9 @@ class PageVersionHistoryPage extends FilamentPage
     protected static bool $shouldRegisterNavigation = false;
 
     protected string $view = 'capell-publishing-studio::filament.resources.pages.version-history';
+
+    /** @var array<int, RecordSites> by the release that going back leads to */
+    private array $changedSites = [];
 
     #[Override]
     public static function getResource(): string
@@ -103,57 +113,62 @@ class PageVersionHistoryPage extends FilamentPage
 
     public function canRollbackSelectedRelease(): bool
     {
-        $user = auth()->user();
-        $target = $this->getSelectedRevision()?->publishedVersion;
+        return $this->mayGoBackTo($this->releaseBehind(undo: false));
+    }
 
-        return $user instanceof Authenticatable
-            && $user instanceof Authorizable
-            && $user->can(PublishingStudioPermission::RollbackWorkspace->value)
-            && $target !== null
-            && $target->published_at !== null
-            && ! $target->is_live;
+    /** Only the page's first release: any other is undone by rolling back to the one before it. */
+    public function canUndoSelectedRelease(): bool
+    {
+        return $this->mayGoBackTo($this->releaseBehind(undo: true));
+    }
+
+    /** Says why neither button is there when it would change sites where this person may not roll back. */
+    public function siteRefusal(): ?string
+    {
+        $target = $this->releaseBehind(undo: false) ?? $this->releaseBehind(undo: true);
+
+        return ! $target instanceof Version || $this->mayGoBackTo($target)
+            ? null
+            : (string) __('capell-publishing-studio::workspace.revisions.rollback_release_sites_forbidden');
+    }
+
+    /** Says that a first release cannot be undone, or how to, when no button does. */
+    public function firstReleaseNotice(): ?string
+    {
+        $selected = $this->getSelectedRevision();
+
+        if (! $selected instanceof PublishingRevision || $selected->publishedVersion === null || ! RollbackPublishingReleaseAction::isFirstRelease($selected)) {
+            return null;
+        }
+
+        return match (true) {
+            // After undoing it, the page is already as it was before its first release.
+            ! $selected->publishedVersion->is_live && Version::query()->where('is_live', true)->max('number') < $selected->publishedVersion->number => null,
+            ! $selected->publishedVersion->is_live => (string) __('capell-publishing-studio::workspace.revisions.first_release'),
+            default => RollbackPublishingReleaseAction::undoRefusal($selected),
+        };
     }
 
     #[Override]
     protected function getActions(): array
     {
         return [
-            Action::make('rollbackRelease')
-                ->label(fn (): string => __('capell-publishing-studio::workspace.revisions.rollback_release_action'))
-                ->icon(Heroicon::OutlinedArrowUturnLeft)
-                ->color('warning')
-                ->requiresConfirmation()
+            $this->goBackAction('rollbackRelease', undo: false)
+                ->label(__('capell-publishing-studio::workspace.revisions.rollback_release_action'))
                 ->modalHeading(fn (): string => __('capell-publishing-studio::workspace.revisions.rollback_release_heading', [
                     'version' => $this->getSelectedRevision()->publishedVersion->number ?? '',
                 ]))
-                ->modalDescription(__('capell-publishing-studio::workspace.revisions.rollback_release_description'))
                 ->modalSubmitActionLabel(__('capell-publishing-studio::workspace.revisions.rollback_release_confirm'))
                 ->authorize(fn (): bool => $this->canRollbackSelectedRelease())
-                ->visible(fn (): bool => $this->canRollbackSelectedRelease())
-                ->action(function (): void {
-                    $revision = $this->getSelectedRevision();
-
-                    if (! $revision instanceof PublishingRevision) {
-                        return;
-                    }
-
-                    try {
-                        RollbackPublishingReleaseAction::run($revision, auth()->user());
-                    } catch (Throwable $throwable) {
-                        Notification::make()
-                            ->title(__('capell-publishing-studio::workspace.revisions.rollback_release_failed'))
-                            ->body($throwable->getMessage())
-                            ->danger()
-                            ->send();
-
-                        return;
-                    }
-
-                    Notification::make()
-                        ->title(__('capell-publishing-studio::workspace.revisions.rollback_release_success'))
-                        ->success()
-                        ->send();
-                }),
+                ->visible(fn (): bool => $this->canRollbackSelectedRelease()),
+            $this->goBackAction('undoRelease', undo: true)
+                ->label(__('capell-publishing-studio::workspace.revisions.undo_release_action'))
+                ->modalHeading(fn (): string => __('capell-publishing-studio::workspace.revisions.undo_release_heading', [
+                    'version' => $this->getSelectedRevision()->publishedVersion->number ?? '',
+                ]))
+                ->modalSubmitActionLabel(__('capell-publishing-studio::workspace.revisions.undo_release_action'))
+                ->authorize(fn (): bool => $this->canUndoSelectedRelease())
+                ->visible(fn (): bool => $this->canUndoSelectedRelease()),
             Action::make('back')
                 ->label(__('capell-admin::button.edit_page'))
                 ->icon('heroicon-o-arrow-left')
@@ -179,5 +194,83 @@ class PageVersionHistoryPage extends FilamentPage
             'changeSet' => $changeSet,
             'selectedRevision' => $selectedRevision,
         ];
+    }
+
+    private function mayRollBack(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof Authenticatable
+            && $user instanceof Authorizable
+            && CapellAbility::allowsFor($user, PublishingStudioPermission::RollbackWorkspace->value);
+    }
+
+    /** The release that a button leads to, for somebody who may roll back at all. */
+    private function releaseBehind(bool $undo): ?Version
+    {
+        $selected = $this->mayRollBack() ? $this->getSelectedRevision() : null;
+
+        return match (true) {
+            ! $selected instanceof PublishingRevision => null,
+            $undo => RollbackPublishingReleaseAction::targetForUndo($selected),
+            default => RollbackPublishingReleaseAction::targetFor($selected),
+        };
+    }
+
+    private function mayGoBackTo(?Version $target): bool
+    {
+        $user = auth()->user();
+
+        return $target instanceof Version
+            && $user instanceof Authenticatable
+            && WorkspaceAccess::actorMayRollBackOn($user, fn (): RecordSites => $this->sitesChangedBy($target));
+    }
+
+    private function sitesChangedBy(Version $target): RecordSites
+    {
+        return $this->changedSites[$target->id] ??= (new Rollback)->sitesChangedBy($target);
+    }
+
+    private function goBackDescription(bool $undo): string
+    {
+        $target = $this->releaseBehind($undo);
+        $sites = $target instanceof Version ? RollbackPublishingReleaseAction::siteNotice($this->sitesChangedBy($target), RecordKeys::int($this->record->site_id)) : null;
+
+        return trim(__('capell-publishing-studio::workspace.revisions.rollback_release_description') . ' ' . $sites);
+    }
+
+    private function goBackAction(string $name, bool $undo): Action
+    {
+        return Action::make($name)
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('warning')
+            ->requiresConfirmation()
+            ->modalDescription(fn (): string => $this->goBackDescription($undo))
+            ->fillForm(static fn (): array => ['live_release' => Version::currentLive()?->id])
+            ->schema([Hidden::make('live_release')])
+            ->action(function (array $data) use ($undo): void {
+                $revision = $this->getSelectedRevision();
+
+                if (! $revision instanceof PublishingRevision) {
+                    return;
+                }
+
+                try {
+                    RollbackPublishingReleaseAction::run($revision, auth()->user(), undo: $undo, liveWhenAsked: RecordKeys::int($data['live_release'] ?? null));
+                } catch (Throwable $throwable) {
+                    Notification::make()
+                        ->title(__('capell-publishing-studio::workspace.revisions.rollback_release_failed'))
+                        ->body($throwable->getMessage())
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title(__('capell-publishing-studio::workspace.revisions.rollback_release_success'))
+                    ->success()
+                    ->send();
+            });
     }
 }

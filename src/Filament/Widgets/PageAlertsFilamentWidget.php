@@ -16,6 +16,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Contracts\Blueprintable;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\TableName;
 use Capell\HtmlCache\Jobs\ClearAuthorisedPageCacheJob;
 use Capell\HtmlCache\Models\CachedModelUrl;
@@ -162,7 +163,8 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
             ));
         }
 
-        $record->loadCount('pageUrls');
+        // The addresses of a copy are in its workspace; from outside it seems to have none.
+        PageReviewGuard::runInRecordContext($record, static fn (): Page => $record->loadCount('pageUrls'));
 
         if ($record->page_urls_count === 0) {
             $alerts->put('missingUrl', new MessageData(
@@ -241,9 +243,9 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
             return null;
         }
 
-        $this->resolvedRecord = Page::query()
+        $this->resolvedRecord = PageReviewGuard::runForRecordKey(Page::class, $this->recordKey, fn (): ?Page => Page::query()
             ->withTrashed()
-            ->find($this->recordKey);
+            ->find($this->recordKey));
 
         if (! $this->resolvedRecord instanceof Page) {
             return null;
@@ -278,13 +280,11 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
 
     private function hydratePageRecord(Page $page): Page
     {
-        $page->load([
+        return PageReviewGuard::runInRecordContext($page, static fn (): Page => $page->load([
             'site' => fn (BuilderContract $query): BuilderContract => $query->withTrashed(),
             'type',
             'pageUrls',
-        ]);
-
-        return $page;
+        ]));
     }
 
     private function draftStatusAlert(): ?MessageData

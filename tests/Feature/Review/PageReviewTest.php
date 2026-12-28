@@ -3,15 +3,21 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
-use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Site;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Actions\CreatePageDraftWorkspaceAction;
+use Capell\PublishingStudio\Actions\Review\AnchorStagedPageContentAction;
 use Capell\PublishingStudio\Actions\Review\InstallPageReviewRolesAction;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage;
+use Capell\PublishingStudio\Filament\Widgets\PageAlertsFilamentWidget;
+use Capell\PublishingStudio\Models\Workspace;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
@@ -63,6 +69,20 @@ function reviewablePage(Site $site): Page
     return Page::factory()->site($site)->layout($layout)->withTranslations($language)->create();
 }
 
+/** A copy in a workspace, as reviews were made before approvals worked on the page's draft. */
+function reviewCopy(Page $page): Page
+{
+    $author = auth()->user();
+    throw_unless($author instanceof User, RuntimeException::class);
+    $workspace = CreatePageDraftWorkspaceAction::make()->build($page, $author, requiredApprovalLevels: 1);
+    $workspace->save();
+    $copy = (new CopyOnWriteAction)->cloneForEdit($page->refresh(), $workspace);
+    throw_unless($copy instanceof Page, RuntimeException::class);
+    AnchorStagedPageContentAction::run($page, $copy, $workspace);
+
+    return $copy;
+}
+
 function reviewSite(): Site
 {
     $language = Language::factory()->create();
@@ -77,75 +97,21 @@ function pageReviewStatus(Page $page): ?string
     return $status?->value;
 }
 
-it('shows a contributor Submit for review but neither Approve nor Publish, and the submit lands the page in review', function (): void {
+it('lets a reviewer approve a submitted live page on the copy holding its changes and keeps Core as the gate for a contributor', function (): void {
     $site = reviewSite();
     $page = reviewablePage($site);
     actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
+    $copy = reviewCopy($page);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertOk()
-        ->assertActionVisible('submitPageForReview')
+    Livewire::test(EditPage::class, ['record' => $copy->getRouteKey()])
         ->assertActionHidden('approvePageReview')
         ->assertActionHidden('requestPageReviewChanges')
         ->callAction('submitPageForReview')
         ->assertNotified();
 
-    expect(pageReviewStatus($page))->toBe(PageWorkflowStatus::InReview->value);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionHidden('submitPageForReview');
-});
-
-it('saves the editor form before submitting for review, and submits nothing when the save fails', function (): void {
-    $site = reviewSite();
-    $page = reviewablePage($site);
-    $page->forceFill(['visible_from' => PagePublishSentinel::draftValue(), 'visible_until' => null])->save();
-    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
-    $name = $page->name;
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->fillForm(['name' => ''])
-        ->callAction('submitPageForReview')
-        ->assertHasErrors(['data.name']);
-
-    expect(pageReviewStatus($page))->not->toBe(PageWorkflowStatus::InReview->value)
-        ->and($page->refresh()->name)->toBe($name);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->fillForm(['name' => 'Saved with the submission'])
-        ->callAction('submitPageForReview')
-        ->assertHasNoFormErrors();
-
-    expect($page->refresh()->name)->toBe('Saved with the submission')
-        ->and(pageReviewStatus($page))->toBe(PageWorkflowStatus::InReview->value);
-});
-
-it('does not save edits onto a live page when it is submitted for review', function (): void {
-    $site = reviewSite();
-    $page = reviewablePage($site);
-    $page->forceFill(['visible_from' => now()->subDay(), 'visible_until' => null])->save();
-    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
-    $name = $page->name;
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->fillForm(['name' => 'Not reviewed yet'])
-        ->callAction('submitPageForReview');
-
-    expect($page->refresh()->name)->toBe($name)
-        ->and(pageReviewStatus($page))->toBe(PageWorkflowStatus::InReview->value);
-});
-
-it('lets a reviewer approve a submitted live page on the copy holding its changes and keeps Core as the gate for a contributor', function (): void {
-    $site = reviewSite();
-    $page = reviewablePage($site);
-    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_CONTRIBUTOR, [$site]);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('submitPageForReview');
-
     expect(PageReviewQueuePage::canAccess())->toBeFalse();
 
     actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$site]);
-    $copy = Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->where('workspace_id', '>', 0)->sole();
 
     // The page visitors see shows none of the changes, so it is not where they are approved.
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
@@ -164,15 +130,32 @@ it('lets a reviewer approve a submitted live page on the copy holding its change
     expect(pageReviewStatus($page))->toBe(PageWorkflowStatus::Approved->value);
 });
 
+it('finds the address of a copy, and names a missing one only when there is none', function (bool $hasAddress): void {
+    $site = reviewSite();
+    $page = reviewablePage($site);
+    actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$site]);
+    $copy = reviewCopy($page);
+
+    if (! $hasAddress) {
+        PageUrl::query()->withoutGlobalScopes()->where('workspace_id', $copy->workspace_id)->delete();
+    }
+
+    $widget = Livewire::test(PageAlertsFilamentWidget::class, ['record' => $copy]);
+    $says = str_contains($widget->html(), e(__('capell-admin::message.page_no_urls')));
+
+    expect($says)->toBe(! $hasAddress);
+})->with(['with one' => true, 'without' => false]);
+
 it('sends a page back with the reviewer note', function (): void {
     $site = reviewSite();
     $page = reviewablePage($site);
     actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$site]);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('submitPageForReview');
+    $copy = reviewCopy($page);
+    Livewire::test(EditPage::class, ['record' => $copy->getRouteKey()])->callAction('submitPageForReview');
 
-    Livewire::test(PageReviewQueuePage::class)
-        ->callTableAction('requestPageReviewChanges', $page, data: ['note' => 'Shorten the intro.'])
+    Livewire::test(EditPage::class, ['record' => $copy->getRouteKey()])
+        ->callAction('requestPageReviewChanges', data: ['note' => 'Shorten the intro.'])
         ->assertNotified();
 
     $state = PageWorkflowState::query()->where('page_uuid', $page->uuid)->sole();
@@ -187,10 +170,14 @@ it('lists only in-review pages on the reviewer sites', function (): void {
     $inReview = reviewablePage($mine);
     $draft = reviewablePage($mine);
     $foreign = reviewablePage($other);
+    // Sent as approvals work now: it waits on the dashboard, not on the list of copies.
+    $withoutCopy = reviewablePage($mine);
+    PageWorkflowState::query()->create(['page_uuid' => $withoutCopy->uuid, 'status' => PageWorkflowStatus::InReview, 'submitted_at' => now()]);
 
     actingAsPageReviewRole(InstallPageReviewRolesAction::ROLE_REVIEWER, [$mine]);
 
     foreach ([$inReview, $foreign] as $page) {
+        Workspace::query()->whereKey(reviewCopy($page)->workspace_id)->update(['status' => WorkspaceStatusEnum::InReview->value]);
         PageWorkflowState::query()->create([
             'page_uuid' => $page->uuid,
             'status' => PageWorkflowStatus::InReview,
@@ -200,7 +187,7 @@ it('lists only in-review pages on the reviewer sites', function (): void {
 
     Livewire::test(PageReviewQueuePage::class)
         ->assertCanSeeTableRecords([$inReview])
-        ->assertCanNotSeeTableRecords([$draft, $foreign]);
+        ->assertCanNotSeeTableRecords([$draft, $foreign, $withoutCopy]);
 });
 
 it('seeds only permissions that code enforces: no publish for the contributor, publish and the queue for the reviewer', function (): void {

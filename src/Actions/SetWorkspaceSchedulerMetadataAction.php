@@ -24,7 +24,8 @@ final class SetWorkspaceSchedulerMetadataAction
     {
         $updatedWorkspace = DB::transaction(function () use ($workspace, $metadata, $actor): Workspace {
             $lockedWorkspace = Workspace::query()->whereKey($workspace->getKey())->lockForUpdate()->firstOrFail();
-            $validated = ValidateWorkspaceSchedulerMetadataAction::run($lockedWorkspace, $metadata);
+            // The publish date is not changed here. When it was missed, the end date must still be open to change.
+            $validated = ValidateWorkspaceSchedulerMetadataAction::run($lockedWorkspace, $metadata, allowPastPublish: true);
             $explicitEventTypes = [];
 
             foreach ([

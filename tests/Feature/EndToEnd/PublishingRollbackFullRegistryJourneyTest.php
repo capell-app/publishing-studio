@@ -48,7 +48,8 @@ it('recovers a reviewed scheduled Page release with the complete installed regis
         };
         $baselineDraft = SaveRecordDraftAction::run($page, ['name' => 'Studio release baseline'], $actor);
         $baseline = resolve(Publisher::class)->publish($approve($baselineDraft->workspace), $actor, 'Known-good studio release');
-        expect(array_keys($baseline->manifest))->toBe($registered);
+        // Beside the models, a release writes down what the copies it replaced had.
+        expect(array_values(array_diff(array_keys($baseline->manifest), [Version::BROUGHT_WITH_DRAFT, Version::CONTENT_LEFT])))->toBe($registered);
         $foreign->refresh()->load(['translations', 'pageUrls']);
         $foreignAttributes = $foreign->getAttributes();
         $foreignTranslations = $foreign->translations->map->getAttributes()->all();

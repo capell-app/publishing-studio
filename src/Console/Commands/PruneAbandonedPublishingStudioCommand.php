@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Console\Commands;
 
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Actions\DiscardDraftContentAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
@@ -111,6 +112,7 @@ class PruneAbandonedPublishingStudioCommand extends Command
     {
         DB::transaction(function () use ($workspace, $copyOnWrite): void {
             WorkspaceContext::clear();
+            DiscardDraftContentAction::run($workspace);
 
             foreach (array_keys(WorkspaceRegistry::all()) as $modelClass) {
                 /** @var Model $prototype */

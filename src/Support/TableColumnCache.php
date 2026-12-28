@@ -16,6 +16,9 @@ final class TableColumnCache
     /** @var array<string, list<string>|null> */
     private array $columns = [];
 
+    /** @var array<string, list<list<string>>> */
+    private array $uniqueKeys = [];
+
     public function hasTable(string $table): bool
     {
         return $this->columnsFor($table) !== null;
@@ -26,12 +29,24 @@ final class TableColumnCache
         return in_array(strtolower($column), $this->columnsFor($table) ?? [], true);
     }
 
+    /** @return list<list<string>> the columns of each unique key that includes this one */
+    public function uniqueKeysWith(string $table, string $column): array
+    {
+        $this->uniqueKeys[$table] ??= array_values(array_map(
+            static fn (array $index): array => array_values($index['columns']),
+            array_filter(DB::getSchemaBuilder()->getIndexes($table), static fn (array $index): bool => $index['unique']),
+        ));
+
+        return array_values(array_filter($this->uniqueKeys[$table], static fn (array $columns): bool => in_array($column, $columns, true)));
+    }
+
     /**
      * Forgets everything remembered so the next question reads the live schema again.
      */
     public function reset(): void
     {
         $this->columns = [];
+        $this->uniqueKeys = [];
     }
 
     /**

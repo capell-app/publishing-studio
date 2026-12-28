@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions;
 
+use Capell\PublishingStudio\Exceptions\RecordInUseException;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\References\RecordLocks;
+use Capell\PublishingStudio\Support\DraftContent;
+use Capell\PublishingStudio\Support\RecordIdentity;
+use Capell\PublishingStudio\Support\RecordTree;
 use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -42,9 +47,13 @@ final readonly class CopyOnWriteAction
      */
     public function cloneForEdit(Model $liveRecord, Workspace $workspace): Model
     {
-        return DB::transaction(function () use ($liveRecord, $workspace): Model {
+        return RecordInUseException::unlessBusy(fn (): Model => DB::transaction(function () use ($liveRecord, $workspace): Model {
+            RecordTree::waitForTurn($liveRecord::class);
             $this->guardLive($liveRecord);
+            RecordLocks::holdForDraft($liveRecord);
+            RecordTree::takeOverParent($liveRecord);
             $this->guardNotShadowedByAnotherWorkspace($liveRecord, $workspace);
+            new RecordIdentity()->ensureUuid($liveRecord);
 
             $dirtyAttributes = $liveRecord->getDirty();
 
@@ -68,21 +77,21 @@ final readonly class CopyOnWriteAction
                 $clone->setRawAttributes(array_merge($clone->getAttributes(), $filteredDirty));
             }
 
-            // Preserve the live row's primary-key-linked uuid when present so the
+            // Set back the live row's uuid, which a replica does not keep, so the
             // publisher can match the clone back to its live counterpart on flip.
             if (array_key_exists('uuid', $liveRecord->getAttributes())
-                && $clone->getAttribute('uuid') === null
                 && $liveRecord->getAttribute('uuid') !== null) {
                 $clone->setAttribute('uuid', $liveRecord->getAttribute('uuid'));
             }
 
             $clone->save();
 
-            new WorkspaceForkRevisions()->recordFork($liveRecord, $workspace);
+            new WorkspaceForkRevisions()->recordFork($liveRecord, $workspace, $clone);
+            new DraftContent()->start($liveRecord, $clone, $workspace, $liveRecord->getAttributes()['parent_id'] ?? null);
             $this->stampShadow($liveRecord, $workspace);
 
             return $clone;
-        });
+        }));
     }
 
     /**
@@ -94,10 +103,18 @@ final readonly class CopyOnWriteAction
      */
     public function cloneForDelete(Model $liveRecord, Workspace $workspace): Model
     {
-        return DB::transaction(function () use ($liveRecord, $workspace): Model {
+        return RecordInUseException::unlessBusy(fn (): Model => DB::transaction(function () use ($liveRecord, $workspace): Model {
+            RecordTree::waitForTurn($liveRecord::class);
             $this->guardLive($liveRecord);
+            RecordLocks::holdForDraft($liveRecord);
             $this->guardSoftDeletes($liveRecord);
             $this->guardNotShadowedByAnotherWorkspace($liveRecord, $workspace);
+
+            if (new DraftContent()->noteRemovedPicture($liveRecord, $workspace)) {
+                return $liveRecord;
+            }
+
+            new RecordIdentity()->ensureUuid($liveRecord);
 
             $clone = $liveRecord->replicate();
             $clone->setAttribute('workspace_id', $workspace->id);
@@ -115,7 +132,7 @@ final readonly class CopyOnWriteAction
             $this->stampShadow($liveRecord, $workspace);
 
             return $clone;
-        });
+        }));
     }
 
     /**

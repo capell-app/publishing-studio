@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions;
 
+use Capell\Core\Models\Layout;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
@@ -25,7 +26,15 @@ final class RecordPublishingRevisionAction
      */
     public static function payloadFor(Model $record): array
     {
-        return $record->attributesToArray();
+        $payload = $record->attributesToArray();
+        $areas = $record instanceof Layout ? ($record->getAttributes()['containers'] ?? null) : null;
+
+        // MySQL sorts the keys of the payload, so the areas are kept as they are stored, each with its position.
+        if (is_string($areas)) {
+            $payload['containers'] = json_decode($areas, true);
+        }
+
+        return $payload;
     }
 
     /**

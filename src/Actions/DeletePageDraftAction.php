@@ -9,6 +9,9 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\References\MoveRecordReferences;
+use Capell\PublishingStudio\References\RecordLocks;
+use Capell\PublishingStudio\Support\WorkspaceForkRevisions;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -40,6 +43,16 @@ class DeletePageDraftAction
             ));
         }
 
+        $locks = RecordLocks::forCopies($draft::class, (string) $draft->uuid);
+
+        DB::transaction(function () use ($draft, $locks): void {
+            $locks->take();
+            $this->delete($draft);
+        });
+    }
+
+    private function delete(Page $draft): void
+    {
         $workspace = $draft->getAttribute('workspace');
 
         Page::query()->withoutGlobalScopes()
@@ -51,6 +64,8 @@ class DeletePageDraftAction
         }
 
         $this->discardPageRows($draft, $workspace);
+        new MoveRecordReferences()->discardCopied($draft);
+        new WorkspaceForkRevisions()->forgetContent($workspace->id, (string) $draft->uuid);
 
         if ($this->workspaceIsEmpty($workspace)) {
             $this->clearShadowsOwnedByWorkspace($workspace);

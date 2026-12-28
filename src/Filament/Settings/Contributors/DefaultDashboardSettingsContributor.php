@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Filament\Settings\Contributors;
 
 use Capell\Admin\Contracts\DashboardSettingsContributor;
 use Capell\Admin\Enums\DashboardWidgetSectionEnum;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 
 final class DefaultDashboardSettingsContributor implements DashboardSettingsContributor
 {
@@ -14,16 +15,18 @@ final class DefaultDashboardSettingsContributor implements DashboardSettingsCont
      */
     public function settingsKeys(): array
     {
+        $workspaces = PublishingStudioSettings::workspacesEnabled();
+
         return [
             ['key' => 'setup_health', 'label' => 'Setup health', 'group' => 'Setup', 'section' => DashboardWidgetSectionEnum::Health],
-            ['key' => 'my_work_queue', 'label' => 'My work queue', 'group' => 'Editor'],
+            ...$workspaces ? [['key' => 'my_work_queue', 'label' => 'My work queue', 'group' => 'Editor']] : [],
             ['key' => 'recently_published', 'label' => 'Recently published', 'group' => 'Editor'],
             ['key' => 'content_health', 'label' => 'Content health', 'group' => 'Editor'],
             ['key' => 'site_traffic', 'label' => 'Site traffic', 'group' => 'Admin', 'section' => DashboardWidgetSectionEnum::Marketing],
             ['key' => 'top_pages', 'label' => 'Top pages', 'group' => 'Admin', 'section' => DashboardWidgetSectionEnum::Marketing],
             ['key' => 'cache_health', 'label' => 'Cache health', 'group' => 'Admin', 'section' => DashboardWidgetSectionEnum::Health],
             ['key' => 'content_scheduler', 'label' => 'Content scheduler', 'group' => 'Editor'],
-            ['key' => 'workspace_activity', 'label' => 'Workspace activity', 'group' => 'Admin'],
+            ...$workspaces ? [['key' => 'workspace_activity', 'label' => 'Workspace activity', 'group' => 'Admin']] : [],
         ];
     }
 }

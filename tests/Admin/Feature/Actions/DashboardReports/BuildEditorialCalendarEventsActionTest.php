@@ -55,6 +55,34 @@ test('builds editorial calendar events from existing scheduler sources', functio
         ]);
 });
 
+test('lists calendar events by date, and by title at the same moment', function (): void {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-01 09:00:00', 'UTC'));
+
+    foreach ([
+        'Winter programme' => '2026-05-20 09:00:00',
+        'Summer programme' => '2026-05-04 09:00:00',
+        'Opening hours' => '2026-05-12 09:00:00',
+        'Autumn programme' => '2026-05-04 09:00:00',
+    ] as $name => $date) {
+        Page::factory()->create([
+            'name' => $name,
+            'visible_from' => CarbonImmutable::parse($date, 'UTC'),
+        ]);
+    }
+
+    $events = BuildEditorialCalendarEventsAction::run(
+        startsAt: CarbonImmutable::parse('2026-05-01 00:00:00', 'UTC'),
+        endsAt: CarbonImmutable::parse('2026-05-31 23:59:59', 'UTC'),
+    );
+
+    expect($events->pluck('title')->all())->toBe([
+        'Autumn programme',
+        'Summer programme',
+        'Opening hours',
+        'Winter programme',
+    ]);
+});
+
 test('merges tagged package contributors and applies calendar filters', function (): void {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-01 09:00:00', 'UTC'));
 

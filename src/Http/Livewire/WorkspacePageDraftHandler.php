@@ -20,6 +20,7 @@ use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Filament\Notifications\Notification;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,15 @@ use InvalidArgumentException;
 
 class WorkspacePageDraftHandler
 {
+    /**
+     * Only a page's copy in a workspace is changed there. Changes to a page visitors see are kept in its own draft,
+     * also while a copy waits: saving the page's words over that copy would undo what the copy changes.
+     */
+    public function stagesChangesTo(Model $record): bool
+    {
+        return $this->workspaceIdOf($record) > 0;
+    }
+
     /**
      * Whether a page created now is staged rather than live: inside an open workspace it is stamped
      * with that workspace and goes live only when the workspace is published, so Core's review check
@@ -45,6 +55,8 @@ class WorkspacePageDraftHandler
 
     /**
      * @param  array<string, mixed>  $data
+     *
+     * @throws Halt when nothing is saved, so the editor keeps this person's autosaved changes
      */
     public function saveAsDraftWithLocation(EditPage $editPage, array $data): void
     {
@@ -57,19 +69,24 @@ class WorkspacePageDraftHandler
         }
 
         $target = match ($data['location']) {
-            'new' => $this->createDraftWorkspace($editPage, $user),
-            'active' => WorkspaceContext::current(),
+            'new' => $this->newDraftWorkspace($editPage, $user),
             'other' => Workspace::query()->findOrFail($data['workspace_id']),
             default => throw new InvalidArgumentException('Unknown draft location: ' . $data['location']),
         };
 
-        if (! $target instanceof Workspace) {
-            return;
-        }
+        throw_unless($target instanceof Workspace, Halt::class);
 
-        $editPage->authorize('update', $target);
+        $this->refuseWhenHeldElsewhere($editPage->record, $target);
 
-        $this->stageInto($editPage, $target);
+        // One step, so a new workspace goes again when the page cannot be saved into it.
+        DB::transaction(function () use ($editPage, $target): void {
+            if (! $target->exists) {
+                $target->save();
+            }
+
+            $editPage->authorize('update', $target);
+            $this->stageInto($editPage, $target);
+        });
 
         Notification::make('saved-as-draft')
             ->title(__('capell-admin::message.saved_as_draft_in', ['workspace' => $target->name]))
@@ -140,15 +157,9 @@ class WorkspacePageDraftHandler
     }
 
     /**
-     * Stages the editor's changes for review and, when asked, submits them.
-     *
-     * On a page visitors see, the changes go into a copy in a review workspace
-     * (the one already holding this page's changes when this person can still
-     * edit it, otherwise a new one) and the editor opens that copy; the page
-     * and its translations stay as they are. On a staged copy, the copy is
-     * saved where it is. Anyone who can update the page may stage and submit
-     * its changes, as anyone who can edit a page may submit it for review; only
-     * someone who may publish the page can approve and publish them.
+     * Saves the copy of a page that is open in the editor and, when asked, submits it for review. Anyone who can
+     * update the page may do so; only someone who may publish it can approve and publish the copy. Any other page
+     * stays as it is: its changes are kept in its own draft.
      */
     public function stageForReview(EditPage $editPage, bool $submit = false): bool
     {
@@ -157,49 +168,9 @@ class WorkspacePageDraftHandler
 
         $user = auth()->user();
 
-        if (! $user instanceof AuthenticatedUser) {
-            return false;
-        }
-
-        if ($this->workspaceIdOf($record) > 0) {
-            return $this->stageStagedCopy($editPage, $user, $submit);
-        }
-
-        $workspace = $this->reviewWorkspaceFor($record, $user);
-
-        if (! $workspace instanceof Workspace) {
-            return false;
-        }
-
-        $draft = DB::transaction(function () use ($editPage, $workspace, $user, $submit): Page {
-            if (! $workspace->exists) {
-                $workspace->save();
-            }
-
-            $draft = $this->stageInto($editPage, $workspace);
-
-            if ($submit) {
-                Gate::forUser($user)->authorize('submitForApproval', $workspace);
-                $workspace->submitForApproval($user);
-            }
-
-            return $draft;
-        });
-
-        if (! $submit) {
-            Notification::make('page-changes-staged')
-                ->title(__('capell-publishing-studio::review.notifications.staged'))
-                ->body(__('capell-publishing-studio::review.notifications.staged_body'))
-                ->success()
-                ->send();
-        }
-
-        $editPage->redirect(
-            $editPage::getResource()::getUrl('edit', ['record' => $draft->getKey()]),
-            navigate: false,
-        );
-
-        return true;
+        return $user instanceof AuthenticatedUser
+            && $this->workspaceIdOf($record) > 0
+            && $this->stageStagedCopy($editPage, $user, $submit);
     }
 
     /**
@@ -341,53 +312,46 @@ class WorkspacePageDraftHandler
     }
 
     /**
-     * The workspace a page's changes are staged in for review: the one that
-     * already holds a copy of the page, while it is open and this person can use
-     * it, otherwise a new one (unsaved until the changes are staged). A page
-     * whose copy is in review, approved or out of reach stages nothing.
+     * A page, its translations and its addresses can be changed in one workspace at a time, so
+     * saving to a second one is refused and the first one is named.
+     *
+     * @throws Halt
      */
-    private function reviewWorkspaceFor(Page $page, AuthenticatedUser $user): ?Workspace
+    private function refuseWhenHeldElsewhere(Page $page, Workspace $target): void
     {
         $this->releaseEndedClaims($page);
 
+        $targetId = $target->exists ? $target->id : 0;
+        $shadowingId = $this->shadowingWorkspaceId($page);
+        $holderId = in_array($shadowingId, [0, $targetId], true)
+            ? $this->rowClaimedByAnotherWorkspace($page, $targetId)
+            : $shadowingId;
+
+        if ($holderId === null) {
+            return;
+        }
+
+        Notification::make('page-changes-in-another-workspace')
+            ->title(__('capell-publishing-studio::review.notifications.in_another_workspace'))
+            ->body(__('capell-publishing-studio::review.notifications.in_another_workspace_body', [
+                'workspace' => Workspace::query()->find($holderId)->name ?? '',
+            ]))
+            ->warning()
+            ->persistent()
+            ->send();
+
+        throw new Halt;
+    }
+
+    private function shadowingWorkspaceId(Page $page): int
+    {
         $shadowingId = Page::query()
             ->withoutGlobalScopes()
             ->whereKey($page->getKey())
             ->where('workspace_id', 0)
             ->value('shadowed_by_workspace_id');
 
-        $shadowingId = is_numeric($shadowingId) ? (int) $shadowingId : 0;
-
-        $otherClaim = $this->rowClaimedByAnotherWorkspace($page, $shadowingId);
-
-        if ($shadowingId === 0 && $otherClaim === null) {
-            return CreatePageDraftWorkspaceAction::make()->build($page, $user, requiredApprovalLevels: 1);
-        }
-
-        $workspace = Workspace::query()->find($otherClaim ?? $shadowingId);
-
-        // Only a workspace holding this page alone: staging into a wider one
-        // would let its review and publish carry changes this person cannot see.
-        // A translation or address another workspace is already changing is
-        // left to that workspace.
-        if ($otherClaim === null
-            && $workspace instanceof Workspace
-            && $workspace->kind === WorkspaceKindEnum::SinglePageDraft
-            && $workspace->isEditable()
-            && WorkspaceAccess::actorCanUseWorkspace($user, $workspace)) {
-            return $workspace;
-        }
-
-        Notification::make('page-changes-already-staged')
-            ->title(__('capell-publishing-studio::review.notifications.already_staged'))
-            ->body(__('capell-publishing-studio::review.notifications.already_staged_body', [
-                'workspace' => $workspace instanceof Workspace ? $workspace->name : '',
-            ]))
-            ->warning()
-            ->persistent()
-            ->send();
-
-        return null;
+        return is_numeric($shadowingId) ? (int) $shadowingId : 0;
     }
 
     /**
@@ -451,6 +415,8 @@ class WorkspacePageDraftHandler
      * Saves the editor's form into the workspace's copy of the page, leaving the
      * live page and its translations as they are, and gives the copy its own
      * translations so its editor can open and save it.
+     *
+     * @throws Halt when the editor refused to save, so nothing is staged
      */
     private function stageInto(EditPage $editPage, Workspace $workspace): Page
     {
@@ -467,12 +433,13 @@ class WorkspacePageDraftHandler
         $editPage->record = $draft;
 
         try {
-            WorkspaceContext::runWith($workspace, function () use ($editPage): void {
-                $editPage->save(shouldRedirect: false, shouldSendSavedNotification: false);
-            });
+            $saved = WorkspaceContext::runWith($workspace, static fn (): bool => $editPage->saveFormOnly());
         } finally {
             $editPage->record = $liveRecord;
         }
+
+        // The editor has said why. Going on would send the reviewer a copy without the form's words.
+        throw_unless($saved, Halt::class);
 
         if ($draft !== $liveRecord) {
             AnchorStagedPageContentAction::run($liveRecord, $draft, $workspace);
@@ -533,10 +500,11 @@ class WorkspacePageDraftHandler
         return $clone instanceof Page ? $clone : $record;
     }
 
-    private function createDraftWorkspace(EditPage $editPage, AuthenticatedUser $user): Workspace
+    /** Not yet stored: it is saved together with the page's copy. */
+    private function newDraftWorkspace(EditPage $editPage, AuthenticatedUser $user): Workspace
     {
         $editPage->authorize('create', Workspace::class);
 
-        return CreatePageDraftWorkspaceAction::run($editPage->record, $user);
+        return CreatePageDraftWorkspaceAction::make()->build($editPage->record, $user);
     }
 }

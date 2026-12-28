@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Providers;
 
-use Capell\Admin\Contracts\AdminTools\HeaderMenuItem;
 use Capell\Admin\Contracts\Bridges\UserResourceBridge;
 use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardActivityContributor;
@@ -25,7 +24,6 @@ use Capell\Admin\Data\Dashboard\DashboardPublicationItemData;
 use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
-use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedFilamentWidget;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
@@ -33,7 +31,6 @@ use Capell\Admin\Support\Dashboard\DashboardDeadline;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
 use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
-use Capell\Admin\Support\Dashboard\NullDashboardApprovalsDataProvider;
 use Capell\Admin\Support\Dashboard\NullDashboardWorkDataProvider;
 use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
 use Capell\Admin\Support\Dashboard\NullRecentlyPublishedDataProvider;
@@ -48,9 +45,9 @@ use Capell\PublishingStudio\Contracts\WorkspaceTableActionContributor;
 use Capell\PublishingStudio\Data\SchedulerEventData;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
+use Capell\PublishingStudio\Exceptions\RecordInUseException;
 use Capell\PublishingStudio\Extenders\PublishingStudioUserSchemaExtender;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
-use Capell\PublishingStudio\Filament\Header\WorkspaceHeaderMenuItem;
 use Capell\PublishingStudio\Filament\Pages\ActivityTrailPage;
 use Capell\PublishingStudio\Filament\Pages\PageReviewQueuePage;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
@@ -62,19 +59,20 @@ use Capell\PublishingStudio\Filament\Settings\Contributors\DefaultDashboardSetti
 use Capell\PublishingStudio\Filament\Settings\Contributors\SystemHealthSettingsContributor;
 use Capell\PublishingStudio\Filament\Settings\PublishingStudioSettingsSchema;
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityFilamentWidget;
+use Capell\PublishingStudio\Filament\Widgets\WorkspaceMergeHistoryFilamentWidget;
 use Capell\PublishingStudio\Listeners\SendWorkspaceStateNotification;
+use Capell\PublishingStudio\Livewire\ApprovalNotice;
 use Capell\PublishingStudio\Livewire\DiffPanel;
 use Capell\PublishingStudio\Livewire\EditorialTimeline;
 use Capell\PublishingStudio\Livewire\FieldCommentThread;
 use Capell\PublishingStudio\Livewire\ReleaseWorkspaceSummaryPanel;
 use Capell\PublishingStudio\Livewire\WorkspaceApprovalHistory;
-use Capell\PublishingStudio\Livewire\WorkspaceContextBanner;
-use Capell\PublishingStudio\Livewire\WorkspaceSwitcher;
 use Capell\PublishingStudio\Models\PreviewLink;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Policies\PreviewLinkPolicy;
 use Capell\PublishingStudio\Policies\WorkspacePolicy;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
+use Capell\PublishingStudio\Support\Dashboard\ApprovalRequestsDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardActivityContributor;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardApprovalsDataProvider;
@@ -88,14 +86,12 @@ use Capell\PublishingStudio\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceSiteStatsDataProvider;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
-use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspacePeekPreviewActionContributor;
-use Filament\Facades\Filament;
-use Filament\Support\Facades\FilamentView;
+use Closure;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
-use Filament\View\PanelsRenderHook;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -133,7 +129,6 @@ class AdminServiceProvider extends ServiceProvider
             ->registerDashboardDataProviders()
             ->registerOverviewStats()
             ->registerLivewireComponents()
-            ->registerRenderHooks()
             ->registerEventListeners()
             ->registerPolicies();
     }
@@ -201,7 +196,7 @@ class AdminServiceProvider extends ServiceProvider
                 DashboardApprovalsDataProvider::class,
                 fn (): DashboardApprovalsDataProvider => PublishingStudioSettings::workspacesEnabled()
                     ? $this->app->make(WorkspaceDashboardApprovalsDataProvider::class)
-                    : $this->app->make(NullDashboardApprovalsDataProvider::class),
+                    : $this->app->make(ApprovalRequestsDataProvider::class),
             );
         }
 
@@ -224,7 +219,7 @@ class AdminServiceProvider extends ServiceProvider
 
         $this->app->bind(
             MyWorkQueueDataProvider::class,
-            fn (): MyWorkQueueDataProvider => WorkspaceSchema::isReady()
+            fn (): MyWorkQueueDataProvider => WorkspaceSchema::isShown()
                 ? $this->app->make(WorkspaceMyWorkQueueDataProvider::class)
                 : $this->app->make(NullMyWorkQueueDataProvider::class),
         );
@@ -238,7 +233,7 @@ class AdminServiceProvider extends ServiceProvider
 
         $this->app->bind(
             SiteStatsDataProvider::class,
-            fn (): SiteStatsDataProvider => WorkspaceSchema::isReady()
+            fn (): SiteStatsDataProvider => WorkspaceSchema::isShown()
                 ? $this->app->make(WorkspaceSiteStatsDataProvider::class)
                 : $this->app->make(DefaultSiteStatsDataProvider::class),
         );
@@ -248,8 +243,7 @@ class AdminServiceProvider extends ServiceProvider
 
     private function registerLivewireComponents(): self
     {
-        Livewire::component('capell-publishing-studio::workspace-switcher', WorkspaceSwitcher::class);
-        Livewire::component('capell-publishing-studio::workspace-context-banner', WorkspaceContextBanner::class);
+        Livewire::component('capell-publishing-studio::approval-notice', ApprovalNotice::class);
         Livewire::component('capell-publishing-studio::workspace-approval-history', WorkspaceApprovalHistory::class);
         Livewire::component('capell-publishing-studio::release-workspace-summary-panel', ReleaseWorkspaceSummaryPanel::class);
         Livewire::component('capell-publishing-studio::field-comment-thread', FieldCommentThread::class);
@@ -263,48 +257,6 @@ class AdminServiceProvider extends ServiceProvider
                 classPath: __DIR__ . '/../Livewire',
             );
         }
-
-        return $this;
-    }
-
-    private function registerRenderHooks(): self
-    {
-        // Published site and the workspaces are rows of the admin header's Tools menu; the switcher they call is
-        // mounted once, at the end of the page.
-        $this->app->tag([WorkspaceHeaderMenuItem::class], HeaderMenuItem::TAG);
-
-        FilamentView::registerRenderHook(
-            PanelsRenderHook::BODY_END,
-            fn (): string => Filament::auth()->check()
-                && Filament::getCurrentPanel()?->hasPlugin(CapellAdminPlugin::ID) === true
-                && PublishingStudioSettings::workspacesEnabled()
-                ? Blade::render('@livewire($component)', ['component' => WorkspaceSwitcher::class])
-                : '',
-        );
-
-        FilamentView::registerRenderHook(
-            PanelsRenderHook::BODY_START,
-            function (): string {
-                $workspace = WorkspaceContext::current();
-
-                if (! ($workspace instanceof Workspace)) {
-                    return '';
-                }
-
-                $color = ($workspace->color !== null && $workspace->color !== '')
-                    ? e($workspace->color)
-                    : '#f59e0b';
-
-                return '<div class="fixed inset-x-0 top-0 z-50" style="height:3px;background-color:' . $color . ';pointer-events:none;"></div>';
-            },
-        );
-
-        FilamentView::registerRenderHook(
-            PanelsRenderHook::BODY_START,
-            fn (): string => PublishingStudioSettings::workspacesEnabled()
-                ? Blade::render('@livewire($component)', ['component' => WorkspaceContextBanner::class])
-                : '',
-        );
 
         return $this;
     }
@@ -393,8 +345,17 @@ class AdminServiceProvider extends ServiceProvider
         Event::listen(WorkspaceStateChanged::class, SendWorkspaceStateNotification::class);
 
         $clearMergeHistoryCache = static function (): void {
-            Cache::forget('dashboard:workspace-merge-history');
+            // With the database cache, clearing inside the save would keep everyone else who saves waiting.
+            DB::afterCommit(static fn () => Cache::forget(WorkspaceMergeHistoryFilamentWidget::CACHE_KEY));
         };
+
+        // Whichever screen the save came from, the person is told in words, and the form stays as they left it.
+        Livewire::listen('exception', static function (object $component, Throwable $exception, Closure $stopPropagation): void {
+            if ($exception instanceof RecordInUseException) {
+                Notification::make('record-in-use')->title(__('capell-publishing-studio::workspace.record_in_use.title'))->body($exception->getMessage())->danger()->persistent()->send();
+                $stopPropagation();
+            }
+        });
 
         Event::listen(PageSaved::class, $clearMergeHistoryCache);
         Page::created($clearMergeHistoryCache);

@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Support\Dashboard;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
@@ -30,7 +31,7 @@ final class WorkspaceDashboardHistoryAccess
             return true;
         }
         try {
-            return method_exists($actor, 'checkPermissionTo') && $actor->checkPermissionTo(self::permission('view', 'Workspace'));
+            return resolve(UserAccess::class)->hasPermission($actor, self::permission('view', 'Workspace'));
         } catch (PermissionDoesNotExist) {
             return false;
         }

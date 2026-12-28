@@ -9,7 +9,6 @@ use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceActivityAction;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
-use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\Computed;
@@ -33,7 +32,7 @@ final class WorkspaceActivityFilamentWidget extends Widget implements CapellFila
     #[Override]
     public static function canView(): bool
     {
-        return PublishingStudioSettings::workspacesEnabled() && WorkspaceSchema::isReady() && self::canViewCheck();
+        return WorkspaceSchema::isShown() && self::canViewCheck();
     }
 
     #[Computed(persist: true, seconds: 60)]

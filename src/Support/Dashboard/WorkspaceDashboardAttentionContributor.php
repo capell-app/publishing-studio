@@ -22,7 +22,7 @@ final class WorkspaceDashboardAttentionContributor implements DashboardAttention
     #[Override]
     public function build(Authenticatable $actor, ?int $siteId, ?string $language): array
     {
-        if (! WorkspaceSchema::isReady()) {
+        if (! WorkspaceSchema::isShown()) {
             return [];
         }
         $items = [];

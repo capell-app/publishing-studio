@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio;
 
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\DraftContent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -69,6 +70,10 @@ trait BelongsToWorkspace
                 return null;
             }
 
+            if (new DraftContent()->isPictureOfDraft($record, $activeWorkspace)) {
+                return null;
+            }
+
             // Fork: clone live into the workspace, carry dirty attrs across,
             // stamp shadow on live, cancel this save so the live DB row is
             // left untouched. Returning `false` halts the event chain and
@@ -91,6 +96,10 @@ trait BelongsToWorkspace
             }
 
             if (self::workspaceAttributeAsInt($record, 'workspace_id') !== 0) {
+                return null;
+            }
+
+            if (new DraftContent()->isPictureOfDraft($record, $activeWorkspace)) {
                 return null;
             }
 

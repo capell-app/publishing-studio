@@ -7,6 +7,7 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture;
 use Capell\PublishingStudio\WorkspaceContext;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -101,7 +102,7 @@ it('fails closed when only one workspace column has been migrated', function (st
     'shadowed_by_workspace_id',
 ]);
 
-it('flushes memoized workspace column detection when the database schema changes', function (): void {
+it('flushes memoized workspace column detection when the database schema changes', function (object $event): void {
     WorkspaceDraftableFixture::query()->count();
 
     Schema::dropIfExists('workspace_draftable_fixtures');
@@ -112,7 +113,7 @@ it('flushes memoized workspace column detection when the database schema changes
         $table->timestamps();
     });
 
-    event(new DatabaseSchemaChanged);
+    event($event);
     Model::clearBootedModels();
 
     WorkspaceDraftableFixture::query()->create([
@@ -126,6 +127,32 @@ it('flushes memoized workspace column detection when the database schema changes
 
     expect(WorkspaceDraftableFixture::query()->pluck('name')->all())
         ->toBe(['rebuilt-without-workspace-columns']);
+})->with([
+    'by the installer' => [new DatabaseSchemaChanged],
+    'by migrate on its own' => [new MigrationsEnded('up')],
+]);
+
+it('shows no copy of a workspace once migrate has added the columns to a table that was read before', function (): void {
+    Schema::dropIfExists('workspace_draftable_fixtures');
+    Schema::create('workspace_draftable_fixtures', function (Blueprint $table): void {
+        $table->id();
+        $table->uuid('uuid');
+        $table->string('name');
+        $table->timestamps();
+    });
+    event(new DatabaseSchemaChanged);
+    WorkspaceDraftableFixture::query()->count();
+
+    Schema::table('workspace_draftable_fixtures', function (Blueprint $table): void {
+        $table->unsignedBigInteger('workspace_id')->default(0)->index();
+        $table->unsignedBigInteger('shadowed_by_workspace_id')->default(0)->index();
+    });
+    event(new MigrationsEnded('up'));
+
+    makeDraftableRow(0, 'live');
+    makeDraftableRow(123, 'copy in a workspace');
+
+    expect(WorkspaceDraftableFixture::query()->pluck('name')->all())->toBe(['live']);
 });
 
 it('inspects only the queried table and memoizes its workspace columns', function (): void {

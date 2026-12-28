@@ -11,6 +11,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\MigrationAssistant\Actions\BuildPageReviewRowsAction;
 use Capell\MigrationAssistant\Contracts\PageCollisionDetector;
+use Capell\MigrationAssistant\Contracts\PageDraftCopier;
 use Capell\MigrationAssistant\Contracts\PageImportTargetResolver;
 use Capell\MigrationAssistant\Data\ExportOptions;
 use Capell\MigrationAssistant\Data\PageReviewRow;
@@ -201,6 +202,41 @@ it('drafts an update to a live page when a page is re-imported into a workspace'
         ->and(Page::query()->withoutGlobalScopes()->whereKey($page->getKey())->firstOrFail()->name)->toBe('Edited since export');
 });
 
+it('leaves a live page alone when the draft cannot take a copy of it', function (): void {
+    $site = Site::factory()->hasSiteDomains()->create();
+    $page = Page::factory()->recycle($site)->create(['name' => 'Exported name']);
+    PageUrl::factory()->create([
+        'pageable_type' => $page->getMorphClass(),
+        'pageable_id' => $page->getKey(),
+        'site_id' => $site->getKey(),
+        'language_id' => Language::factory()->create()->getKey(),
+        'url' => '/re-imported',
+        'type' => null,
+    ]);
+
+    $package = (new PackageReader)->read((new PageExportService)->exportPages([$page->getKey()], new ExportOptions(includeMedia: false)));
+    $map = new ResolutionMapBuilder(resolve(RelationMatchResolverRegistry::class))->build($package->payload);
+    $uuid = new BuildPageReviewRowsAction()->run($package, $map)[0]->uuid;
+    $page->forceFill(['name' => 'Edited since export'])->saveQuietly();
+    $workspace = Workspace::factory()->create();
+
+    // An older Publishing Studio does not copy a page for an import. Its words, tags and pictures would go live.
+    app()->offsetUnset(PageDraftCopier::class);
+
+    $report = new PageImportService(new PublishingStudioMigrationAssistantContextResolver)->import(
+        $package,
+        $map,
+        $workspace->id,
+        pageDecisions: [$uuid => ['action' => PageReviewRow::ACTION_UPDATE]],
+    );
+
+    expect($report->errors)->toHaveCount(1)
+        ->and($report->errors[0])->toContain('Update Publishing Studio, then import again')
+        ->and($report->updatedPageIds)->toBe([])
+        ->and(Page::query()->withoutGlobalScopes()->count())->toBe(1)
+        ->and(Page::query()->withoutGlobalScopes()->whereKey($page->getKey())->firstOrFail()->name)->toBe('Edited since export');
+});
+
 it('binds a page import target resolver that creates import workspaces', function (): void {
     $resolver = resolve(PageImportTargetResolver::class);
 
@@ -257,6 +293,29 @@ it('binds workspace-aware page URL collision detection', function (): void {
             ['URL "/draft-conflict" is already claimed by another workspace.'],
             PageReviewRow::ACTION_SKIP,
         ]);
+});
+
+it('lets a page be imported again after the draft that had it is discarded', function (): void {
+    // Bug caught: a discarded draft kept its addresses, so the same file could never be imported again.
+    $site = Site::factory()->create();
+    $workspace = Workspace::factory()->create();
+    $page = Page::factory()->recycle($site)->create();
+    PageUrl::factory()->create([
+        'pageable_type' => $page->getMorphClass(),
+        'pageable_id' => $page->id,
+        'site_id' => $site->id,
+        'language_id' => Language::factory()->create()->id,
+        'url' => '/discarded',
+        'type' => null,
+        'workspace_id' => $workspace->id,
+    ]);
+    $state = static fn (): string => resolve(PageCollisionDetector::class)->detect([['site_id' => $site->id, 'language_id' => null, 'url' => '/discarded']], $site->id)[0];
+
+    expect($state())->toBe(PageReviewRow::COLLISION_URL_WORKSPACE);
+
+    $workspace->delete();
+
+    expect($state())->toBe(PageReviewRow::COLLISION_NONE);
 });
 
 it('looks for URL conflicts on the target site, not the site ID the package was exported from', function (): void {

@@ -5,12 +5,12 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "f4496ed834caaa730118316f193a9933be650f64",
+                "commit": "0d9ac79026881affdc72fc302a36eeede50ade70",
                 "providers": {
-                    "Providers/AdminServiceProvider.php": "46171659ae9ff3b41b9d674fab4a4219b3b6f0e70e15852728cc3137b25e9e73",
-                    "Providers/ConsoleServiceProvider.php": "3314e29b720db26844f4dbe4c71987120f8269306cec9332e54a7555547efde5",
-                    "Providers/MigrationMetadataServiceProvider.php": "9d7f5bf175b791f3281b25be052c9e040e208e11e20f8df1ad80bebe8b1270e7",
-                    "Providers/PublishingStudioServiceProvider.php": "be5d6e334274f9b07158de04c010db1160c2c7fd6b390875a786cfafcae58c28"
+                    "Providers/AdminServiceProvider.php": "a2e0796ab135c65d4d963a7d7172e0ff9ab1370f4e87039a542faaf062616880",
+                    "Providers/ConsoleServiceProvider.php": "eb54924ab4cab75695e7b1ecf2ca154650ebcbc5b68b8c82802b8085ccee6fc7",
+                    "Providers/MigrationMetadataServiceProvider.php": "d9715075f01b85a5dd14371327838de4db3efe14c9b1b76d58dddc0555e7d2b3",
+                    "Providers/PublishingStudioServiceProvider.php": "066d7bf8b07b9e3935467a9e0df8991a886f1954f9e3cc6ec982ef6bd40c8205"
                 },
                 "configure": null
             },
@@ -120,7 +120,7 @@
                     "Capell\\Admin\\Contracts\\Dashboard\\DashboardApprovalsDataProvider": {
                         "concrete": [
                             "<package>/src/Providers/AdminServiceProvider.php",
-                            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider():Capell\\Admin\\Contracts\\Dashboard\\DashboardApprovalsDataProvider bound=Capell\\PublishingStudio\\Providers\\AdminServiceProvider source=8379c1b761dafc7bc33c28da767937e0",
+                            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider():Capell\\Admin\\Contracts\\Dashboard\\DashboardApprovalsDataProvider bound=Capell\\PublishingStudio\\Providers\\AdminServiceProvider source=b10e61ad925c1ddfc9f1107e01bcfe8d",
                             []
                         ],
                         "shared": false
@@ -136,7 +136,7 @@
                     "Capell\\Admin\\Contracts\\Dashboard\\MyWorkQueueDataProvider": {
                         "concrete": [
                             "<package>/src/Providers/AdminServiceProvider.php",
-                            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider():Capell\\Admin\\Contracts\\Dashboard\\MyWorkQueueDataProvider bound=Capell\\PublishingStudio\\Providers\\AdminServiceProvider source=6ee46afcf9a5782570a211c9b554d680",
+                            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider():Capell\\Admin\\Contracts\\Dashboard\\MyWorkQueueDataProvider bound=Capell\\PublishingStudio\\Providers\\AdminServiceProvider source=f23464afbf6accf78915d518775e8262",
                             []
                         ],
                         "shared": false
@@ -152,10 +152,32 @@
                     "Capell\\Admin\\Contracts\\Dashboard\\SiteStatsDataProvider": {
                         "concrete": [
                             "<package>/src/Providers/AdminServiceProvider.php",
-                            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider():Capell\\Admin\\Contracts\\Dashboard\\SiteStatsDataProvider bound=Capell\\PublishingStudio\\Providers\\AdminServiceProvider source=2f032a2a972ef09a98d79fb553090aeb",
+                            "Capell\\PublishingStudio\\Providers\\AdminServiceProvider():Capell\\Admin\\Contracts\\Dashboard\\SiteStatsDataProvider bound=Capell\\PublishingStudio\\Providers\\AdminServiceProvider source=dee65feb6622083dc8178967e0590ec0",
                             []
                         ],
                         "shared": false
+                    },
+                    "Capell\\Core\\Contracts\\Publishing\\PageApprovals": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\Core\\Contracts\\Publishing\\PageApprovals",
+                                "concrete": "Capell\\PublishingStudio\\Support\\SiteApprovals"
+                            }
+                        ],
+                        "shared": true
+                    },
+                    "Capell\\MigrationAssistant\\Contracts\\ImportTargetGuard": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\MigrationAssistant\\Contracts\\ImportTargetGuard",
+                                "concrete": "Capell\\PublishingStudio\\Support\\PublishingStudioImportTargetGuard"
+                            }
+                        ],
+                        "shared": true
                     },
                     "Capell\\MigrationAssistant\\Contracts\\MigrationAssistantContextResolver": {
                         "concrete": [
@@ -175,6 +197,28 @@
                             {
                                 "abstract": "Capell\\MigrationAssistant\\Contracts\\PageCollisionDetector",
                                 "concrete": "Capell\\PublishingStudio\\Support\\PublishingStudioPageUrlCollisionDetector"
+                            }
+                        ],
+                        "shared": true
+                    },
+                    "Capell\\MigrationAssistant\\Contracts\\PageDraftCopier": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\MigrationAssistant\\Contracts\\PageDraftCopier",
+                                "concrete": "Capell\\PublishingStudio\\Support\\PublishingStudioPageDraftCopier"
+                            }
+                        ],
+                        "shared": true
+                    },
+                    "Capell\\MigrationAssistant\\Contracts\\PageImportDestination": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\MigrationAssistant\\Contracts\\PageImportDestination",
+                                "concrete": "Capell\\PublishingStudio\\Support\\PublishingStudioPageImportDestination"
                             }
                         ],
                         "shared": true
@@ -241,20 +285,13 @@
                             []
                         ],
                         "shared": true
-                    },
-                    "capell.workspace.page-draft-handler": {
-                        "concrete": [
-                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():?Capell\\PublishingStudio\\Http\\Livewire\\WorkspacePageDraftHandler bound=Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider source=31ea7a069fd4416698f154948d7b4997",
-                            []
-                        ],
-                        "shared": false
                     }
                 },
                 "commands": {
                     "capell:publishing-studio-install": "Capell\\PublishingStudio\\Console\\Commands\\InstallCommand",
                     "capell:publishing-studio:load-test": "Capell\\PublishingStudio\\Console\\Commands\\LoadTestPublishingStudioCommand",
-                    "capell:publishing-studio:prune": "Capell\\PublishingStudio\\Console\\Commands\\PruneAbandonedPublishingStudioCommand"
+                    "capell:publishing-studio:prune": "Capell\\PublishingStudio\\Console\\Commands\\PruneAbandonedPublishingStudioCommand",
+                    "capell:publishing-studio:repair-copies": "Capell\\PublishingStudio\\Console\\Commands\\RepairRecordCopiesCommand"
                 },
                 "config-defaults": {
                     "publishing-studio.php": {
@@ -347,14 +384,14 @@
                     "Capell\\Core\\Events\\DatabaseSchemaChanged": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=8dbc75c3a4a891f7bb08b709b4497df9",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
                             []
                         ]
                     ],
                     "Capell\\Core\\Events\\PageSaved": [
                         [
                             "<package>/src/Providers/AdminServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=2fd746553483b85e655db1aba10223a4",
+                            "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=54b22830b715906fc8680869c26515d1",
                             []
                         ]
                     ],
@@ -371,10 +408,36 @@
                             }
                         ]
                     ],
+                    "Illuminate\\Database\\Events\\MigrationStarted": [
+                        [
+                            "<package>/src/Support/FirstInstall.php",
+                            "static Capell\\PublishingStudio\\Support\\FirstInstall(Illuminate\\Database\\Events\\MigrationStarted $event):void source=ea8818e7cf3547843afd2268c5747347",
+                            []
+                        ]
+                    ],
+                    "Illuminate\\Database\\Events\\MigrationsEnded": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
+                            []
+                        ],
+                        [
+                            "<package>/src/Support/FirstInstall.php",
+                            "static Capell\\PublishingStudio\\Support\\FirstInstall():void source=fb3a773a59f4fb94ee94945da21a86e6",
+                            []
+                        ]
+                    ],
+                    "composing: capell-admin::components.page-saving-line": [
+                        [
+                            "<package>/src/Support/PageFormWhileWaiting.php",
+                            "static Capell\\PublishingStudio\\Support\\PageFormWhileWaiting::leaveOutWhatTheBoxSays(Illuminate\\View\\View $view):void source=16bec42a0a5dc7372216a060ee388913",
+                            []
+                        ]
+                    ],
                     "eloquent.created: Capell\\Core\\Models\\Page": [
                         [
                             "<package>/src/Providers/AdminServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=2fd746553483b85e655db1aba10223a4",
+                            "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=54b22830b715906fc8680869c26515d1",
                             []
                         ]
                     ],
@@ -527,105 +590,110 @@
                         ],
                         [
                             "<package>/src/Models/Workspace.php",
-                            "Capell\\PublishingStudio\\Models\\Workspace(Capell\\PublishingStudio\\Models\\Workspace $workspace):void source=5fc1d4b05c1b008fa71fdd71a45a3785",
+                            "Capell\\PublishingStudio\\Models\\Workspace(Capell\\PublishingStudio\\Models\\Workspace $workspace):void source=392f4240fd90585fe1ccd2e656b83893",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\ContentSections\\Models\\Section": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\AssetAttachment": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Blueprint": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Language": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Layout": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Media": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Page": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $page):void source=72066a14ab564f8a72310a2cf7c03241",
+                            []
+                        ],
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\PageUrl": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Site": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\SiteDomain": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Theme": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Translation": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\LayoutBuilder\\Models\\Widget": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
                     "eloquent.deleting: Capell\\Navigation\\Models\\Navigation": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                             []
                         ]
                     ],
@@ -641,6 +709,13 @@
                             []
                         ]
                     ],
+                    "eloquent.forceDeleted: Capell\\Core\\Models\\Page": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $page):void source=fd43e7b0d82b5d56b84d5f7c95a2ef5d",
+                            []
+                        ]
+                    ],
                     "eloquent.restored: Capell\\PublishingStudio\\Models\\Workspace": [
                         [
                             "<vendor>/spatie/laravel-activitylog/src/Traits/LogsActivity.php",
@@ -648,6 +723,18 @@
                             {
                                 "eventName": "restored"
                             }
+                        ],
+                        [
+                            "<package>/src/Models/Workspace.php",
+                            "static Capell\\PublishingStudio\\Models\\Workspace(Capell\\PublishingStudio\\Models\\Workspace $workspace):void source=e6c5f34d4801eaaada7855004e4969b3",
+                            []
+                        ]
+                    ],
+                    "eloquent.restoring: Capell\\Core\\Models\\Page": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $page):?bool source=9d17f4e7d4d2f86dbd67ae747befac12",
+                            []
                         ]
                     ],
                     "eloquent.restoring: Capell\\PublishingStudio\\Models\\Workspace": [
@@ -660,98 +747,98 @@
                     "eloquent.saving: Capell\\ContentSections\\Models\\Section": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\AssetAttachment": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Blueprint": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Language": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Layout": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Media": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Page": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\PageUrl": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Site": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\SiteDomain": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Theme": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Translation": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\LayoutBuilder\\Models\\Widget": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
                     "eloquent.saving: Capell\\Navigation\\Models\\Navigation": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                             []
                         ]
                     ],
@@ -759,6 +846,13 @@
                         [
                             "<package>/src/Models/PreviewLink.php",
                             "Capell\\PublishingStudio\\Models\\PreviewLink(self $previewLink):void source=878a655f116531d1c303f68b03f4dbb5",
+                            []
+                        ]
+                    ],
+                    "eloquent.updated: Capell\\Core\\Models\\Page": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $page):void source=e71590019b1c1245ff7c5823f93eb909",
                             []
                         ]
                     ],
@@ -792,10 +886,14 @@
                                 "static Capell\\Core\\Providers\\CapellServiceProvider():void",
                                 []
                             ],
-                            "before": null,
+                            "before": [
+                                "<package:admin>/src/Providers/AdminServiceProvider.php",
+                                "static Capell\\Admin\\Providers\\AdminServiceProvider():",
+                                []
+                            ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=8dbc75c3a4a891f7bb08b709b4497df9",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
                                 []
                             ]
                         }
@@ -813,7 +911,7 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/AdminServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=2fd746553483b85e655db1aba10223a4",
+                                "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=54b22830b715906fc8680869c26515d1",
                                 []
                             ]
                         }
@@ -835,6 +933,40 @@
                             ]
                         }
                     ],
+                    "Illuminate\\Database\\Events\\MigrationsEnded": [
+                        {
+                            "after": [
+                                "<package:core>/src/Providers/CapellServiceProvider.php",
+                                "static Capell\\Core\\Providers\\CapellServiceProvider(Illuminate\\Database\\Events\\MigrationsEnded $event):void",
+                                {
+                                    "ownConnection": "testing"
+                                }
+                            ],
+                            "before": [
+                                "<package:core>/src/Providers/CapellServiceProvider.php",
+                                "static Capell\\Core\\Providers\\CapellServiceProvider():void",
+                                []
+                            ],
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
+                                []
+                            ]
+                        },
+                        {
+                            "after": [
+                                "<package:admin>/src/Providers/AdminServiceProvider.php",
+                                "static Capell\\Admin\\Providers\\AdminServiceProvider():",
+                                []
+                            ],
+                            "before": null,
+                            "entry": [
+                                "<package>/src/Support/FirstInstall.php",
+                                "static Capell\\PublishingStudio\\Support\\FirstInstall():void source=fb3a773a59f4fb94ee94945da21a86e6",
+                                []
+                            ]
+                        }
+                    ],
                     "eloquent.created: Capell\\Core\\Models\\Page": [
                         {
                             "after": [
@@ -851,7 +983,7 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/AdminServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=2fd746553483b85e655db1aba10223a4",
+                                "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=54b22830b715906fc8680869c26515d1",
                                 []
                             ]
                         }
@@ -873,7 +1005,10 @@
                     ],
                     "eloquent.creating: Capell\\Core\\Models\\AssetAttachment": [
                         {
-                            "after": null,
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\RefuseUnreviewedLayoutChangeListener",
+                                "handleAttachmentChanging"
+                            ],
                             "before": [
                                 "<package:core>/src/Models/Concerns/HasUserstamps.php",
                                 "Capell\\Core\\Models\\AssetAttachment(Illuminate\\Database\\Eloquent\\Model&Capell\\Core\\Models\\Contracts\\Userstampable $model):void",
@@ -1023,7 +1158,10 @@
                     ],
                     "eloquent.creating: Capell\\Core\\Models\\Translation": [
                         {
-                            "after": null,
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\RefuseUnreviewedLayoutChangeListener",
+                                "handleTranslationChanging"
+                            ],
                             "before": "Capell\\Core\\Listeners\\PageTranslationCreatingListener",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
@@ -1034,7 +1172,10 @@
                     ],
                     "eloquent.creating: Capell\\LayoutBuilder\\Models\\Widget": [
                         {
-                            "after": null,
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\RefuseUnreviewedLayoutChangeListener",
+                                "handleWidgetCreating"
+                            ],
                             "before": [
                                 "<package:core>/src/Models/Concerns/HasUserstamps.php",
                                 "Capell\\LayoutBuilder\\Models\\Widget(Illuminate\\Database\\Eloquent\\Model&Capell\\Core\\Models\\Contracts\\Userstampable $model):void",
@@ -1064,7 +1205,10 @@
                     ],
                     "eloquent.deleting: Capell\\ContentSections\\Models\\Section": [
                         {
-                            "after": null,
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\RefuseUnreviewedLayoutChangeListener",
+                                "handleSectionDeleting"
+                            ],
                             "before": [
                                 "<vendor>/spatie/laravel-medialibrary/src/InteractsWithMedia.php",
                                 "Capell\\ContentSections\\Models\\Section(Spatie\\MediaLibrary\\HasMedia $model):",
@@ -1072,7 +1216,21 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
+                                []
+                            ]
+                        }
+                    ],
+                    "eloquent.deleting: Capell\\Core\\Models\\AssetAttachment": [
+                        {
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\RefuseUnreviewedLayoutChangeListener",
+                                "handleAttachmentChanging"
+                            ],
+                            "before": null,
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
@@ -1087,7 +1245,7 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
@@ -1102,14 +1260,17 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Layout": [
                         {
-                            "after": null,
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\RefuseUnreviewedLayoutChangeListener",
+                                "handleLayoutDeleting"
+                            ],
                             "before": [
                                 "<vendor>/spatie/laravel-medialibrary/src/InteractsWithMedia.php",
                                 "Capell\\Core\\Models\\Layout(Spatie\\MediaLibrary\\HasMedia $model):",
@@ -1117,7 +1278,18 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
+                                []
+                            ]
+                        }
+                    ],
+                    "eloquent.deleting: Capell\\Core\\Models\\Media": [
+                        {
+                            "after": null,
+                            "before": "Capell\\Core\\Observers\\MediaReviewObserver@deleting",
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
@@ -1132,7 +1304,20 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $page):void source=72066a14ab564f8a72310a2cf7c03241",
+                                []
+                            ]
+                        },
+                        {
+                            "after": null,
+                            "before": [
+                                "<vendor>/spatie/laravel-medialibrary/src/InteractsWithMedia.php",
+                                "Capell\\Core\\Models\\Page(Spatie\\MediaLibrary\\HasMedia $model):",
+                                []
+                            ],
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
@@ -1147,7 +1332,7 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
@@ -1162,7 +1347,7 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
@@ -1177,7 +1362,7 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
@@ -1192,14 +1377,17 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
                     ],
                     "eloquent.deleting: Capell\\Core\\Models\\Translation": [
                         {
-                            "after": null,
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\RefuseUnreviewedLayoutChangeListener",
+                                "handleTranslationChanging"
+                            ],
                             "before": [
                                 "<vendor>/spatie/laravel-medialibrary/src/InteractsWithMedia.php",
                                 "Capell\\Core\\Models\\Translation(Spatie\\MediaLibrary\\HasMedia $model):",
@@ -1207,14 +1395,17 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
                     ],
                     "eloquent.deleting: Capell\\LayoutBuilder\\Models\\Widget": [
                         {
-                            "after": null,
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\RefuseUnreviewedLayoutChangeListener",
+                                "handleWidgetDeleting"
+                            ],
                             "before": [
                                 "<vendor>/spatie/laravel-medialibrary/src/InteractsWithMedia.php",
                                 "Capell\\LayoutBuilder\\Models\\Widget(Spatie\\MediaLibrary\\HasMedia $model):",
@@ -1222,7 +1413,7 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
                                 []
                             ]
                         }
@@ -1237,7 +1428,22 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=bedafa6dbce5f7ca88dddcae163470d3",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
+                                []
+                            ]
+                        }
+                    ],
+                    "eloquent.restoring: Capell\\Core\\Models\\Page": [
+                        {
+                            "after": null,
+                            "before": [
+                                "<package:core>/src/Concerns/HasCapellMedia.php",
+                                "static Capell\\Core\\Models\\Page(Illuminate\\Database\\Eloquent\\Model $owner):void",
+                                []
+                            ],
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $page):?bool source=9d17f4e7d4d2f86dbd67ae747befac12",
                                 []
                             ]
                         }
@@ -1252,7 +1458,7 @@
                             ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
@@ -1263,7 +1469,7 @@
                             "before": "Capell\\Core\\Observers\\BlueprintObserver@saving",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
@@ -1274,33 +1480,21 @@
                             "before": "Capell\\Core\\Observers\\LanguageObserver@saving",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
                     ],
                     "eloquent.saving: Capell\\Core\\Models\\Layout": [
                         {
-                            "after": null,
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\KeepItemsWithTheirWidgetListener",
+                                "handleSaving"
+                            ],
                             "before": "Capell\\Core\\Observers\\LayoutObserver@saving",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
-                                []
-                            ]
-                        }
-                    ],
-                    "eloquent.saving: Capell\\Core\\Models\\Page": [
-                        {
-                            "after": null,
-                            "before": [
-                                "<package:core>/src/Models/Concerns/PageNestedSet.php",
-                                "static Capell\\Core\\Models\\Page(Capell\\Core\\Models\\Page $model):void",
-                                []
-                            ],
-                            "entry": [
-                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
@@ -1311,7 +1505,7 @@
                             "before": "Capell\\Core\\Observers\\PageUrlObserver@saving",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
@@ -1322,7 +1516,7 @@
                             "before": "Capell\\Core\\Observers\\SiteObserver@saving",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
@@ -1333,7 +1527,7 @@
                             "before": "Capell\\Core\\Observers\\SiteDomainObserver@saving",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
@@ -1344,7 +1538,7 @@
                             "before": "Capell\\Core\\Observers\\ThemeObserver@saving",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
@@ -1355,7 +1549,7 @@
                             "before": "Capell\\Core\\Listeners\\PageTranslationSavingListener",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
                                 []
                             ]
                         }
@@ -1366,7 +1560,24 @@
                             "before": "Capell\\Navigation\\Observers\\NavigationObserver@saving",
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=50172caec17af56c966bbe0e88e9fa85",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=0715f5e11d6833dfff9e2483577d6f5a",
+                                []
+                            ]
+                        }
+                    ],
+                    "eloquent.updated: Capell\\Core\\Models\\Page": [
+                        {
+                            "after": null,
+                            "before": [
+                                "<vendor>/spatie/laravel-activitylog/src/Traits/LogsActivity.php",
+                                "Capell\\Core\\Models\\Page(Illuminate\\Database\\Eloquent\\Model $model):",
+                                {
+                                    "eventName": "updated"
+                                }
+                            ],
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $page):void source=e71590019b1c1245ff7c5823f93eb909",
                                 []
                             ]
                         }
@@ -1374,13 +1585,12 @@
                 },
                 "livewire": {
                     "classComponents": {
+                        "capell-publishing-studio::approval-notice": "Capell\\PublishingStudio\\Livewire\\ApprovalNotice",
                         "capell-publishing-studio::diff-panel": "Capell\\PublishingStudio\\Livewire\\DiffPanel",
                         "capell-publishing-studio::editorial-timeline": "Capell\\PublishingStudio\\Livewire\\EditorialTimeline",
                         "capell-publishing-studio::field-comment-thread": "Capell\\PublishingStudio\\Livewire\\FieldCommentThread",
                         "capell-publishing-studio::release-workspace-summary-panel": "Capell\\PublishingStudio\\Livewire\\ReleaseWorkspaceSummaryPanel",
-                        "capell-publishing-studio::workspace-approval-history": "Capell\\PublishingStudio\\Livewire\\WorkspaceApprovalHistory",
-                        "capell-publishing-studio::workspace-context-banner": "Capell\\PublishingStudio\\Livewire\\WorkspaceContextBanner",
-                        "capell-publishing-studio::workspace-switcher": "Capell\\PublishingStudio\\Livewire\\WorkspaceSwitcher"
+                        "capell-publishing-studio::workspace-approval-history": "Capell\\PublishingStudio\\Livewire\\WorkspaceApprovalHistory"
                     },
                     "classNamespaces": {
                         "capell-publishing-studio": {
@@ -1642,6 +1852,7 @@
                     }
                 },
                 "models": {
+                    "ApprovalRequest": "Capell\\PublishingStudio\\Models\\ApprovalRequest",
                     "PreviewLink": "Capell\\PublishingStudio\\Models\\PreviewLink",
                     "PublishingRevision": "Capell\\PublishingStudio\\Models\\PublishingRevision",
                     "SchedulerDelivery": "Capell\\PublishingStudio\\Models\\SchedulerDelivery",
@@ -1653,6 +1864,7 @@
                     "WorkspaceFieldComment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment"
                 },
                 "morphs": {
+                    "Capell\\PublishingStudio\\Models\\ApprovalRequest": "Capell\\PublishingStudio\\Models\\ApprovalRequest",
                     "Capell\\PublishingStudio\\Models\\PreviewLink": "Capell\\PublishingStudio\\Models\\PreviewLink",
                     "Capell\\PublishingStudio\\Models\\PublishingRevision": "Capell\\PublishingStudio\\Models\\PublishingRevision",
                     "Capell\\PublishingStudio\\Models\\SchedulerDelivery": "Capell\\PublishingStudio\\Models\\SchedulerDelivery",
@@ -1662,6 +1874,7 @@
                     "Capell\\PublishingStudio\\Models\\Workspace": "Capell\\PublishingStudio\\Models\\Workspace",
                     "Capell\\PublishingStudio\\Models\\WorkspaceApproval": "Capell\\PublishingStudio\\Models\\WorkspaceApproval",
                     "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment": "Capell\\PublishingStudio\\Models\\WorkspaceFieldComment",
+                    "approval_request": "Capell\\PublishingStudio\\Models\\ApprovalRequest",
                     "preview_link": "Capell\\PublishingStudio\\Models\\PreviewLink",
                     "publishing_revision": "Capell\\PublishingStudio\\Models\\PublishingRevision",
                     "scheduler_delivery": "Capell\\PublishingStudio\\Models\\SchedulerDelivery",
@@ -1911,6 +2124,14 @@
                     ],
                     [
                         "model",
+                        "model:Capell\\PublishingStudio\\Models\\ApprovalRequest",
+                        "Capell\\PublishingStudio\\Models\\ApprovalRequest",
+                        "Capell\\Core\\Support\\CapellCoreManager",
+                        "runtime",
+                        "context"
+                    ],
+                    [
+                        "model",
                         "model:Capell\\PublishingStudio\\Models\\PreviewLink",
                         "Capell\\PublishingStudio\\Models\\PreviewLink",
                         "Capell\\Core\\Support\\CapellCoreManager",
@@ -2121,6 +2342,11 @@
                         ]
                     ],
                     "model": [
+                        [
+                            "model",
+                            "model:Capell\\PublishingStudio\\Models\\ApprovalRequest",
+                            "Capell\\PublishingStudio\\Models\\ApprovalRequest"
+                        ],
                         [
                             "model",
                             "model:Capell\\PublishingStudio\\Models\\PreviewLink",
@@ -2545,6 +2771,7 @@
                     },
                     "Capell\\Core\\Support\\CapellCoreManager": {
                         "models": {
+                            "ApprovalRequest": "Capell\\PublishingStudio\\Models\\ApprovalRequest",
                             "PreviewLink": "Capell\\PublishingStudio\\Models\\PreviewLink",
                             "PublishingRevision": "Capell\\PublishingStudio\\Models\\PublishingRevision",
                             "SchedulerDelivery": "Capell\\PublishingStudio\\Models\\SchedulerDelivery",
@@ -2574,7 +2801,8 @@
                                             "publishing_scheduler_deliveries",
                                             "publishing_scheduler_ical_tokens"
                                         ],
-                                        "2026_11_01_120000_create_workspace_fork_revisions_table": "workspace_fork_revisions"
+                                        "2026_11_01_120000_create_workspace_fork_revisions_table": "workspace_fork_revisions",
+                                        "2026_12_26_120000_create_publishing_approval_requests_table": "publishing_approval_requests"
                                     }
                                 }
                             ]
@@ -2676,7 +2904,7 @@
                         true,
                         [
                             "<vendor>/laravel/framework/src/Illuminate/Console/Scheduling/Schedule.php",
-                            "Illuminate\\Console\\Scheduling\\Schedule(): bound=Illuminate\\Console\\Scheduling\\Schedule",
+                            "Illuminate\\Console\\Scheduling\\Schedule():void bound=Illuminate\\Console\\Scheduling\\Schedule",
                             {
                                 "connection": null,
                                 "job": {
@@ -2688,9 +2916,6 @@
                     ]
                 ],
                 "tagged-consumers": {
-                    "capell-admin:header-menu-items": [
-                        "Capell\\PublishingStudio\\Filament\\Header\\WorkspaceHeaderMenuItem"
-                    ],
                     "capell-admin:page-edit-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageEditExtender"
                     ],
@@ -2702,6 +2927,9 @@
                     ],
                     "capell-admin:page-resource-page-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageResourcePageExtender"
+                    ],
+                    "capell-admin:page-resource-widget-extender": [
+                        "Capell\\PublishingStudio\\Extenders\\PagesInWorkspacesWidgetExtender"
                     ],
                     "capell-admin:page-table-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageTableExtender"
@@ -2730,9 +2958,6 @@
                     ]
                 },
                 "tags": {
-                    "capell-admin:header-menu-items": [
-                        "Capell\\PublishingStudio\\Filament\\Header\\WorkspaceHeaderMenuItem"
-                    ],
                     "capell-admin:page-edit-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageEditExtender"
                     ],
@@ -2744,6 +2969,9 @@
                     ],
                     "capell-admin:page-resource-page-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageResourcePageExtender"
+                    ],
+                    "capell-admin:page-resource-widget-extender": [
+                        "Capell\\PublishingStudio\\Extenders\\PagesInWorkspacesWidgetExtender"
                     ],
                     "capell-admin:page-table-extender": [
                         "Capell\\PublishingStudio\\Extenders\\PublishingStudioPageTableExtender"
@@ -2795,7 +3023,8 @@
                 "commands": {
                     "capell:publishing-studio-install": "Capell\\PublishingStudio\\Console\\Commands\\InstallCommand",
                     "capell:publishing-studio:load-test": "Capell\\PublishingStudio\\Console\\Commands\\LoadTestPublishingStudioCommand",
-                    "capell:publishing-studio:prune": "Capell\\PublishingStudio\\Console\\Commands\\PruneAbandonedPublishingStudioCommand"
+                    "capell:publishing-studio:prune": "Capell\\PublishingStudio\\Console\\Commands\\PruneAbandonedPublishingStudioCommand",
+                    "capell:publishing-studio:repair-copies": "Capell\\PublishingStudio\\Console\\Commands\\RepairRecordCopiesCommand"
                 },
                 "config-defaults": {
                     "publishing-studio.php": {
@@ -2852,12 +3081,31 @@
                     "Capell\\Core\\Events\\DatabaseSchemaChanged": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=8dbc75c3a4a891f7bb08b709b4497df9",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
                             []
                         ]
                     ],
                     "Capell\\PublishingStudio\\Events\\WorkspaceStateChanged": [
                         "Capell\\PublishingStudio\\Listeners\\AnnounceWorkspaceTransitionToCore"
+                    ],
+                    "Illuminate\\Database\\Events\\MigrationStarted": [
+                        [
+                            "<package>/src/Support/FirstInstall.php",
+                            "static Capell\\PublishingStudio\\Support\\FirstInstall(Illuminate\\Database\\Events\\MigrationStarted $event):void source=ea8818e7cf3547843afd2268c5747347",
+                            []
+                        ]
+                    ],
+                    "Illuminate\\Database\\Events\\MigrationsEnded": [
+                        [
+                            "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
+                            []
+                        ],
+                        [
+                            "<package>/src/Support/FirstInstall.php",
+                            "static Capell\\PublishingStudio\\Support\\FirstInstall():void source=fb3a773a59f4fb94ee94945da21a86e6",
+                            []
+                        ]
                     ]
                 },
                 "listeners-positions": {
@@ -2868,10 +3116,48 @@
                                 "static Capell\\Core\\Providers\\CapellServiceProvider():void",
                                 []
                             ],
-                            "before": null,
+                            "before": [
+                                "<package:admin>/src/Providers/AdminServiceProvider.php",
+                                "static Capell\\Admin\\Providers\\AdminServiceProvider():",
+                                []
+                            ],
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
-                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=8dbc75c3a4a891f7bb08b709b4497df9",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
+                                []
+                            ]
+                        }
+                    ],
+                    "Illuminate\\Database\\Events\\MigrationsEnded": [
+                        {
+                            "after": [
+                                "<package:core>/src/Providers/CapellServiceProvider.php",
+                                "static Capell\\Core\\Providers\\CapellServiceProvider(Illuminate\\Database\\Events\\MigrationsEnded $event):void",
+                                {
+                                    "ownConnection": "testing"
+                                }
+                            ],
+                            "before": [
+                                "<package:core>/src/Providers/CapellServiceProvider.php",
+                                "static Capell\\Core\\Providers\\CapellServiceProvider():void",
+                                []
+                            ],
+                            "entry": [
+                                "<package>/src/Providers/PublishingStudioServiceProvider.php",
+                                "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
+                                []
+                            ]
+                        },
+                        {
+                            "after": [
+                                "<package:admin>/src/Providers/AdminServiceProvider.php",
+                                "static Capell\\Admin\\Providers\\AdminServiceProvider():",
+                                []
+                            ],
+                            "before": null,
+                            "entry": [
+                                "<package>/src/Support/FirstInstall.php",
+                                "static Capell\\PublishingStudio\\Support\\FirstInstall():void source=fb3a773a59f4fb94ee94945da21a86e6",
                                 []
                             ]
                         }
@@ -2896,7 +3182,8 @@
                                             "publishing_scheduler_deliveries",
                                             "publishing_scheduler_ical_tokens"
                                         ],
-                                        "2026_11_01_120000_create_workspace_fork_revisions_table": "workspace_fork_revisions"
+                                        "2026_11_01_120000_create_workspace_fork_revisions_table": "workspace_fork_revisions",
+                                        "2026_12_26_120000_create_publishing_approval_requests_table": "publishing_approval_requests"
                                     }
                                 }
                             ]

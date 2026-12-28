@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Listeners;
 
+use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Support\Embedded\CapellPeople;
 use Capell\Core\Actions\Extensions\RunUnderPackageAdmissionAction;
+use Capell\Core\Enums\Install\InstallMode;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Notifications\WorkspaceStateNotification;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
+use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +44,7 @@ class SendWorkspaceStateNotification
                 return;
             }
 
-            $notifiables = $this->resolveRecipients($recipientRoles, $event->actor);
+            $notifiables = $this->resolveRecipients($recipientRoles, $event);
 
             if ($notifiables === []) {
                 return;
@@ -96,10 +101,73 @@ class SendWorkspaceStateNotification
      * @param  array<int, string>  $roleNames
      * @return array<int, Authenticatable>
      */
-    private function resolveRecipients(array $roleNames, ?Authenticatable $actor): array
+    private function resolveRecipients(array $roleNames, WorkspaceStateChanged $event): array
     {
         $users = [];
-        $actorKey = $actor?->getAuthIdentifier();
+        $actorKey = $event->actor?->getAuthIdentifier();
+
+        foreach (InstallMode::isEmbedded() ? $this->capellPeopleOf($event, $roleNames) : $this->holdersOf($roleNames) as $user) {
+            if (! $user instanceof Authenticatable) {
+                continue;
+            }
+
+            $identifier = $user->getAuthIdentifier();
+
+            if ($actorKey !== null && $identifier === $actorKey) {
+                continue;
+            }
+
+            $users[(string) $identifier] = $user;
+        }
+
+        return array_values($users);
+    }
+
+    /**
+     * People who hold one of the roles where the workspace's pages are, and may open the workspace there. One with
+     * pages on several sites is for people with a role on every site.
+     *
+     * @param  array<int, string>  $roleNames
+     * @return iterable<Model>
+     */
+    private function capellPeopleOf(WorkspaceStateChanged $event, array $roleNames): iterable
+    {
+        $left = $event->siteIds ?? [];
+        $siteIds = $left === [] ? $event->workspace->pageSiteIds() : $left;
+        $siteId = count($siteIds) === 1 ? $siteIds[0] : null;
+
+        return CapellPeople::holding($this->capellRoles($roleNames), $siteId)
+            ->reject(static fn (Model $person): bool => ! $person instanceof Authenticatable || ! PermissionTeamContext::run(
+                $siteId,
+                static fn (): bool => $left === []
+                    ? WorkspaceAccess::actorCanUseWorkspace($person, $event->workspace)
+                    : WorkspaceAccess::actorWorksOnEvery($person, $left),
+                $person,
+            ));
+    }
+
+    /**
+     * In an application's own panel the three workspace roles are Capell's Author, Editor and Administrator.
+     *
+     * @param  array<int, string>  $roleNames
+     * @return list<string>
+     */
+    private function capellRoles(array $roleNames): array
+    {
+        return array_values(array_map(static fn (string $role): string => match ($role) {
+            InstallWorkspaceRolesAction::ROLE_EDITOR => RolePreset::Author->value,
+            InstallWorkspaceRolesAction::ROLE_REVIEWER => RolePreset::Editor->value,
+            InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER => RolePreset::Administrator->value,
+            default => $role,
+        }, $roleNames));
+    }
+
+    /**
+     * @param  array<int, string>  $roleNames
+     * @return iterable<Model>
+     */
+    private function holdersOf(array $roleNames): iterable
+    {
         $userModel = $this->resolveUserModel();
 
         if ($userModel === null) {
@@ -132,21 +200,7 @@ class SendWorkspaceStateNotification
             return [];
         }
 
-        foreach ($userModel::query()->whereKey($userIds)->get() as $user) {
-            if (! $user instanceof Authenticatable) {
-                continue;
-            }
-
-            $identifier = $user->getAuthIdentifier();
-
-            if ($actorKey !== null && $identifier === $actorKey) {
-                continue;
-            }
-
-            $users[(string) $identifier] = $user;
-        }
-
-        return array_values($users);
+        return $userModel::query()->whereKey($userIds)->get();
     }
 
     /**

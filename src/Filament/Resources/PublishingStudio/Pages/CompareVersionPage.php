@@ -5,14 +5,26 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Pages;
 
 use BackedEnum;
+use Capell\Admin\Filament\Actions\EditAction;
+use Capell\Core\Facades\CapellCore;
+use Capell\PublishingStudio\Actions\GenerateWorkspacePreviewUrlAction;
 use Capell\PublishingStudio\Checks\PublishCheckPipeline;
 use Capell\PublishingStudio\Checks\PublishCheckResult;
 use Capell\PublishingStudio\Checks\PublishCheckSeverity;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\ApproveAction;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\PreviewAction;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\PublishAction;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\RequestChangesAction;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\SignOffsAction;
+use Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions\SubmitForApprovalAction;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Services\WorkspaceDiffService;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
@@ -112,6 +124,37 @@ class CompareVersionPage extends Page
             PublishCheckSeverity::Warn => 'warning',
             PublishCheckSeverity::Info => 'info',
         };
+    }
+
+    /**
+     * What the Workspaces list offers on each row, for whoever comes straight here, such as from a finished
+     * import. Each action asks the same workspace rights as it does in the list.
+     *
+     * @return array<int, Action>
+     */
+    #[Override]
+    protected function getHeaderActions(): array
+    {
+        $actions = [
+            EditAction::make()
+                ->schema(static fn (Schema $schema): Schema => WorkspaceResource::form($schema))
+                ->modalWidth(Width::ScreenLarge)
+                ->slideOver()
+                ->color('gray'),
+            // The link is made on the click. As an address it would be made anew each time the screen is drawn.
+            PreviewAction::make()
+                ->visible(static fn (Workspace $record): bool => $record->isPreviewable() && CapellCore::isPackageAvailable('capell-app/frontend'))
+                ->url(null)
+                ->openUrlInNewTab(false)
+                ->action(static fn (Workspace $record): mixed => redirect()->away(GenerateWorkspacePreviewUrlAction::run($record))),
+            SubmitForApprovalAction::make(),
+            ApproveAction::make(),
+            SignOffsAction::make(),
+            RequestChangesAction::make(),
+            PublishAction::make(),
+        ];
+
+        return array_map(fn (Action $action): Action => $action->record(fn (): Workspace => $this->getWorkspace()), $actions);
     }
 
     #[Override]

@@ -19,6 +19,15 @@
             "f86438d6b5718d4c5a3611ec2c68e4493a3beda16d06c2b7117014918d69e3b3"
         ]
     },
+    "create_publishing_approval_requests_table": {
+        "names": [
+            "2026_12_26_120000_create_publishing_approval_requests_table"
+        ],
+        "sha256": [
+            "84daa3d7782ebc308b1934debba2500be516e54e26b4d5490c85f599bec9af80",
+            "976fe0974b6c10ad9472222f16a82c5cffd12c3670c53b2e6f6dcd0dafdf73ee"
+        ]
+    },
     "create_publishing_revisions_table": {
         "names": [
             "2026_05_10_190866_11_create_publishing_revisions_table"

@@ -165,7 +165,7 @@ it('records a fork baseline when a draft is saved through the record draft actio
 
     // The live row's updated_at lies after the fork time, so only a recorded
     // baseline can tell this untouched row apart from a live edit.
-    expect(DB::table('workspace_fork_revisions')->where('workspace_id', $workspace->id)->count())->toBe(1)
+    expect(DB::table('workspace_fork_revisions')->where('workspace_id', $workspace->id)->where('draftable_uuid', $live->uuid)->count())->toBe(1)
         ->and((new Rebaser)->analyse($workspace->refresh())->hasConflicts())->toBeFalse();
 
     editLiveDirectly($live, 'Edited directly on live');

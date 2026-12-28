@@ -7,11 +7,12 @@ namespace Capell\PublishingStudio\Filament\Resources\PreviewLinks;
 use BackedEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\PublishingStudio\Filament\Clusters\PublishingStudioCluster;
+use Capell\PublishingStudio\Filament\Concerns\HiddenWhileWorkspacesAreOff;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Pages\ManagePreviewLinks;
 use Capell\PublishingStudio\Filament\Resources\PreviewLinks\Tables\PreviewLinksTable;
 use Capell\PublishingStudio\Models\PreviewLink;
-use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
+use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
@@ -22,6 +23,7 @@ use Override;
 class PreviewLinkResource extends Resource
 {
     use HasConfiguredTable;
+    use HiddenWhileWorkspacesAreOff;
 
     protected static ?string $cluster = PublishingStudioCluster::class;
 
@@ -40,7 +42,7 @@ class PreviewLinkResource extends Resource
     #[Override]
     public static function canAccess(): bool
     {
-        return PublishingStudioSettings::workspacesEnabled() && parent::canAccess();
+        return WorkspaceSchema::isWithinReach() && parent::canAccess();
     }
 
     #[Override]

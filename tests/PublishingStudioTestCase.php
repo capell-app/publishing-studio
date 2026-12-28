@@ -16,6 +16,7 @@ use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Blog\Providers\BlogServiceProvider;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Media;
+use Capell\Core\Models\Site;
 use Capell\Diagnostics\Providers\AdminServiceProvider as DiagnosticsAdminServiceProvider;
 use Capell\Diagnostics\Providers\DiagnosticsServiceProvider;
 use Capell\DiscoveryFoundation\Providers\DiscoveryFoundationServiceProvider;
@@ -95,11 +96,12 @@ class PublishingStudioTestCase extends AbstractTestCase
             [
                 '2026_05_10_190867_01_add_publishing_studio_settings',
                 '2026_12_10_120000_add_publishing_studio_workspaces_enabled_setting',
+                '2026_12_26_120000_add_publishing_studio_approvals_setting',
             ],
             __DIR__ . '/../database/settings',
         );
 
-        // Workspaces and approvals are off on a fresh install; most of these tests exercise them, so they start on.
+        // Workspaces are off on a fresh install; most of these tests exercise them, so they start on.
         $this->setWorkspacesEnabled(true);
     }
 
@@ -114,6 +116,13 @@ class PublishingStudioTestCase extends AbstractTestCase
     {
         $settings = resolve(PublishingStudioSettings::class);
         $settings->workspaces_enabled = $enabled;
+        $settings->save();
+    }
+
+    protected function setApprovals(Site $site, bool $on): void
+    {
+        $settings = resolve(PublishingStudioSettings::class);
+        $settings->approvals = [$site->id => $on] + ($settings->approvals ?? []);
         $settings->save();
     }
 

@@ -31,7 +31,10 @@ This guide is for editors who change content under review, reviewers who approve
 
 1. Go to **Approvals & change requests**.
 2. Open the workspace that is **In review** and review the staged changes.
-3. Mark it **Approved**, or request changes with a note. Publish controls only become available after approval.
+3. Choose **Approve**, or request changes with a note. Publish controls only become available after approval.
+4. The message says whether it can go live now, or how many approvals it still needs and from whom.
+
+If you made the workspace or sent it for approval yourself, somebody else approves it. You can do it yourself only when nobody else on the site may. **Sign-offs** says who is awaited.
 
 ### How to compare changes before approving
 
@@ -89,13 +92,14 @@ This guide is for editors who change content under review, reviewers who approve
 1. Open **Rollback-ready versions**.
 2. Review the version history, the rollback lineage, and which version is currently live.
 3. Pick the earlier version you want to restore.
-4. Roll back. The live site returns to that version in seconds.
+4. Read which sites change. A release covers every site, so you can roll back only when you may do so on each site that changes.
+5. Roll back. The live site returns to that version in seconds.
 
 ## Rolling out Publishing Studio (for owners)
 
 ### Turn on first
 
-- Review-first publishing. Begin with workspaces and approvals so no change reaches the live site without a second pair of eyes.
+- Review-first publishing. Switch on **Changes need approval** for the site, so what an author changes reaches visitors only after somebody who may publish has looked at it.
 
 ### Add when needed
 

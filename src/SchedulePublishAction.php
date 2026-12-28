@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio;
 
+use Capell\PublishingStudio\Actions\ListPublishBlockersAction;
 use Capell\PublishingStudio\Actions\SyncWorkspaceSchedulerEventsAction;
 use Capell\PublishingStudio\Actions\ValidateWorkspaceSchedulerMetadataAction;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -11,6 +12,8 @@ use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
 use Capell\PublishingStudio\Exceptions\InvalidScheduleException;
+use Capell\PublishingStudio\Exceptions\InvalidSchedulerMetadataException;
+use Capell\PublishingStudio\Exceptions\ScheduleBlockedException;
 use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -23,12 +26,18 @@ use Illuminate\Support\Facades\DB;
  */
 class SchedulePublishAction
 {
+    /**
+     * @throws InvalidScheduleException a {@see ScheduleBlockedException} when a check would stop the publish
+     * @throws InvalidSchedulerMetadataException
+     */
     public function schedule(
         Workspace $workspace,
         CarbonImmutable $scheduledFor,
         ?Authenticatable $actor = null,
         ?string $notes = null,
     ): Workspace {
+        $this->refuseWhatCannotGoLive($workspace, $scheduledFor);
+
         $previousStatus = $workspace->status;
         $scheduledWorkspace = DB::transaction(function () use ($workspace, $scheduledFor, $actor, &$previousStatus): Workspace {
             $lockedWorkspace = Workspace::query()->whereKey($workspace->getKey())->lockForUpdate()->firstOrFail();
@@ -112,5 +121,26 @@ class SchedulePublishAction
         ));
 
         return $workspace;
+    }
+
+    /**
+     * The checks run now, while somebody is there to read what they find. They
+     * read every page, so they run before the workspace is locked.
+     */
+    private function refuseWhatCannotGoLive(Workspace $workspace, CarbonImmutable $scheduledFor): void
+    {
+        $current = Workspace::query()->whereKey($workspace->getKey())->firstOrFail();
+
+        // The wrong status or a time in the past is refused below, with its own message.
+        if (! in_array($current->status, [WorkspaceStatusEnum::Approved, WorkspaceStatusEnum::Scheduled], true)
+            || $scheduledFor->lessThanOrEqualTo(CarbonImmutable::now())) {
+            return;
+        }
+
+        $blockers = ListPublishBlockersAction::run($current);
+
+        if ($blockers !== []) {
+            throw new ScheduleBlockedException($current, $scheduledFor, $blockers);
+        }
     }
 }

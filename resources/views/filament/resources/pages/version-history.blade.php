@@ -258,6 +258,12 @@
                             <p class="text-sm text-gray-500 dark:text-gray-400">{{ $selectedRevision->notes }}</p>
                         @endif
 
+                        @if ($notice = $this->siteRefusal() ?? $this->firstReleaseNotice())
+                            <p class="text-sm text-gray-500 dark:text-gray-400">
+                                {{ $notice }}
+                            </p>
+                        @endif
+
                         @if ($this->canRollbackSelectedRelease())
                             <x-filament::button
                                 color="warning"
@@ -265,6 +271,16 @@
                                 wire:click="mountAction('rollbackRelease')"
                             >
                                 {{ __('capell-publishing-studio::workspace.revisions.rollback_release_action') }}
+                            </x-filament::button>
+                        @endif
+
+                        @if ($this->canUndoSelectedRelease())
+                            <x-filament::button
+                                color="warning"
+                                icon="heroicon-o-arrow-uturn-left"
+                                wire:click="mountAction('undoRelease')"
+                            >
+                                {{ __('capell-publishing-studio::workspace.revisions.undo_release_action') }}
                             </x-filament::button>
                         @endif
                     </div>

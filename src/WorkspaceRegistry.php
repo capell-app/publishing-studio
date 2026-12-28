@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio;
 
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\References\RecordRule;
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
@@ -26,19 +27,25 @@ final class WorkspaceRegistry
      * @param  class-string<Model>  $modelClass
      * @param  null|callable(Model, Workspace): Model  $cloneUsing
      * @param  null|callable(Model): Model  $finalizeOnPublish
+     * @param  RecordRule|null  $rule  declare one: it says what happens to everything that refers to the record
      */
     public static function register(
         string $modelClass,
         ?callable $cloneUsing = null,
         ?callable $finalizeOnPublish = null,
         array $naturalKey = [],
+        ?RecordRule $rule = null,
     ): void {
         self::$registered[$modelClass] = new RegisteredDraftable(
             modelClass: $modelClass,
             cloneUsing: $cloneUsing,
             finalizeOnPublish: $finalizeOnPublish,
             naturalKey: $naturalKey,
+            rule: $rule,
         );
+
+        // Packages register in any order, but a record has to be settled before the parts that belong to it.
+        uasort(self::$registered, static fn (RegisteredDraftable $one, RegisteredDraftable $other): int => ($one->rule->belongsToAnother ?? false) <=> ($other->rule->belongsToAnother ?? false));
     }
 
     /**

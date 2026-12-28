@@ -96,7 +96,7 @@ class PublishingStudioPageExportExtender implements PageExportExtender
         return (string) __('capell-admin::exchanger.export.source_workspace_option', [
             'name' => $workspace->name,
             'kind' => $workspace->kind->getLabel(),
-            'status' => $workspace->status->getLabel(),
+            'status' => $workspace->statusLabel(),
             'updated_at' => $updatedAt instanceof CarbonInterface ? $updatedAt->toDateTimeString() : '',
         ]);
     }

@@ -11,6 +11,7 @@ use Capell\PublishingStudio\Tests\Integration\Fixtures\WorkspaceDraftableFixture
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -60,6 +61,20 @@ it('dry-run of an approved workspace dashboard-dashboard_reports what would publ
 
     $workspace->refresh();
     expect($workspace->status->value)->toBe('approved');
+});
+
+it('tells nobody about the changes of a rehearsal', function (): void {
+    // Bug caught: checking whether a draft could be published cleared page caches, as if it had been.
+    $workspace = Workspace::factory()->approved()->create();
+    WorkspaceDraftableFixture::query()->withoutGlobalScopes()->create(['workspace_id' => $workspace->id, 'uuid' => (string) Str::uuid(), 'name' => 'would-publish']);
+    $told = [];
+    Event::listen('eloquent.*', static function (string $event) use (&$told): void {
+        if (preg_match('~^eloquent\.(saved|created|updated|deleted): ~', $event) === 1) {
+            $told[] = $event;
+        }
+    });
+
+    expect((new Publisher)->dryRun($workspace)->wouldPublish)->toBeTrue()->and($told)->toBe([]);
 });
 
 it('dry-run of a non-approved workspace captures the failure and does not run', function (): void {

@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Filament\Actions\Review;
 use Capell\Core\Actions\Publishing\Review\ApprovePageReviewAction as CoreApprovePageReviewAction;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\PublishingStudio\Actions\Review\ResolvePageReviewStatusAction;
 use Capell\PublishingStudio\Support\Review\PageReviewActionOutcome;
 use Capell\PublishingStudio\Support\Review\StagedPageReview;
@@ -35,7 +36,7 @@ class ApprovePageReviewAction extends Action
             ->visible(fn (mixed $record): bool => $record instanceof Page
                 && PageReviewActionOutcome::canReview($record)
                 && ResolvePageReviewStatusAction::run($record) === PageWorkflowStatus::InReview
-                && ! StagedPageReview::isReviewedOnCopy($record))
+                && PageReviewGuard::isStagedCopy($record))
             ->requiresConfirmation()
             ->modalDescription(__('capell-publishing-studio::review.actions.approve_description'))
             ->action(function (mixed $record): void {

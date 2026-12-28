@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\WorkspaceContext;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Illuminate\Support\Arr;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
@@ -27,6 +33,96 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     WorkspaceContext::clear();
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId(null);
+    resolve(PermissionRegistrar::class)->teams = false;
+    config(['permission.teams' => false]);
+});
+
+/** Signs in somebody who may edit and publish pages of this page's site, with these workspace rights and no others. */
+function signInAsPageEditor(Page $page, string ...$workspaceRights): void
+{
+    config(['permission.teams' => true]);
+    resolve(PermissionRegistrar::class)->teams = true;
+    $permissions = ['View:Page', 'Update:Page', 'Publish:Page', ...$workspaceRights];
+
+    foreach ($permissions as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    $role = Role::findOrCreate('pages-only', 'web');
+    $role->syncPermissions($permissions);
+
+    $site = $page->site()->sole();
+    $editor = User::factory()->create();
+    $editor->assignRoleForSite($site, $role);
+
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($site);
+    test()->actingAs($editor);
+}
+
+it('does not offer Save to a workspace to somebody who may not work in one, and says so when it is called', function (): void {
+    $page = Page::factory()->withTranslations()->create(['name' => 'Live name', 'visible_from' => now()->subDay(), 'visible_until' => null]);
+    Workspace::factory()->create();
+    signInAsPageEditor($page);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHidden('saveAsDraft')
+        ->set('data.name', 'Typed name')
+        ->call('mountAction', 'saveAsDraft')
+        ->assertSuccessful()
+        ->assertNotified(__('capell-publishing-studio::workspace.not_saved_to_workspace'))
+        ->assertActionNotMounted()
+        ->assertSet('data.name', 'Typed name');
+
+    expect(Workspace::query()->count())->toBe(1)
+        ->and(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->pluck('name')->all())->toBe(['Live name']);
+});
+
+it('asks for the right again when the window is sent, and keeps what was typed', function (): void {
+    $page = Page::factory()->withTranslations()->create(['name' => 'Live name', 'visible_from' => now()->subDay(), 'visible_until' => null]);
+    signInAsPageEditor($page, 'Create:Workspace', 'Update:Workspace');
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionVisible('saveAsDraft')
+        ->set('data.name', 'Typed name')
+        ->mountAction('saveAsDraft');
+
+    Role::findByName('pages-only', 'web')->syncPermissions(['View:Page', 'Update:Page', 'Publish:Page']);
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    auth()->user()?->unsetRelation('roles')->unsetRelation('permissions');
+
+    $editor->call('callMountedAction')
+        ->assertSuccessful()
+        ->assertNotified(__('capell-publishing-studio::workspace.not_saved_to_workspace'))
+        ->assertActionNotMounted()
+        ->assertSet('data.name', 'Typed name');
+
+    expect(Workspace::query()->count())->toBe(0);
+});
+
+it('is hidden from somebody who may start a workspace but not save into it', function (): void {
+    $page = Page::factory()->withTranslations()->create();
+    signInAsPageEditor($page, 'Create:Workspace');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertActionHidden('saveAsDraft');
+});
+
+it('saves to a new workspace for somebody with the workspace rights', function (): void {
+    $page = Page::factory()->withTranslations()->create();
+    signInAsPageEditor($page, 'Create:Workspace', 'Update:Workspace');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction('saveAsDraft', data: ['location' => 'new'])
+        ->assertHasNoActionErrors();
+
+    expect(Workspace::query()->count())->toBe(1);
+});
+
+it('is not there for anybody while workspaces are off', function (): void {
+    PublishingStudioSettings::fake(['workspaces_enabled' => false, 'approvals' => null]);
+    $page = Page::factory()->withTranslations()->create();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertActionDoesNotExist('saveAsDraft');
 });
 
 it('is hidden when viewing a draft page', function (): void {
@@ -69,6 +165,28 @@ it('resolves to the selected existing workspace when selecting other', function 
         ->assertDispatched('workspace-changed', workspaceId: $target->id);
 });
 
+it("puts what was typed on the workspace's copy and leaves the page and its words as stored", function (): void {
+    $page = Page::factory()->withTranslations()->create(['name' => 'Live name']);
+    $target = Workspace::factory()->create();
+    $words = Translation::query()->withoutGlobalScopes()->where('translatable_type', $page->getMorphClass())->sole();
+    $stored = static fn (): array => Arr::except(
+        Translation::query()->withoutGlobalScopes()->whereKey($words->getKey())->sole()->getAttributes(),
+        ['shadowed_by_workspace_id'],
+    );
+    $before = $stored();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Draft name')
+        ->set('data.translations.record-' . $words->id . '.title', 'Draft title')
+        ->callAction('saveAsDraft', data: ['location' => 'other', 'workspace_id' => $target->id])
+        ->assertHasNoActionErrors();
+
+    expect($stored())->toBe($before)
+        ->and(Page::query()->withoutGlobalScopes()->whereKey($page->getKey())->value('name'))->toBe('Live name')
+        ->and(Page::query()->withoutGlobalScopes()->where('workspace_id', $target->id)->sole()->name)->toBe('Draft name')
+        ->and(Translation::query()->withoutGlobalScopes()->where('workspace_id', $target->id)->pluck('title')->all())->toBe(['Draft title']);
+});
+
 it('shows the saved-as-draft notification with the workspace name', function (): void {
     $page = Page::factory()->withTranslations()->create();
     $target = Workspace::factory()->create(['name' => 'Sprint 2']);
@@ -81,26 +199,12 @@ it('shows the saved-as-draft notification with the workspace name', function ():
         ->assertNotified('Saved as draft in Sprint 2.');
 });
 
-it('defaults location to active when a workspace context is set', function (): void {
-    $active = Workspace::factory()->create();
-    $page = Page::factory()->withTranslations()->create();
-
-    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-
-    WorkspaceContext::set($active);
-
-    $component
-        ->mountAction('saveAsDraft')
-        ->assertSchemaStateSet(['location' => 'active']);
-});
-
-it('offers staging a live page in a workspace under More, never as a Save draft button', function (): void {
+it('offers staging a live page in a workspace behind the arrow, never as the main button', function (): void {
     $live = Page::factory()->withTranslations()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
 
     $editor = Livewire::test(EditPage::class, ['record' => $live->getRouteKey()])
         ->assertActionVisible('saveAsDraft')
-        ->assertActionHasLabel('saveAsDraft', __('capell-publishing-studio::workspace.save_to_workspace'))
-        ->assertActionHidden('saveDraft');
+        ->assertActionHasLabel('saveAsDraft', __('capell-publishing-studio::workspace.save_to_workspace'));
 
     $component = $editor->instance();
     throw_unless($component instanceof EditPage, RuntimeException::class);
@@ -109,16 +213,16 @@ it('offers staging a live page in a workspace under More, never as a Save draft 
         ->reject(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup)
         ->map(fn (Action $action): ?string => $action->getName())
         ->all();
-    $more = collect($component->getCachedHeaderActions())
+    $menu = collect($component->getCachedHeaderActions())
         ->filter(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup)
         ->flatMap(fn (ActionGroup $group): array => array_keys($group->getFlatActions()))
         ->all();
 
     expect($topLevel)->not->toContain('saveAsDraft')
-        ->and($more)->toContain('saveAsDraft');
+        ->and($menu)->toContain('saveAsDraft');
 });
 
-it('offers Save to a workspace under More on every page that is not a workspace copy', function (array $dates): void {
+it('offers Save to a workspace behind the arrow on every page that is not a workspace copy', function (array $dates): void {
     $page = Page::factory()->withTranslations()->create($dates);
 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
@@ -151,7 +255,7 @@ it('saves an unpublished page in place from Save draft, without a dialog or a wo
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertActionVisible('saveDraft')
-        ->assertActionHasLabel('saveDraft', __('capell-admin::button.save_version'))
+        ->assertActionHasLabel('saveDraft', __('capell-admin::page_saving.save_draft'))
         ->fillForm(['name' => 'Saved in place with Publishing Studio'])
         ->callAction('saveDraft')
         ->assertHasNoFormErrors();

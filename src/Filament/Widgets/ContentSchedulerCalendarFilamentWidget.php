@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Filament\Widgets;
 
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\PublishingStudio\Actions\DashboardReports\BuildVisibleEditorialCalendarEventsAction;
 use Capell\PublishingStudio\Data\EditorialCalendarEventData;
 use Capell\PublishingStudio\Filament\Pages\ScheduledPublishingPage;
-use Filament\Facades\Filament;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -27,7 +27,7 @@ final class ContentSchedulerCalendarFilamentWidget extends Widget
         $permission = $page === null ? null : array_key_first($page['permissions']);
 
         return is_string($permission) && $permission !== ''
-            && (Filament::auth()->user()?->can($permission) ?? false);
+            && CapellAbility::allows($permission);
     }
 
     /**
