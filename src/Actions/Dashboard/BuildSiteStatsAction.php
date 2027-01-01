@@ -4,77 +4,81 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions\Dashboard;
 
+use Capell\Admin\Actions\Dashboard\BuildDefaultSiteStatsAction;
+use Capell\Admin\Actions\Dashboard\ResolveDashboardPeriodWindowsAction;
 use Capell\Admin\Data\Dashboard\SiteStatsData;
 use Capell\Core\Models\Page;
-use Capell\PublishingStudio\Models\Version;
+use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\Dashboard\LivePages;
+use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * @method static SiteStatsData run(string $period = 'last_30_days')
+ * Core's figures with the pages in workspaces added: all of them are pages, on the sites the signed-in person works on.
+ *
+ * @method static SiteStatsData run(string $period = 'last_30_days', ?int $siteId = null, bool $scoped = false)
  */
 final class BuildSiteStatsAction
 {
     use AsFake;
     use AsObject;
 
-    public function handle(string $period = 'last_30_days'): SiteStatsData
+    /** @param int|null $siteId only this site; null is every site the person works on */
+    public function handle(string $period = 'last_30_days', ?int $siteId = null, bool $scoped = false): SiteStatsData
     {
-        [$start, $end] = $this->resolveDateRange($period);
-
-        $publishedCount = Version::query()
-            ->whereNotNull('published_at')
-            ->whereBetween('published_at', [$start, $end])
-            ->count();
-
-        $workQueueCount = Page::query()
-            ->where('workspace_id', '>', 0)
-            ->count();
-
-        $scheduledCount = Workspace::query()
-            ->stillScheduled()
-            ->count();
+        $withoutWorkspaces = BuildDefaultSiteStatsAction::run($period, $siteId, $scoped);
+        [$start, $end] = ResolveDashboardPeriodWindowsAction::run($period);
 
         return new SiteStatsData(
-            workQueueCount: $workQueueCount,
-            publishedCount: $publishedCount,
-            sparklinePublished: $this->buildSparklinePublished($start, $end),
-            pendingCount: $scheduledCount,
-            expiredCount: 0,
-            totalPagesCount: Page::query()->where('workspace_id', 0)->count(),
+            workQueueCount: $withoutWorkspaces->workQueueCount + $this->countPagesIn(
+                Workspace::query()->whereNotIn('status', [WorkspaceStatusEnum::Published->value, WorkspaceStatusEnum::Abandoned->value]),
+                $siteId,
+            ),
+            publishedCount: LivePages::countPublishedBetween($start, $end, $siteId),
+            sparklinePublished: $this->buildSparklinePublished($start, $end, $siteId),
+            pendingCount: $withoutWorkspaces->pendingCount + $this->countPagesIn(Workspace::query()->stillScheduled(), $siteId),
+            expiredCount: $withoutWorkspaces->expiredCount,
+            totalPagesCount: $withoutWorkspaces->totalPagesCount,
+            scoped: $scoped,
         );
     }
 
-    /** @return array{CarbonImmutable, CarbonImmutable} */
-    private function resolveDateRange(string $period): array
+    /** @param Builder<Workspace> $workspaces */
+    private function countPagesIn(Builder $workspaces, ?int $siteId): int
     {
-        $now = CarbonImmutable::now();
+        $actor = auth()->user();
 
-        return match ($period) {
-            'today' => [$now->startOfDay(), $now],
-            'this_week' => [$now->startOfWeek(), $now],
-            'this_month' => [$now->startOfMonth(), $now],
-            'this_year' => [$now->startOfYear(), $now],
-            default => [$now->subDays(30)->startOfDay(), $now],
-        };
+        if (! $actor instanceof Authenticatable || ! Gate::forUser($actor)->allows('viewAny', Workspace::class)) {
+            return 0;
+        }
+
+        // Without the scopes of a page: those leave out everything that waits in a workspace.
+        return SiteAccess::forActor($actor)->scope(Page::query()->withoutGlobalScopes())
+            ->whereNull('deleted_at')
+            ->whereIn('workspace_id', WorkspaceAccess::scopeVisibleTo($workspaces, $actor)->select('id'))
+            ->when($siteId !== null, static fn (Builder $pages): Builder => $pages->where('site_id', $siteId))
+            ->count();
     }
 
     /** @return list<int> */
-    private function buildSparklinePublished(CarbonImmutable $start, CarbonImmutable $end): array
+    private function buildSparklinePublished(CarbonImmutable $start, CarbonImmutable $end, ?int $siteId): array
     {
         $bucketSeconds = max(1, (int) ($start->diffInSeconds($end) / 7));
         $points = [];
 
         for ($bucket = 0; $bucket < 7; $bucket++) {
-            $bucketStart = $start->addSeconds($bucket * $bucketSeconds);
-            $bucketEnd = $start->addSeconds(($bucket + 1) * $bucketSeconds);
-
-            $points[] = Version::query()
-                ->whereNotNull('published_at')
-                ->whereBetween('published_at', [$bucketStart, $bucketEnd])
-                ->count();
+            $points[] = LivePages::countPublishedBetween(
+                $start->addSeconds($bucket * $bucketSeconds),
+                $start->addSeconds(($bucket + 1) * $bucketSeconds),
+                $siteId,
+            );
         }
 
         return $points;

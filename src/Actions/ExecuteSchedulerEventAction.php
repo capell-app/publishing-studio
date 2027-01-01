@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions;
 
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\PublishingStudio\Data\PublishBlockerData;
 use Capell\PublishingStudio\Enums\SchedulerEventStateEnum;
 use Capell\PublishingStudio\Enums\SchedulerEventTypeEnum;
@@ -14,6 +15,7 @@ use Capell\PublishingStudio\Exceptions\PublishBlockedByChecksException;
 use Capell\PublishingStudio\Exceptions\ReleaseWindowClosedException;
 use Capell\PublishingStudio\Exceptions\ScheduledPublishAuthorizationException;
 use Capell\PublishingStudio\Models\SchedulerEvent;
+use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Notifications\ScheduledPublishConflictNotification;
 use Capell\PublishingStudio\Publisher;
@@ -213,9 +215,15 @@ final class ExecuteSchedulerEventAction
             return;
         }
 
-        ReauthorizeScheduledPublishAction::run($event, $workspace);
+        $actor = $event->actor;
 
-        (new Publisher)->publish($workspace, publishedBy: $event->actor instanceof Authenticatable ? $event->actor : null);
+        // The publisher asks about their rights as well, so the same site stays open for it. Afterwards, also after an
+        // error, the one that was open before is open again.
+        PermissionTeamContext::run(
+            ReauthorizeScheduledPublishAction::run($event, $workspace),
+            static fn (): Version => (new Publisher)->publish($workspace, publishedBy: $actor instanceof Authenticatable ? $actor : null),
+            $actor,
+        );
         $event->markExecuted();
     }
 

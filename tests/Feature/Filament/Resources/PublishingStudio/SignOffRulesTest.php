@@ -19,6 +19,8 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -69,6 +71,7 @@ function signOffSaid(): string
     $screen = new Notifications;
     $screen->mount();
     $screen->pullNotifications();
+
     $last = $screen->notifications->last();
 
     return $last instanceof Notification ? trim($last->getTitle() . ' ' . $last->getBody()) : '';
@@ -201,6 +204,7 @@ it('asks for the roles people hold on the site of the pages, not on the one sele
     $on('Eve Elsewhere', $elsewhere);
     $workspace = signOffWorkspace($author, $this->site);
     $workspace->submitForApproval($author);
+
     $mayAuthor = fn (): bool => PermissionTeamContext::run($this->site->id, fn (): bool => WorkspaceApprovers::mayApprove($author, $workspace), $author);
 
     // Eve holds the right on another site only, so nobody else may approve here.
@@ -212,9 +216,13 @@ it('asks for the roles people hold on the site of the pages, not on the one sele
         ->and(WorkspaceApprovers::next($workspace)->pluck('name')->all())->toBe(['Bob Boss']);
 });
 
+// Outcome: on a site with a role model of its own, the right people are asked to approve.
 it('asks the role model that the application uses', function (): void {
     $model = new class extends Role
     {
+        /** @use HasFactory<Factory<static>> */
+        use HasFactory;
+
         /** @var list<string> */
         public static array $asked = [];
 
@@ -231,13 +239,14 @@ it('asks the role model that the application uses', function (): void {
     $author = signOffPerson('Ann Author', InstallWorkspaceRolesAction::ROLE_REVIEWER, $this->site);
     $workspace = signOffWorkspace($author, $this->site);
     $workspace->submitForApproval($author);
+
     $registrar = resolve(PermissionRegistrar::class);
     $before = $registrar->getRoleClass();
     $registrar->setRoleClass($model::class);
     $model::$asked = [];
 
     try {
-        (new ReflectionMethod(WorkspaceApprovers::class, 'candidates'))->invoke(null, $workspace);
+        WorkspaceApprovers::next($workspace);
         expect($model::$asked)->not->toBeEmpty();
     } finally {
         $registrar->setRoleClass($before);
@@ -285,6 +294,18 @@ it('lets the author give the last of several sign-offs when everybody else has g
 
     signOffDo($other, 'approve', $workspace);
     expect(Gate::forUser($author)->allows('approve', $workspace))->toBeTrue();
+});
+
+it('shows the name of a reviewer in a notice as it was typed', function (): void {
+    // Bug caught: Filament prints a notice as HTML, so a link in somebody's own name worked in a colleague's admin.
+    $author = signOffPerson('Ann Author', InstallWorkspaceRolesAction::ROLE_REVIEWER, $this->site);
+    $first = signOffPerson('Bob Boss', InstallWorkspaceRolesAction::ROLE_REVIEWER, $this->site);
+    signOffPerson('<a href="https://evil.example">Cleo</a>', InstallWorkspaceRolesAction::ROLE_REVIEWER, $this->site);
+    $workspace = signOffWorkspace($author, $this->site, ['required_approval_levels' => 2]);
+
+    foreach ([[$author, 'submitForApproval'], [$first, 'approve']] as [$person, $action]) {
+        expect(signOffDo($person, $action, $workspace))->toContain('&lt;a href=')->not->toContain('<a href');
+    }
 });
 
 it('does not wait for an account that cannot open the admin', function (): void {

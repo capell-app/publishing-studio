@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceMergeHistoryAction;
 use Capell\PublishingStudio\Data\Dashboard\MergeHistoryEntryData;
 use Capell\PublishingStudio\Models\Workspace;
@@ -34,25 +33,11 @@ it('respects the limit parameter', function (): void {
 });
 
 it('uses the default limit of 30', function (): void {
-    Workspace::factory()->published()->count(5)->create(['published_at' => now()]);
+    Workspace::factory()->published()->count(31)->create(['published_at' => now()]);
 
     $result = BuildWorkspaceMergeHistoryAction::run();
 
-    expect($result->entries->count())->toBeLessThanOrEqual(30);
-});
-
-it('returns correct page count per workspace', function (): void {
-    $workspace = Workspace::factory()->published()->create(['published_at' => now()]);
-    Page::factory()->count(4)->create(['workspace_id' => $workspace->id]);
-
-    $result = BuildWorkspaceMergeHistoryAction::run(30);
-
-    $entry = $result->entries->toCollection()
-        ->first(fn (object $item): bool => $item->workspaceId === $workspace->id);
-
-    $entry = publishingStudioTestInstance($entry, MergeHistoryEntryData::class);
-
-    expect($entry->pageCount)->toBe(4);
+    expect($result->entries->count())->toBe(30);
 });
 
 it('includes actor name when workspace has a creator', function (): void {

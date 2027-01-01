@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Notifications;
 
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\EmailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -30,8 +31,8 @@ final class WorkspaceReviewReminderNotification extends Notification implements 
             ->subject((string) __('capell-publishing-studio::scheduler.notifications.review_reminder_subject', [
                 'workspace' => $this->workspace->name,
             ]))
-            ->line((string) __('capell-publishing-studio::scheduler.notifications.review_reminder_body', [
+            ->line(EmailText::literal((string) __('capell-publishing-studio::scheduler.notifications.review_reminder_body', [
                 'workspace' => $this->workspace->name,
-            ]));
+            ])));
     }
 }

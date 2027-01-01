@@ -126,7 +126,7 @@ final class RecordReferences
             RecordReference::stays('import_sessions', 'target', 'history'),
             RecordReference::stays('content_locks', 'model', 'who is editing this copy now'),
             RecordReference::stays('editor_scratch_drafts', 'record', 'unsaved typing on this copy'),
-            RecordReference::stays('frontend_authoring_field_revisions', 'record', 'counts edits of this copy'),
+            RecordReference::stays('frontend_authoring_field_revisions', 'record', 'left over from the editor on the live page, which is gone'),
             RecordReference::stays('cached_model_urls', 'cacheable', 'cleared by the publish'),
             RecordReference::stays('public_widget_snapshots', 'pageable', 'rebuilt when the page is next shown'),
         ];

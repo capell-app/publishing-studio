@@ -52,6 +52,7 @@ class StaleDraftsTable implements TableConfigurator
                     ->label(__('capell-admin::filter.days_threshold'))
                     ->schema([
                         TextInput::make('days')
+                            ->label(__('capell-publishing-studio::workspace.days_without_change'))
                             ->numeric()
                             ->default(14)
                             ->minValue(1)

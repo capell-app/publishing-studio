@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\PublishingStudio\Livewire\ApprovalNotice;
 use Capell\PublishingStudio\Models\ApprovalRequest;
 use Filament\Actions\Action;
+use Filament\Support\Components\ComponentManager;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\View as Views;
@@ -27,38 +28,39 @@ final class PageFormWhileWaiting
      * Whether the page is still as it was sent. The badge beside the name knows what was typed. A choice from a list, a
      * tag taken away or a picture removed is not typed, so the form is compared with how it was last saved as well.
      */
-    private const string SENT_STATE = <<<'JS'
-        {
-            kept: null,
-            isChanged: false,
-            stopWatching: null,
-            init() {
-                this.keep()
-                this.stopWatching = $wire.$watch('data', () => this.compare())
-            },
-            destroy() {
-                this.stopWatching?.()
-            },
-            keep() {
-                this.kept = JSON.stringify($wire.__instance?.canonical?.data)
-                this.compare()
-            },
-            compare() {
-                this.isChanged = JSON.stringify($wire.data) !== this.kept
-            },
-            get isSent() {
-                const badge = document.querySelector('[data-page-editor-autosave]')
+    private const string SENT_STATE = <<<'JS_WRAP'
+    {
+        kept: null,
+        isChanged: false,
+        stopWatching: null,
+        init() {
+            this.keep()
+            this.stopWatching = $wire.$watch('data', () => this.compare())
+        },
+        destroy() {
+            this.stopWatching?.()
+        },
+        keep() {
+            this.kept = JSON.stringify($wire.__instance?.canonical?.data)
+            this.compare()
+        },
+        compare() {
+            this.isChanged = JSON.stringify($wire.data) !== this.kept
+        },
+        get isSent() {
+            const badge = document.querySelector('[data-page-editor-autosave]')
 
-                return ! (this.isChanged || (badge && Alpine.$data(badge).isNewer) || $wire.autosavedAt)
-            },
-        }
-        JS;
+            return ! (this.isChanged || (badge && Alpine.$data(badge).isNewer) || $wire.autosavedAt)
+        },
+    }
+    JS_WRAP;
 
     public static function register(): void
     {
         Views::composer('capell-admin::components.page-saving-line', self::leaveOutWhatTheBoxSays(...));
 
-        Action::configureUsing(static function (Action $action): void {
+        // By name, so that a command or a public page does not load the class.
+        ComponentManager::resolve()->configureUsing(Action::class, static function (Action $action): void {
             if (self::isSendForReview($action)) {
                 $action->view('capell-publishing-studio::actions.send-for-review');
             }

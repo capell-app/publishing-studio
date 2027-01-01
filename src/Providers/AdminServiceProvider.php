@@ -14,10 +14,12 @@ use Capell\Admin\Contracts\Dashboard\DashboardContentCountContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardPageLanguageMatcher;
 use Capell\Admin\Contracts\Dashboard\DashboardPublishingContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardWorkDataProvider;
+use Capell\Admin\Contracts\Dashboard\DraftsSentForReview;
 use Capell\Admin\Contracts\Dashboard\MyWorkQueueDataProvider;
 use Capell\Admin\Contracts\Dashboard\RecentlyPublishedDataProvider;
 use Capell\Admin\Contracts\Dashboard\SiteStatsDataProvider;
 use Capell\Admin\Contracts\DashboardSettingsContributor;
+use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Data\Dashboard\DashboardActivityItemData;
 use Capell\Admin\Data\Dashboard\DashboardPublicationItemData;
@@ -73,6 +75,7 @@ use Capell\PublishingStudio\Policies\PreviewLinkPolicy;
 use Capell\PublishingStudio\Policies\WorkspacePolicy;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\Support\Dashboard\ApprovalRequestsDataProvider;
+use Capell\PublishingStudio\Support\Dashboard\DraftsWaitingForReview;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardActivityContributor;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardApprovalsDataProvider;
@@ -85,11 +88,15 @@ use Capell\PublishingStudio\Support\Dashboard\WorkspaceDashboardWorkDataProvider
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceSiteStatsDataProvider;
+use Capell\PublishingStudio\Support\WaitingForReview;
+use Capell\PublishingStudio\Support\WaitingForReviewStatus;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Capell\PublishingStudio\WorkspacePeekPreviewActionContributor;
+use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Foundation\AliasLoader;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -200,6 +207,14 @@ class AdminServiceProvider extends ServiceProvider
             );
         }
 
+        $this->app->scoped(WaitingForReview::class);
+        $this->app->extend(PageTableStatusResolver::class, static fn (PageTableStatusResolver $statuses): PageTableStatusResolver => new WaitingForReviewStatus($statuses));
+
+        // Core without "Your work" for sent drafts still boots.
+        if (interface_exists(DraftsSentForReview::class)) {
+            $this->app->singleton(DraftsSentForReview::class, DraftsWaitingForReview::class);
+        }
+
         if (interface_exists(DashboardWorkDataProvider::class) && class_exists(DashboardSiteEvaluator::class)
             && class_exists(DashboardDeadline::class)) {
             $this->app->bind(
@@ -223,6 +238,11 @@ class AdminServiceProvider extends ServiceProvider
                 ? $this->app->make(WorkspaceMyWorkQueueDataProvider::class)
                 : $this->app->make(NullMyWorkQueueDataProvider::class),
         );
+
+        // Core's view of this list, up to 1.0.100 at least, names Carbon without its namespace. It failed with the first page in it.
+        if (! class_exists('Carbon')) {
+            AliasLoader::getInstance()->alias('Carbon', CarbonImmutable::class);
+        }
 
         $this->app->bind(
             RecentlyPublishedDataProvider::class,
@@ -358,6 +378,7 @@ class AdminServiceProvider extends ServiceProvider
         });
 
         Event::listen(PageSaved::class, $clearMergeHistoryCache);
+        Event::listen(WorkspaceStateChanged::class, $clearMergeHistoryCache);
         Page::created($clearMergeHistoryCache);
 
         return $this;

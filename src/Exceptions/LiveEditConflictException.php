@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Exceptions;
 use Capell\PublishingStudio\Actions\DescribeLiveEditConflictsAction;
 use Capell\PublishingStudio\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
+use Override;
 
 /**
  * Thrown when publishing would overwrite live rows that were edited outside
@@ -37,5 +38,11 @@ final class LiveEditConflictException extends StaleWorkspaceException
             'names' => implode(', ', DescribeLiveEditConflictsAction::run($conflicts, $differences)),
             'workspace' => $workspace->name,
         ]);
+    }
+
+    #[Override]
+    public function whyForPeople(): string
+    {
+        return $this->getMessage();
     }
 }

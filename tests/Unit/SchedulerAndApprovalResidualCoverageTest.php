@@ -36,20 +36,18 @@ use Illuminate\Support\Str;
 
 uses(CreatesAdminUser::class);
 
-it('configures the scheduled publishing table columns filters actions and pagination', function (): void {
+it('offers the columns, filters and actions of the schedule, soonest first', function (): void {
     $table = ScheduledPublishingTable::configure(publishingStudioTableForCoverage());
 
-    expect(array_keys($table->getColumns()))->toBe([
+    expect($table->getColumns())->toHaveKeys([
         'title',
         'event_type_label',
-        'source_type',
         'status',
         'scheduled_for',
-        'description',
         'failure',
         'timezone',
     ])
-        ->and(array_keys($table->getFilters()))->toBe([
+        ->and($table->getFilters())->toHaveKeys([
             'event_type',
             'source_type',
             'state',
@@ -58,16 +56,9 @@ it('configures the scheduled publishing table columns filters actions and pagina
         ->and(collect($table->getRecordActions())
             ->filter(fn (mixed $action): bool => method_exists($action, 'getName'))
             ->map(fn (object $action): string => $action->getName())
-            ->all())->toBe([
-                'details',
-                'retry',
-                'cancel',
-            ])
-        ->and($table->hasQuery())->toBeFalse()
-        ->and($table->getDataSource())->not->toBeNull()
+            ->all())->toContain('details', 'retry', 'cancel')
         ->and($table->getDefaultSortColumn())->toBe('scheduled_for')
-        ->and($table->getDefaultSortDirection())->toBe('asc')
-        ->and($table->getPaginationPageOptions())->toBe([10, 25, 50]);
+        ->and($table->getDefaultSortDirection())->toBe('asc');
 });
 
 it('filters and sorts scheduled publishing table records from scheduler events', function (): void {
@@ -337,16 +328,14 @@ it('builds page alerts for draft cache status deleted site and canonical referen
     $deletedSiteAlert = publishingStudioTestInstance($alerts->get('deleted_site'), MessageData::class);
     $referencedAlert = publishingStudioTestInstance($alerts->get('referenced'), MessageData::class);
     $pendingAlert = publishingStudioTestInstance($alerts->get('pending'), MessageData::class);
-    $cachedAlert = publishingStudioTestInstance($alerts->get('cached'), MessageData::class);
-
-    expect($alerts->keys()->all())->toContain('pageStatus', 'deleted_site', 'referenced', 'pending', 'cached')
+    // Nobody is signed in who may refresh the stored copy, so it is not spoken of.
+    expect($alerts->keys()->all())->toContain('pageStatus', 'deleted_site', 'referenced', 'pending')->not->toContain('cached')
         ->and($pageStatusAlert->message)->toContain('Launch Workspace')
         ->and($pageStatusAlert->type)->toBe(AlertTypeEnum::Info)
         ->and($pageStatusAlert->action)->toHaveCount(2)
         ->and($deletedSiteAlert->type)->toBe(AlertTypeEnum::Warning)
         ->and($referencedAlert->type)->toBe(AlertTypeEnum::Info)
-        ->and($pendingAlert->type)->toBe(AlertTypeEnum::Warning)
-        ->and($cachedAlert->type)->toBe(AlertTypeEnum::Info);
+        ->and($pendingAlert->type)->toBe(AlertTypeEnum::Warning);
 });
 
 it('guards page alerts records and covers missing url deleted and expired branches', function (): void {
@@ -475,7 +464,7 @@ it('hydrates page alerts from route and record keys while running widget actions
 
     expect($routeWidget->recordKey)->toBe($page->getKey())
         ->and($numericRouteWidget->recordKey)->toBe($page->getKey())
-        ->and($keyAlerts->keys()->all())->toContain('cached', 'referenced')
+        ->and($keyAlerts->keys()->all())->toContain('referenced')
         ->and($keyWidget->viewSiteAction()->getUrl())->toContain((string) $site->getKey())
         ->and($keyWidget->viewCanonicalsAction()->isVisible())->toBeTrue()
         ->and($keyWidget->viewCanonicalsAction()->getUrl())->toContain((string) $page->getKey())

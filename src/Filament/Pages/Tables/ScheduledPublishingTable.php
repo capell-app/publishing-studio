@@ -167,7 +167,7 @@ class ScheduledPublishingTable implements TableConfigurator
 
                         Notification::make()
                             ->title(__('capell-publishing-studio::scheduler.notifications.retry_failed'))
-                            ->body($event->last_failure_message)
+                            ->body(e($event->last_failure_message))
                             ->danger()
                             ->send();
                     }),

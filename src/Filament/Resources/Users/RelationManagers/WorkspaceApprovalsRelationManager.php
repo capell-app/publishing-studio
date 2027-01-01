@@ -27,10 +27,10 @@ class WorkspaceApprovalsRelationManager extends RelationManager
     {
         $morphKey = static::userMorphKey($user);
 
-        return WorkspaceApproval::query()
+        return static::ofVisibleDrafts(WorkspaceApproval::query()
             ->withoutGlobalScopes()
             ->where('actionable_type', $morphKey['type'])
-            ->where('actionable_id', $morphKey['id']);
+            ->where('actionable_id', $morphKey['id']));
     }
 
     #[Override]

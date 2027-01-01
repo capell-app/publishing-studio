@@ -15,6 +15,9 @@ return [
     'notifications' => [
         'in_another_workspace' => 'Diese Seite hat bereits Änderungen in einem anderen Arbeitsbereich',
         'in_another_workspace_body' => 'Sie liegen in „:workspace“, und eine Seite kann nur in einem Arbeitsbereich gleichzeitig sein. Speichern Sie dort, oder veröffentlichen oder verwerfen Sie diese Änderungen zuerst. Ihre Eingaben sind noch hier.',
+        'words_in_this_workspace' => 'In „:workspace“ gibt es schon eine andere Fassung dieser Seite',
+        'words_in_this_workspace_body' => 'Dieses Formular zeigt die Live-Seite und würde die Fassung im Arbeitsbereich überschreiben. Öffnen Sie diese Fassung und arbeiten Sie darin weiter. Ihre Eingaben sind noch hier.',
+        'open_in_workspace' => 'Im Arbeitsbereich öffnen',
         'approved' => 'Seite freigegeben. Veröffentlichen Sie sie, wenn Sie bereit sind.',
         'changes_requested' => 'Änderungen angefordert. Die Autorin oder der Autor sieht Ihre Notiz.',
         'not_allowed' => 'Sie können das mit dieser Seite nicht tun. Bitten Sie jemanden, der sie veröffentlichen darf.',

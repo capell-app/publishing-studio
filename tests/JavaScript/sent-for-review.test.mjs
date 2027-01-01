@@ -10,7 +10,7 @@ const source = readFileSync(
 
 /** The button as the page form draws it while a request waits, with the form the server sent. */
 function sentButton(data) {
-    const state = source.match(/<<<'JS'\n([\s\S]*?)\n\s+JS;/)?.[1]
+    const state = source.match(/<<<'(\w+)'\n([\s\S]*?)\n\s+\1;/)?.[2]
     assert.ok(state, 'The button has no state of its own')
 
     const watchers = []

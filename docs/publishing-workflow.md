@@ -40,9 +40,9 @@ Release Workspaces are the campaign-shaped form of the same workflow: editors gr
 
 ## Approvals
 
-Two switches in the settings of Publishing Studio decide what people see. Both are off on a new install, and with both off the admin shows nothing of the package but these settings.
+Two switches in the settings of Publishing Studio decide what people see. Both are off on a new install, and with both off the admin shows nothing of the package but these settings, and **Send for review** to somebody who may edit but not publish.
 
-- **Changes need approval** is there once for each site. Somebody who may edit but not publish a page or an article gets **Send for review** as the main button. **Save draft** is behind the arrow beside it.
+- **Changes need approval** is there once for each site. Somebody who may edit but not publish a page or an article gets **Send for review** as the main button, also while the switch is off. **Save draft** is behind the arrow beside it.
 - **Workspaces** lets people collect the changes to several pages and publish them together.
 
 An update keeps both on where the earlier switch, Workspaces and approvals, was on. Where it was off, approvals stay on only for a site with a page or an article that waits for review or was sent back.
@@ -51,9 +51,11 @@ An update keeps both on where the earlier switch, Workspaces and approvals, was 
 
 While it waits, the author's button is dim and says **Sent for review**. It is **Send for review** again as soon as something is changed, also a picture, a tag or a choice from a list. The box above the form has **See the live page**, and **Discard** for somebody who may not publish.
 
+**History** on the form lists the approvals above the versions: who sent it for review, who sent it back with which note, and who approved it, newest first. Publishing it, or giving it a date, is the approval. The list shows to everybody who may change the page, while **Changes need approval** is on for its site. Turned off, the list is hidden; turned on again, it is back. When an author changes what was approved for a date, the date is taken away and it is sent for review again. The entries are part of the activity log and go when that is cleared.
+
 The request ends when the draft is published or discarded, or when a page that was not live is published or gets a date, also from a workspace. When a copy from a workspace takes the place of the page, the request goes with it. A page in the bin keeps its request; one deleted for good loses it. A duplicate starts without one. Requests that wait stay in view after approvals are switched off.
 
-The server checks each step again: only somebody who may edit the page sends it, only somebody who may publish it on that site sends it back.
+The server checks each step again: only somebody who may edit the page sends it, only somebody who may publish it on that site sends it back. Publishing checks that the page is still the one you opened. When somebody else changed it after it was sent, the box above the form names them.
 
 ### Copies made before
 

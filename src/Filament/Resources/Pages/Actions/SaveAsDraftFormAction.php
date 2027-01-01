@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Filament\Resources\Pages\Actions;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\CreatePageDraftWorkspaceAction;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Http\Livewire\WorkspacePageDraftHandler;
 use Capell\PublishingStudio\Models\Workspace;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
@@ -14,7 +15,7 @@ use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Utilities\Get;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
 use Override;
 
@@ -31,21 +32,18 @@ class SaveAsDraftFormAction extends Action
             ->icon('heroicon-o-document-text')
             ->color('gray')
             ->modalHeading(__('capell-admin::button.save_as_draft_modal_heading'))
-            ->modalDescription(fn (): string => (string) ($this->isForPage() ? __('capell-admin::message.save_as_draft_description') : __('capell-publishing-studio::workspace.pages_only_here')))
+            ->modalDescription(__('capell-admin::message.save_as_draft_description'))
             ->modalSubmitActionLabel(__('capell-admin::button.save_as_draft_modal_submit'))
-            ->modalSubmitAction(fn (Action $action): Action|false => $this->isForPage() ? $action : false)
-            ->modalCancelActionLabel(fn (): ?string => $this->isForPage() ? null : (string) __('capell-publishing-studio::workspace.revisions.close'))
             // While its window is open it stays, so that somebody who lost the right meanwhile is told, not ignored.
-            ->visible(fn (): bool => $this->isEditingLiveRecord() && ($this->isWindowOpen() || $this->mayWorkInWorkspaces()))
+            ->visible(fn (): bool => $this->editedPage() instanceof Page && ($this->isWindowOpen() || $this->locationOptions() !== []))
             ->beforeFormFilled(fn () => $this->refuseWithoutRight())
-            ->beforeFormValidated(fn () => $this->refuseWithoutRight())
-            ->schema(fn (): array => $this->isForPage() ? $this->formSchema() : [])
-            ->fillForm(fn (): array => $this->isForPage() ? $this->defaults() : [])
+            ->beforeFormValidated(function (): void {
+                $this->refuseWhenHeldMeanwhile();
+                $this->refuseWithoutRight();
+            })
+            ->schema(fn (): array => $this->formSchema())
+            ->fillForm(fn (): array => $this->defaults())
             ->action(function (array $data): void {
-                if (! $this->isForPage()) {
-                    return;
-                }
-
                 $livewire = $this->getLivewire();
 
                 if (is_object($livewire) && method_exists($livewire, 'saveAsDraftWithLocation')) {
@@ -80,7 +78,8 @@ class SaveAsDraftFormAction extends Action
     /** @return array<string, string> */
     private function locationOptions(): array
     {
-        $options = $this->mayStartWorkspace() ? ['new' => __('capell-admin::message.save_as_draft_option_new')] : [];
+        // A page can be changed in one workspace at a time, so one that waits already is saved to that one alone.
+        $options = $this->holderId() === null && $this->mayStartWorkspace() ? ['new' => __('capell-admin::message.save_as_draft_option_new')] : [];
 
         if ($this->workspaceOptions() !== []) {
             $options['other'] = __('capell-admin::message.save_as_draft_option_other');
@@ -92,8 +91,11 @@ class SaveAsDraftFormAction extends Action
     /** @return array<int|string, string> */
     private function workspaceOptions(): array
     {
+        $holderId = $this->holderId();
+
         return Workspace::query()
             ->where('status', WorkspaceStatusEnum::Open)
+            ->when($holderId !== null, static fn (Builder $query): Builder => $query->whereKey($holderId))
             ->get()
             ->filter(fn (Workspace $workspace): bool => auth()->user()?->can('update', $workspace) === true)
             ->pluck('name', 'id')
@@ -146,24 +148,32 @@ class SaveAsDraftFormAction extends Action
         return is_array($mounted) && in_array($this->getName(), array_column($mounted, 'name'), true);
     }
 
-    /** Articles and events have the same editor, but only a page can be put in a workspace from it. On the others the window says so. */
-    private function isForPage(): bool
+    /** The workspace that the page waits in already, if any. */
+    private function holderId(): ?int
     {
-        return $this->editedRecord() instanceof Page;
+        $page = $this->editedPage();
+
+        return $page instanceof Page ? resolve(WorkspacePageDraftHandler::class)->workspaceHolding($page) : null;
     }
 
-    private function isEditingLiveRecord(): bool
+    /** Somebody else can have put the page in a workspace while the window was open. Then that workspace is named. */
+    private function refuseWhenHeldMeanwhile(): void
     {
-        $record = $this->editedRecord();
+        $page = $this->editedPage();
+        $chosen = $this->getRawData();
+        $target = ($chosen['location'] ?? null) === 'other' ? Workspace::query()->find($chosen['workspace_id'] ?? null) : new Workspace;
 
-        return $record instanceof Model && (int) $record->getAttribute('workspace_id') === 0;
+        if ($page instanceof Page && $target instanceof Workspace) {
+            resolve(WorkspacePageDraftHandler::class)->refuseWhenHeldElsewhere($page, $target);
+        }
     }
 
-    private function editedRecord(): ?Model
+    /** The live page in the editor. Articles and events have the same editor, but cannot wait in a workspace, so they get no entry. */
+    private function editedPage(): ?Page
     {
         $livewire = $this->getLivewire();
         $record = is_object($livewire) && method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null;
 
-        return $record instanceof Model ? $record : null;
+        return $record instanceof Page && (int) $record->getAttribute('workspace_id') === 0 ? $record : null;
     }
 }

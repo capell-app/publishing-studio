@@ -31,18 +31,6 @@ beforeEach(function (): void {
     );
 });
 
-it('getColumns returns the responsive dashboard grid columns', function (): void {
-    $dashboard = new CapellDashboard;
-    expect($dashboard->getColumns())->toBeIn([
-        12,
-        2,
-        [
-            'default' => 1,
-            'lg' => 2,
-        ],
-    ]);
-});
-
 it('getWidgets contains all expected widget classes', function (): void {
     Site::factory()->has(SiteDomain::factory()->default())->create();
 

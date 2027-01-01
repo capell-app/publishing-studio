@@ -17,19 +17,35 @@ use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\Publisher;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\Notification;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     InstallWorkspaceRolesAction::run();
+    $this->site = Site::factory()->create();
 });
+
+function holdsWorkspaceRole(User $person, Site $site, string $role): void
+{
+    resolve(UserAccess::class)->assignOnSite($person, $site, Role::findByName($role));
+}
+
+/** A workspace with a page of this site in it. */
+function workspaceOnSite(Site $site, WorkspaceStatusEnum $status = WorkspaceStatusEnum::Open): Workspace
+{
+    $workspace = Workspace::factory()->create(['status' => $status]);
+    Page::factory()->site($site)->createOne(['workspace_id' => $workspace->getKey()]);
+
+    return $workspace;
+}
 
 it('sends no workspace notifications while Publishing Studio is disabled, and resumes once re-enabled', function (): void {
     Notification::fake();
     $actor = User::factory()->create();
     $reviewer = User::factory()->create();
-    $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    holdsWorkspaceRole($reviewer, $this->site, InstallWorkspaceRolesAction::ROLE_REVIEWER);
 
     $event = new WorkspaceStateChanged(
-        Workspace::factory()->open()->create(),
+        workspaceOnSite($this->site),
         WorkspaceStatusEnum::Open,
         WorkspaceStatusEnum::InReview,
         WorkspaceTransitionEnum::Submitted->value,
@@ -52,15 +68,15 @@ it('notifies reviewer and release manager on Submitted transition, excluding the
     Notification::fake();
 
     $actor = User::factory()->create();
-    $actor->assignRole(InstallWorkspaceRolesAction::ROLE_EDITOR);
+    holdsWorkspaceRole($actor, $this->site, InstallWorkspaceRolesAction::ROLE_EDITOR);
 
     $reviewer = User::factory()->create();
-    $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    holdsWorkspaceRole($reviewer, $this->site, InstallWorkspaceRolesAction::ROLE_REVIEWER);
 
     $releaseManager = User::factory()->create();
-    $releaseManager->assignRole(InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER);
+    holdsWorkspaceRole($releaseManager, $this->site, InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER);
 
-    $workspace = Workspace::factory()->open()->create();
+    $workspace = workspaceOnSite($this->site);
 
     (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged(
         $workspace,
@@ -82,9 +98,9 @@ it('does nothing when notifications are disabled via config', function (): void 
     config()->set('capell.publishing-studio.notifications.enabled', false);
 
     $reviewer = User::factory()->create();
-    $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    holdsWorkspaceRole($reviewer, $this->site, InstallWorkspaceRolesAction::ROLE_REVIEWER);
 
-    $workspace = Workspace::factory()->open()->create();
+    $workspace = workspaceOnSite($this->site);
 
     (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged(
         $workspace,
@@ -100,10 +116,10 @@ it('deduplicates users who carry more than one recipient role', function (): voi
     Notification::fake();
 
     $multiRole = User::factory()->create();
-    $multiRole->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
-    $multiRole->assignRole(InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER);
+    holdsWorkspaceRole($multiRole, $this->site, InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    holdsWorkspaceRole($multiRole, $this->site, InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER);
 
-    $workspace = Workspace::factory()->open()->create();
+    $workspace = workspaceOnSite($this->site);
 
     (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged(
         $workspace,
@@ -119,15 +135,15 @@ it('routes Published transition to editors, reviewers and release managers', fun
     Notification::fake();
 
     $editor = User::factory()->create();
-    $editor->assignRole(InstallWorkspaceRolesAction::ROLE_EDITOR);
+    holdsWorkspaceRole($editor, $this->site, InstallWorkspaceRolesAction::ROLE_EDITOR);
 
     $reviewer = User::factory()->create();
-    $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    holdsWorkspaceRole($reviewer, $this->site, InstallWorkspaceRolesAction::ROLE_REVIEWER);
 
     $releaseManager = User::factory()->create();
-    $releaseManager->assignRole(InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER);
+    holdsWorkspaceRole($releaseManager, $this->site, InstallWorkspaceRolesAction::ROLE_RELEASE_MANAGER);
 
-    $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Published]);
+    $workspace = workspaceOnSite($this->site, WorkspaceStatusEnum::Published);
 
     (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged(
         $workspace,
@@ -145,12 +161,12 @@ it('routes Rejected transition only to editors', function (): void {
     Notification::fake();
 
     $editor = User::factory()->create();
-    $editor->assignRole(InstallWorkspaceRolesAction::ROLE_EDITOR);
+    holdsWorkspaceRole($editor, $this->site, InstallWorkspaceRolesAction::ROLE_EDITOR);
 
     $reviewer = User::factory()->create();
-    $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    holdsWorkspaceRole($reviewer, $this->site, InstallWorkspaceRolesAction::ROLE_REVIEWER);
 
-    $workspace = Workspace::factory()->open()->create();
+    $workspace = workspaceOnSite($this->site);
 
     (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged(
         $workspace,
@@ -166,7 +182,7 @@ it('routes Rejected transition only to editors', function (): void {
 it('sends nothing when the transition has no recipient roles configured', function (): void {
     Notification::fake();
 
-    $workspace = Workspace::factory()->open()->create();
+    $workspace = workspaceOnSite($this->site);
 
     (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged(
         $workspace,
@@ -287,6 +303,53 @@ it("tells nobody in an application's own panel about a workspace of a site they 
     Notification::assertNotSentTo([$editor, $elsewhere, $authorHere], WorkspaceStateNotification::class);
 });
 
+it("tells nobody in Capell's own admin about a workspace of a site they do not work on", function (WorkspaceTransitionEnum $transition, bool $pagesHaveLeft): void {
+    Notification::fake();
+    [$here, $elsewhere] = Site::factory()->count(2)->create()->all();
+    [$reviewerHere, $reviewerElsewhere, $authorHere] = User::factory()->count(3)->create();
+    holdsWorkspaceRole($reviewerHere, $here, InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    holdsWorkspaceRole($reviewerElsewhere, $elsewhere, InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    // Somebody who reviews there and only has another role here does not review here.
+    holdsWorkspaceRole($authorHere, $elsewhere, InstallWorkspaceRolesAction::ROLE_REVIEWER);
+    resolve(UserAccess::class)->assignOnSite($authorHere, $here, Role::findOrCreate('author'));
+
+    $workspace = $pagesHaveLeft ? Workspace::factory()->open()->create() : workspaceOnSite($here);
+
+    (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged(
+        $workspace,
+        WorkspaceStatusEnum::Open,
+        WorkspaceStatusEnum::InReview,
+        $transition->value,
+        notes: 'A private note',
+        siteIds: $pagesHaveLeft ? [(int) $here->getKey()] : null,
+    ));
+
+    Notification::assertSentTo($reviewerHere, WorkspaceStateNotification::class);
+    Notification::assertNotSentTo([$reviewerElsewhere, $authorHere], WorkspaceStateNotification::class);
+})->with([
+    'sent for review' => [WorkspaceTransitionEnum::Submitted, false],
+    'published' => [WorkspaceTransitionEnum::Published, true],
+]);
+
+it('tells only people who may open it about a workspace that has no page yet', function (): void {
+    Notification::fake();
+    [$maker, $reviewer] = User::factory()->count(2)->create();
+    holdsWorkspaceRole($maker, $this->site, InstallWorkspaceRolesAction::ROLE_EDITOR);
+    holdsWorkspaceRole($reviewer, $this->site, InstallWorkspaceRolesAction::ROLE_EDITOR);
+    $workspace = Workspace::factory()->open()->create(['created_by' => $maker->getKey()]);
+
+    (new SendWorkspaceStateNotification)->handle(new WorkspaceStateChanged(
+        $workspace,
+        WorkspaceStatusEnum::InReview,
+        WorkspaceStatusEnum::Open,
+        WorkspaceTransitionEnum::ChangesRequested->value,
+        notes: 'A private note',
+    ));
+
+    Notification::assertSentTo($maker, WorkspaceStateNotification::class);
+    Notification::assertNotSentTo($reviewer, WorkspaceStateNotification::class);
+});
+
 it('tells the people of the site when its pages are published, and nobody of another site', function (): void {
     config(['capell.install.mode' => 'embedded']);
     [$first, $second] = Site::factory()->count(2)->create()->all();
@@ -319,4 +382,26 @@ it('tells the people of the site when its pages are published, and nobody of ano
     $publish($first, $second);
     Notification::assertSentTo($everywhere, WorkspaceStateNotification::class);
     Notification::assertNotSentTo([$editor, $author, $elsewhere, $bystander], WorkspaceStateNotification::class);
+});
+
+it('shows a workspace name, a person and a review note in the mail as they were typed', function (): void {
+    $author = User::factory()->create(['name' => 'Ada [Sales](https://example.test/person)']);
+    $workspace = Workspace::factory()->open()->create(['name' => 'Draft: [2027] *Prices* [list](https://example.test/name)']);
+    $mail = new WorkspaceStateNotification(
+        $workspace,
+        WorkspaceTransitionEnum::Submitted->value,
+        $author,
+        "See [the brief](https://example.test/note) & <b>reply</b>\n# today",
+    )->toMail(new stdClass);
+
+    $html = (string) $mail->render();
+    $words = preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5)) ?? '';
+
+    expect($html)->not->toContain('href="https://example.test/')
+        ->and($words)->toContain(
+            'Ada [Sales](https://example.test/person)',
+            'Draft: [2027] *Prices* [list](https://example.test/name)',
+            'See [the brief](https://example.test/note) & <b>reply</b>',
+            '# today',
+        );
 });

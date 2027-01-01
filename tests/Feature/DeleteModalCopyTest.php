@@ -22,7 +22,7 @@ uses(CreatesAdminUser::class);
 it('renders translated delete consequences in the real admin surface', function (string $page, Closure $makeRecord, string $mode, string $actionName, string $translation, bool $force): void {
     test()->actingAsAdmin();
     $heading = __($translation . '.heading');
-    $description = __($translation . '.description');
+    $description = __($translation . '.description', ['days' => Workspace::DAYS_TO_RESTORE]);
 
     expect($heading)->toBeString()->not->toBeEmpty()->not->toBe($translation . '.heading')
         ->and($description)->toBeString()->not->toBeEmpty()->not->toBe($translation . '.description');

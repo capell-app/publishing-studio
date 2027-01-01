@@ -54,8 +54,10 @@ it('promotes only truthful live Publishing Studio evidence', function (): void {
         'stale-drafts',
         'activity-history',
         'rollback-restore',
+        'publishing-studio-close-up',
     ])
         ->and($marketplacePaths)->toBe([
+            'docs/screenshots/publishing-studio-close-up.webp',
             'docs/assets/marketplace/extension-card.jpg',
             'docs/screenshots/editor-responsibility.png',
             'docs/screenshots/editorial-timeline-dashboard.png',

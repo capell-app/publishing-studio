@@ -4,18 +4,25 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Models;
 
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Core\Concerns\HasCapellTable;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\Publishing\PageReviewGuard;
+use Capell\PublishingStudio\Actions\Approvals\TellSenderPublishedAction;
+use Capell\PublishingStudio\Support\ApprovalHistory;
 use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\Auth;
 use Override;
 
 /**
@@ -38,6 +45,9 @@ use Override;
 final class ApprovalRequest extends Model
 {
     use HasCapellTable;
+
+    /** @use HasFactory<Factory<static>> */
+    use HasFactory;
 
     protected $table = 'publishing_approval_requests';
 
@@ -73,7 +83,14 @@ final class ApprovalRequest extends Model
         $before->setRawAttributes($record->getRawOriginal(), true);
 
         if ((self::isPublished($record) || self::isPublished($before)) && self::isReady()) {
-            self::about($record)->whereNull('page_draft_id')->delete();
+            $request = self::about($record)->whereNull('page_draft_id')->first();
+
+            if ($request instanceof self && self::isPublished($record) && ! self::isPublished($before)) {
+                ApprovalHistory::approved($record, $request, Auth::user());
+                TellSenderPublishedAction::run($record, $request);
+            }
+
+            $request?->delete();
         }
     }
 
@@ -91,6 +108,17 @@ final class ApprovalRequest extends Model
         if (self::isReady()) {
             self::about($record)->delete();
         }
+    }
+
+    /** Whether visitors see it, or will from a date on. */
+    public static function isPublished(Model $record): bool
+    {
+        // A copy that is brought back is still in the bin here. Its dates say what visitors are about to see.
+        $copy = clone $record;
+        $copy->setAttribute('deleted_at', null);
+
+        return $copy instanceof Publishable
+            && in_array($copy->publishVisibilityState(), [PublishVisibilityStateEnum::published, PublishVisibilityStateEnum::scheduled], true);
     }
 
     /** Whether it is still about something: a draft nobody published, or a page visitors do not see. */
@@ -114,6 +142,30 @@ final class ApprovalRequest extends Model
         $id = $person?->getAuthIdentifier();
 
         return (is_int($id) || is_string($id)) && $this->requested_by !== null && (string) $this->requested_by === (string) $id;
+    }
+
+    /**
+     * Whoever else changed it after it was sent. A page visitors do not see is changed itself, or in a draft beside it.
+     * Nobody when it was the sender, or the person who looks at it now.
+     */
+    public function changedSinceBy(Model $record, ?Authenticatable $viewer): ?Authenticatable
+    {
+        $known = array_map(strval(...), array_filter([$this->requested_by, $viewer?->getAuthIdentifier()], is_scalar(...)));
+        $isKnown = static fn (mixed $id): bool => ! is_int($id) && ! is_string($id) || in_array((string) $id, $known, true);
+        $draft = $this->draft ?? PageDraft::of($record);
+
+        if ($draft instanceof PageDraft && $draft->saved_at->isAfter($this->requested_at) && ! $isKnown($draft->saved_by)) {
+            return $draft->savedBy;
+        }
+
+        if ($this->page_draft_id !== null) {
+            return null;
+        }
+
+        $version = RecordSaves::versionsOf($record)->where('created_at', '>', $this->requested_at)->orderByDesc('aggregate_version')->value('meta_data');
+        $editor = is_string($version) ? data_get(json_decode($version, true), CapellAggregateRoot::META_ACTOR_ID) : null;
+
+        return $isKnown($editor) || ! is_scalar($editor) ? null : Auth::getProvider()->retrieveById($editor);
     }
 
     /** @return BelongsTo<PageDraft, $this> */
@@ -145,16 +197,6 @@ final class ApprovalRequest extends Model
     private static function about(Model $record): Builder
     {
         return self::query()->where('record_type', $record->getMorphClass())->where('record_id', $record->getKey());
-    }
-
-    private static function isPublished(Model $record): bool
-    {
-        // A copy that is brought back is still in the bin here. Its dates say what visitors are about to see.
-        $copy = clone $record;
-        $copy->setAttribute('deleted_at', null);
-
-        return $copy instanceof Publishable
-            && in_array($copy->publishVisibilityState(), [PublishVisibilityStateEnum::published, PublishVisibilityStateEnum::scheduled], true);
     }
 
     /** @return class-string<Model> */

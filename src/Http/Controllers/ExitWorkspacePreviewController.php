@@ -36,6 +36,11 @@ class ExitWorkspacePreviewController
         $query = parse_url($target, PHP_URL_QUERY);
         $fragment = parse_url($target, PHP_URL_FRAGMENT);
 
+        // Leaving a preview stays on the site: a browser reads a path that begins with two slashes as a host.
+        if (is_string($path) && (str_starts_with($path, '//') || str_contains($path, '\\'))) {
+            return '/';
+        }
+
         return (is_string($path) && $path !== '' ? $path : '/')
             . (is_string($query) ? '?' . $query : '')
             . (is_string($fragment) ? '#' . $fragment : '');

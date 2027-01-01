@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions\Dashboard;
 
-use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\Dashboard\LivePages;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -65,13 +65,14 @@ final class BuildWorkspaceActivityAction
      */
     private function buildRecentMerges(Authenticatable $user, int $mergesLimit): array
     {
-        $publishingStudio = $this->visibleWorkspaces($user)
+        $publishingStudio = WorkspaceAccess::scopePublishedVisibleTo(Workspace::query()->withoutGlobalScopes(), $user)
             ->where('status', WorkspaceStatusEnum::Published->value)
             ->whereNotNull('published_at')
             ->latest('published_at')
             ->limit($mergesLimit)
             ->get();
 
+        $pageCounts = LivePages::countByWorkspace(array_values($publishingStudio->map(static fn (Workspace $workspace): int => $workspace->id)->all()));
         $result = [];
 
         foreach ($publishingStudio as $workspace) {
@@ -98,16 +99,11 @@ final class BuildWorkspaceActivityAction
                 }
             }
 
-            $pageCount = Page::query()->withoutGlobalScopes()
-                ->where('workspace_id', $workspace->id)
-                ->whereIn('workspace_id', $this->visibleWorkspaces($user)->select('id'))
-                ->count();
-
             $result[] = new WorkspaceMergeData(
                 workspaceId: $workspace->id,
                 name: $workspace->name,
                 actorName: $actorName,
-                pageCount: $pageCount,
+                pageCount: $pageCounts[$workspace->id] ?? 0,
                 durationOpenHours: $durationOpenHours,
                 publishedAt: $publishedAt !== null ? $publishedAt->toIso8601String() : '',
             );

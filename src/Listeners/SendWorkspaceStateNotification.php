@@ -17,6 +17,7 @@ use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Role;
@@ -106,7 +107,7 @@ class SendWorkspaceStateNotification
         $users = [];
         $actorKey = $event->actor?->getAuthIdentifier();
 
-        foreach (InstallMode::isEmbedded() ? $this->capellPeopleOf($event, $roleNames) : $this->holdersOf($roleNames) as $user) {
+        foreach (InstallMode::isEmbedded() ? $this->capellPeopleOf($event, $roleNames) : $this->holdersOnItsSites($event, $roleNames) as $user) {
             if (! $user instanceof Authenticatable) {
                 continue;
             }
@@ -132,18 +133,51 @@ class SendWorkspaceStateNotification
      */
     private function capellPeopleOf(WorkspaceStateChanged $event, array $roleNames): iterable
     {
-        $left = $event->siteIds ?? [];
-        $siteIds = $left === [] ? $event->workspace->pageSiteIds() : $left;
-        $siteId = count($siteIds) === 1 ? $siteIds[0] : null;
+        $siteIds = $this->siteIdsOf($event);
 
-        return CapellPeople::holding($this->capellRoles($roleNames), $siteId)
-            ->reject(static fn (Model $person): bool => ! $person instanceof Authenticatable || ! PermissionTeamContext::run(
-                $siteId,
-                static fn (): bool => $left === []
-                    ? WorkspaceAccess::actorCanUseWorkspace($person, $event->workspace)
-                    : WorkspaceAccess::actorWorksOnEvery($person, $left),
-                $person,
-            ));
+        return CapellPeople::holding($this->capellRoles($roleNames), count($siteIds) === 1 ? $siteIds[0] : null)
+            ->filter(fn (Model $person): bool => $this->mayOpen($person, $event, $siteIds));
+    }
+
+    /**
+     * The same in Capell's own admin: a role on another site does not make somebody a reviewer of this one.
+     *
+     * @param  array<int, string>  $roleNames
+     * @return iterable<Model>
+     */
+    private function holdersOnItsSites(WorkspaceStateChanged $event, array $roleNames): iterable
+    {
+        $siteIds = $this->siteIdsOf($event);
+
+        foreach ($this->holdersOf($roleNames, $siteIds) as $person) {
+            if ($this->mayOpen($person, $event, $siteIds)) {
+                yield $person;
+            }
+        }
+    }
+
+    /** @return list<int> */
+    private function siteIdsOf(WorkspaceStateChanged $event): array
+    {
+        $left = $event->siteIds ?? [];
+
+        return $left === [] ? $event->workspace->pageSiteIds() : $left;
+    }
+
+    /** @param  list<int>  $siteIds */
+    private function mayOpen(Model $person, WorkspaceStateChanged $event, array $siteIds): bool
+    {
+        if (! $person instanceof Authenticatable) {
+            return false;
+        }
+
+        return PermissionTeamContext::run(
+            count($siteIds) === 1 ? $siteIds[0] : null,
+            static fn (): bool => ($event->siteIds ?? []) === []
+                ? WorkspaceAccess::actorCanUseWorkspace($person, $event->workspace)
+                : WorkspaceAccess::actorWorksOnEvery($person, $siteIds),
+            $person,
+        );
     }
 
     /**
@@ -163,10 +197,13 @@ class SendWorkspaceStateNotification
     }
 
     /**
+     * People who hold one of the roles on each of these sites, or for every site.
+     *
      * @param  array<int, string>  $roleNames
+     * @param  list<int>  $siteIds
      * @return iterable<Model>
      */
-    private function holdersOf(array $roleNames): iterable
+    private function holdersOf(array $roleNames, array $siteIds): iterable
     {
         $userModel = $this->resolveUserModel();
 
@@ -193,7 +230,10 @@ class SendWorkspaceStateNotification
         $userIds = DB::table($tableName)
             ->whereIn($permissionRegistrar->pivotRole, $roles->pluck($roles->first()->getKeyName())->all())
             ->whereIn('model_type', $this->userMorphTypes($userModel))
-            ->pluck($modelMorphKey)
+            ->get([$modelMorphKey . ' as person', $permissionRegistrar->teamsKey . ' as site'])
+            ->groupBy('person')
+            ->filter(static fn (Collection $held): bool => $held->whereNull('site')->isNotEmpty() || collect($siteIds)->every(static fn (int $siteId): bool => $held->contains('site', $siteId)))
+            ->keys()
             ->all();
 
         if ($userIds === []) {

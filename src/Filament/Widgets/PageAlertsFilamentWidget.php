@@ -69,7 +69,7 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
                     return;
                 }
 
-                ClearAuthorisedPageCacheJob::dispatch($actor, $record);
+                dispatch(new ClearAuthorisedPageCacheJob($actor, $record));
 
                 Notification::make()
                     ->title(__('capell-publishing-studio::workspace.cache_clear_queued'))
@@ -122,7 +122,7 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
         return CachedModelUrl::query()
             ->where('cacheable_type', $page->getMorphClass())
             ->where('cacheable_id', $page->getKey())
-            ->latest('cached_at')
+            ->oldest('cached_at')
             ->first();
     }
 
@@ -202,7 +202,7 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
                 $alerts->put('expired', new MessageData(
                     message: __('capell-admin::message.resource_expired', [
                         'date' => $record->visible_until?->diffForHumans(),
-                        'name' => strtolower(__('capell-admin::generic.page')),
+                        'name' => app()->getLocale() === 'de' ? __('capell-admin::generic.page') : strtolower(__('capell-admin::generic.page')),
                     ]),
                     type: AlertTypeEnum::Warning,
                     icon: 'heroicon-o-clock',
@@ -211,12 +211,9 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
         }
 
         $cachedPage = static::getCachedPage($record);
-        if ($cachedPage instanceof CachedModelUrl) {
+        if ($cachedPage instanceof CachedModelUrl && $this->showsSomethingOlder($cachedPage, $record) && $this->canClearPageCache()) {
             $alerts->put('cached', new MessageData(
-                message: __(
-                    'capell-admin::message.page_cached_warning',
-                    ['diff_time' => $cachedPage->cached_at?->diffForHumans()],
-                ),
+                message: __('capell-publishing-studio::approvals.visitors_see_older'),
                 type: AlertTypeEnum::Info,
                 icon: 'heroicon-o-check-badge',
                 action: $this->clearCacheAction(),
@@ -263,6 +260,15 @@ class PageAlertsFilamentWidget extends ResourceAlertsFilamentWidget
             && class_exists(CachedModelUrl::class)
             && class_exists(ClearAuthorisedPageCacheJob::class)
             && class_exists(HtmlCacheAuthorization::class);
+    }
+
+    /** Whether the stored copy was made before the page or its words last changed. A draft beside the page changes neither. */
+    private function showsSomethingOlder(CachedModelUrl $stored, Page $page): bool
+    {
+        $words = PageReviewGuard::runInRecordContext($page, static fn (): mixed => $page->translations()->max('updated_at'));
+        $changed = max($page->updated_at?->toDateTimeString() ?? '', is_string($words) ? $words : '');
+
+        return $stored->cached_at !== null && $stored->cached_at->toDateTimeString() < $changed;
     }
 
     /**

@@ -12,6 +12,13 @@ use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Actions\Dashboard\BuildContentHealthAction;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+
+uses(CreatesAdminUser::class);
+
+beforeEach(function (): void {
+    $this->actingAsAdmin();
+});
 
 it('binds workspace content health to the admin dashboard content health provider contract', function (): void {
     expect(app()->get(ContentHealthDataProvider::class))
@@ -19,10 +26,8 @@ it('binds workspace content health to the admin dashboard content health provide
 });
 
 it('counts pages with missing meta description', function (): void {
-    $workspace = Workspace::factory()->published()->create();
-
     // 3 pages with empty/missing meta description
-    $missingPages = Page::factory()->count(3)->create(['workspace_id' => $workspace->id]);
+    $missingPages = Page::factory()->count(3)->create(['visible_from' => now()->subYear()]);
     foreach ($missingPages as $page) {
         Translation::factory()->create([
             'translatable_type' => TranslatableType::Page->value,
@@ -32,7 +37,7 @@ it('counts pages with missing meta description', function (): void {
     }
 
     // 2 pages with populated meta description
-    $populatedPages = Page::factory()->count(2)->create(['workspace_id' => $workspace->id]);
+    $populatedPages = Page::factory()->count(2)->create(['visible_from' => now()->subYear()]);
     foreach ($populatedPages as $page) {
         Translation::factory()->create([
             'translatable_type' => TranslatableType::Page->value,
@@ -50,27 +55,28 @@ it('counts pages with missing meta description', function (): void {
 });
 
 it('counts all pages sharing a duplicate title within the same site', function (): void {
+    $language = Language::factory()->create();
     $siteA = Site::factory()->withTranslations()->create();
     $siteB = Site::factory()->withTranslations()->create();
 
-    $workspace = Workspace::factory()->published()->create();
-
     // 3 pages titled "About" in site A — all 3 are duplicates
-    $pagesA = Page::factory()->count(3)->site($siteA)->create(['workspace_id' => $workspace->id]);
+    $pagesA = Page::factory()->count(3)->site($siteA)->create(['visible_from' => now()->subYear()]);
     foreach ($pagesA as $page) {
-        Translation::factory()->create([
+        Translation::factory()->slug('about-' . $page->id)->create([
             'translatable_type' => TranslatableType::Page->value,
             'translatable_id' => $page->id,
             'title' => 'About',
+            'language_id' => $language->id,
         ]);
     }
 
     // 1 page titled "About" in site B — unique within that site, not a duplicate
-    $pageB = Page::factory()->site($siteB)->create(['workspace_id' => $workspace->id]);
-    Translation::factory()->create([
+    $pageB = Page::factory()->site($siteB)->create(['visible_from' => now()->subYear()]);
+    Translation::factory()->slug('about-' . $pageB->id)->create([
         'translatable_type' => TranslatableType::Page->value,
         'translatable_id' => $pageB->id,
         'title' => 'About',
+        'language_id' => $language->id,
     ]);
 
     $result = BuildContentHealthAction::run();
@@ -83,24 +89,25 @@ it('counts all pages sharing a duplicate title within the same site', function (
 });
 
 it('only counts duplicates within the same site', function (): void {
+    $language = Language::factory()->create();
     $siteA = Site::factory()->withTranslations()->create();
     $siteB = Site::factory()->withTranslations()->create();
 
-    $workspace = Workspace::factory()->published()->create();
-
     // 1 page "About" in each site — not duplicates of each other
-    $pageA = Page::factory()->site($siteA)->create(['workspace_id' => $workspace->id]);
-    Translation::factory()->create([
+    $pageA = Page::factory()->site($siteA)->create(['visible_from' => now()->subYear()]);
+    Translation::factory()->slug('about-' . $pageA->id)->create([
         'translatable_type' => TranslatableType::Page->value,
         'translatable_id' => $pageA->id,
         'title' => 'About',
+        'language_id' => $language->id,
     ]);
 
-    $pageB = Page::factory()->site($siteB)->create(['workspace_id' => $workspace->id]);
-    Translation::factory()->create([
+    $pageB = Page::factory()->site($siteB)->create(['visible_from' => now()->subYear()]);
+    Translation::factory()->slug('about-' . $pageB->id)->create([
         'translatable_type' => TranslatableType::Page->value,
         'translatable_id' => $pageB->id,
         'title' => 'About',
+        'language_id' => $language->id,
     ]);
 
     $result = BuildContentHealthAction::run();
@@ -112,17 +119,15 @@ it('only counts duplicates within the same site', function (): void {
 });
 
 it('counts stale pages older than the threshold', function (): void {
-    $workspace = Workspace::factory()->published()->create();
-
     // 2 pages updated 100 days ago — stale
     Page::factory()->count(2)->create([
-        'workspace_id' => $workspace->id,
+        'visible_from' => now()->subYear(),
         'updated_at' => now()->subDays(100),
     ]);
 
     // 1 page updated 30 days ago — not stale
     Page::factory()->create([
-        'workspace_id' => $workspace->id,
+        'visible_from' => now()->subYear(),
         'updated_at' => now()->subDays(30),
     ]);
 
@@ -160,11 +165,9 @@ it('filters by site when provided', function (): void {
     $siteA = Site::factory()->withTranslations()->create();
     $siteB = Site::factory()->withTranslations()->create();
 
-    $workspace = Workspace::factory()->published()->create();
-
     // Page in site A with missing meta
     $pageA = Page::factory()->site($siteA)->create([
-        'workspace_id' => $workspace->id,
+        'visible_from' => now()->subYear(),
         'updated_at' => now()->subDays(100),
     ]);
     Translation::factory()->create([
@@ -175,7 +178,7 @@ it('filters by site when provided', function (): void {
 
     // Page in site B with missing meta
     $pageB = Page::factory()->site($siteB)->create([
-        'workspace_id' => $workspace->id,
+        'visible_from' => now()->subYear(),
         'updated_at' => now()->subDays(100),
     ]);
     Translation::factory()->create([
@@ -196,11 +199,9 @@ it('filters by site when provided', function (): void {
         ->and($stale->count)->toBe(1);
 });
 
-it('skips empty_content check when no language is given', function (): void {
-    $workspace = Workspace::factory()->published()->create();
+it('looks for empty content in one language, and does not say that all is well when it did not look', function (): void {
     $language = Language::factory()->create();
-
-    $page = Page::factory()->create(['workspace_id' => $workspace->id]);
+    $page = Page::factory()->create(['visible_from' => now()->subYear()]);
     Translation::factory()->create([
         'translatable_type' => TranslatableType::Page->value,
         'translatable_id' => $page->id,
@@ -208,11 +209,6 @@ it('skips empty_content check when no language is given', function (): void {
         'content' => null,
     ]);
 
-    // No language passed — empty_content should always be 0
-    $result = BuildContentHealthAction::run();
-    $issue = $result->issues->toCollection()->firstOrFail(
-        fn (ContentHealthIssueData $issue): bool => $issue->id === 'empty_content',
-    );
-
-    expect($issue->count)->toBe(0);
+    expect(BuildContentHealthAction::run()->issues->toCollection()->pluck('id'))->not->toContain('empty_content')
+        ->and(BuildContentHealthAction::run(language: $language)->issues->toCollection()->pluck('count', 'id')->get('empty_content'))->toBe(1);
 });

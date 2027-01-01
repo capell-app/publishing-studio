@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceActivityAction;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeData;
 use Capell\PublishingStudio\Models\Workspace;
@@ -110,7 +109,7 @@ it('limits recent merges to mergesLimit', function (): void {
     expect($result->recentMerges->count())->toBe(3);
 });
 
-it('each merge data row includes actor name, page count, duration', function (): void {
+it('each merge data row includes actor name and duration', function (): void {
     $actor = $this->createUser(['name' => 'Alice Editor']);
 
     $publishedAt = now();
@@ -122,9 +121,6 @@ it('each merge data row includes actor name, page count, duration', function ():
     ]);
     $workspace->forceFill(['created_at' => $createdAt])->save();
 
-    // 3 pages in this workspace
-    Page::factory()->count(3)->create(['workspace_id' => $workspace->id]);
-
     $user = $this->createUserWithRole('super_admin');
     $result = BuildWorkspaceActivityAction::run($user, 7, 5);
 
@@ -133,6 +129,5 @@ it('each merge data row includes actor name, page count, duration', function ():
     $merge = publishingStudioTestInstance($merge, WorkspaceMergeData::class);
 
     expect($merge->actorName)->toBe('Alice Editor')
-        ->and($merge->pageCount)->toBe(3)
         ->and($merge->durationOpenHours)->toBeGreaterThanOrEqual(4 * 24);
 });

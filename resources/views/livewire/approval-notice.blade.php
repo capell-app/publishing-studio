@@ -15,6 +15,9 @@
                     @else
                         {{ __('capell-publishing-studio::approvals.notice_waiting', ['name' => $name, 'time' => $request->requested_at->diffForHumans()]) }}
                     @endif
+                    @if ($changedBy !== null)
+                        {{ __('capell-publishing-studio::approvals.notice_changed', ['name' => $changedBy]) }}
+                    @endif
                 </p>
 
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-2">

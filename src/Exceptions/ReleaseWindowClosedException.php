@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Exceptions;
 
+use Capell\Core\Contracts\TellsPeopleWhy;
 use Capell\PublishingStudio\Models\Workspace;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
-class ReleaseWindowClosedException extends RuntimeException
+class ReleaseWindowClosedException extends RuntimeException implements TellsPeopleWhy
 {
     public function __construct(
         public readonly Workspace $workspace,
@@ -23,5 +24,14 @@ class ReleaseWindowClosedException extends RuntimeException
             $workspace->id,
             $detail,
         ));
+    }
+
+    public function whyForPeople(): string
+    {
+        return $this->nextOpensAt instanceof CarbonImmutable
+            ? (string) __('capell-publishing-studio::workspace.publish_refused.window_until', [
+                'time' => $this->nextOpensAt->isoFormat('LLL') . ' (' . $this->nextOpensAt->getTimezone()->getName() . ')',
+            ])
+            : (string) __('capell-publishing-studio::workspace.publish_refused.window');
     }
 }

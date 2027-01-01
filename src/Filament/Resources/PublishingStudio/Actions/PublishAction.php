@@ -101,7 +101,7 @@ class PublishAction extends Action
                 } catch (ReleaseWindowClosedException $exception) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.publish_window_closed'))
-                        ->body($exception->getMessage())
+                        ->body(e($exception->whyForPeople()))
                         ->warning()
                         ->persistent()
                         ->send();
@@ -119,18 +119,10 @@ class PublishAction extends Action
                     $this->notifyLiveChangedAgain($exception);
 
                     return;
-                } catch (EmbargoActiveException $exception) {
+                } catch (EmbargoActiveException|UrlCollisionException|StaleWorkspaceException $exception) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.publish_failed'))
-                        ->body(__('capell-publishing-studio::workspace.publish_refused.embargo', ['time' => $exception->embargoUntil->isoFormat('LLL') . ' (' . $exception->embargoUntil->getTimezone()->getName() . ')']))
-                        ->danger()
-                        ->send();
-
-                    return;
-                } catch (UrlCollisionException|StaleWorkspaceException $exception) {
-                    Notification::make()
-                        ->title(__('capell-admin::workspace.notifications.publish_failed'))
-                        ->body($exception->getMessage())
+                        ->body(e($exception->whyForPeople()))
                         ->danger()
                         ->send();
 

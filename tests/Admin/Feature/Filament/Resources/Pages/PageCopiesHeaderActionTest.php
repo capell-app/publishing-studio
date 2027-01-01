@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -26,14 +27,7 @@ afterEach(function (): void {
     WorkspaceContext::clear();
 });
 
-it('shows zero revisions when no drafts exist', function (): void {
-    $page = Page::factory()->withTranslations()->create(['name' => 'Home']);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->callAction('revisions');
-})->skip('rendered inside modal — snapshot via assertModal content');
-
-it('lists only draft rows when drafts exist', function (): void {
+it('keeps the draft of a page beside the live one, and opens its version history', function (): void {
     $live = Page::factory()->withTranslations()->create(['name' => 'Home']);
     $workspace = Workspace::factory()->create(['name' => 'Sprint 2']);
     (new CopyOnWriteAction)->cloneForEdit($live->fresh()->fill(['name' => 'home v2']), $workspace);
@@ -48,7 +42,8 @@ it('lists only draft rows when drafts exist', function (): void {
     expect($drafts->first()?->getAttribute('workspace_id'))->not->toBe(0);
 
     $workspace = $drafts->first()?->getAttribute('workspace');
-    expect($workspace instanceof Workspace ? $workspace->name : null)->toBe('Sprint 2');
+    expect($workspace instanceof Workspace ? $workspace->name : null)->toBe('Sprint 2')
+        ->and($live->fresh()->name)->toBe('Home');
 
     Livewire::test(EditPage::class, ['record' => $live->fresh()->getRouteKey()])
         ->mountAction(EditPage::VERSION_HISTORY_ACTION)
@@ -68,4 +63,21 @@ it('deletes a draft via the deletePageDraft handler', function (): void {
         ->call('deletePageDraft', $draft->id);
 
     expect(Page::query()->withoutGlobalScopes()->find($draft->id))->toBeNull();
+});
+
+it('keeps a page copy while its workspace is in review', function (): void {
+    $live = Page::factory()->withTranslations()->create();
+    $workspace = Workspace::factory()->create();
+    /** @var Page $draft */
+    $draft = (new CopyOnWriteAction)->cloneForEdit(
+        $live->fresh()->fill(['name' => 'x']),
+        $workspace,
+    );
+    $workspace->forceFill(['status' => WorkspaceStatusEnum::InReview])->save();
+
+    Livewire::test(EditPage::class, ['record' => $live->fresh()->getRouteKey()])
+        ->call('deletePageDraft', $draft->id)
+        ->assertForbidden();
+
+    expect(Page::query()->withoutGlobalScopes()->find($draft->id))->not->toBeNull();
 });

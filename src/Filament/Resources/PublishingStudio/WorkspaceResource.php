@@ -56,6 +56,18 @@ class WorkspaceResource extends Resource implements DeclaresListKit
     protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::Briefcase;
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-publishing-studio::workspace.record');
+    }
+
+    #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return (string) __('capell-publishing-studio::workspace.records');
+    }
+
+    #[Override]
     public static function form(Schema $configurator): Schema
     {
         return static::getFormConfigurator()::configure($configurator);
@@ -103,7 +115,7 @@ class WorkspaceResource extends Resource implements DeclaresListKit
     public static function listKitTiles(): array
     {
         $tile = static fn (WorkspaceStatusEnum $status, string $icon, string $color): ListKitTile => ListKitTile::make($status->value)
-            ->label((string) $status->getLabel())
+            ->label($status->getLabel())
             ->icon($icon)
             ->color($color)
             ->query(static fn (Builder $query): Builder => $query->where('status', $status->value))

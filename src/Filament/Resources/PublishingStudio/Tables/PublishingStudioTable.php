@@ -160,13 +160,13 @@ class PublishingStudioTable implements TableConfigurator
             ->toolbarActions([
                 DeleteBulkAction::make()
                     ->modalHeading(__('capell-publishing-studio::workspace.delete_bulk_modal.heading'))
-                    ->modalDescription(__('capell-publishing-studio::workspace.delete_bulk_modal.description')),
+                    ->modalDescription(__('capell-publishing-studio::workspace.delete_bulk_modal.description', ['days' => Workspace::DAYS_TO_RESTORE])),
                 ForceDeleteBulkAction::make()
                     ->modalHeading(__('capell-publishing-studio::workspace.force_delete_bulk_modal.heading'))
                     ->modalDescription(__('capell-publishing-studio::workspace.force_delete_bulk_modal.description')),
                 RestoreBulkAction::make(),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_publishing-studio'));
+            ->emptyStateHeading(__('capell-publishing-studio::workspace.none_yet'));
     }
 
     /**
@@ -197,7 +197,7 @@ class PublishingStudioTable implements TableConfigurator
             ActionGroup::make([
                 DeleteAction::make()
                     ->modalHeading(__('capell-publishing-studio::workspace.delete_modal.heading'))
-                    ->modalDescription(__('capell-publishing-studio::workspace.delete_modal.description')),
+                    ->modalDescription(__('capell-publishing-studio::workspace.delete_modal.description', ['days' => Workspace::DAYS_TO_RESTORE])),
                 RestoreAction::make(),
             ])
                 ->dropdown(false)

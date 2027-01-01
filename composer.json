@@ -15,26 +15,23 @@
     "license": "MIT",
     "authors": [
         {
-            "name": "Howdu",
-            "email": "capell.app26@gmail.com",
+            "name": "Capell",
+            "email": "appcapello@gmail.com",
             "role": "Developer"
         }
     ],
     "require": {
         "php": "^8.4",
-        "capell-app/admin": "^1.0.100",
+        "capell-app/admin": "^1.0.101",
         "capell-app/migration-assistant": "^1.0.62",
-        "capell-app/core": "^1.0.100",
+        "capell-app/core": "^1.0.101",
         "capell-app/html-cache": "^1.0",
         "capell-app/navigation": "^1.0",
-        "jfcherng/php-diff": "^7.0"
+        "jfcherng/php-diff": "^7.0.5"
     },
     "conflict": {
         "capell-app/frontend": "<1.0.72",
         "capell-app/layout-builder": "<1.0.67"
-    },
-    "suggest": {
-        "capell-app/frontend-authoring": "Connects inline editing to Publishing Studio approval workspaces."
     },
     "autoload": {
         "psr-4": {

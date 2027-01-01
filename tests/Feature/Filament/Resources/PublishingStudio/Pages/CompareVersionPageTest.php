@@ -47,10 +47,11 @@ it('classifies long / multi-line strings as long text', function (): void {
         ->and($page->isLongText(str_repeat('x', 200)))->toBeTrue();
 });
 
-it('renders a non-empty HTML diff for multi-line strings', function (): void {
+it('shows what was taken out and what was put in, marked apart', function (): void {
     $page = new CompareVersionPage;
 
     $html = $page->renderHtmlDiff("alpha\nbeta", "alpha\ngamma");
 
-    expect($html)->toBeString()->not->toBe('');
+    expect(strip_tags($html))->toContain('beta', 'gamma')
+        ->and($html)->toContain('<del', '<ins');
 });

@@ -13,6 +13,7 @@ use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\ReviewableRecords;
 use Capell\PublishingStudio\Models\ApprovalRequest;
+use Capell\PublishingStudio\Support\ApprovalHistory;
 use Capell\PublishingStudio\Support\PersonName;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -58,13 +59,26 @@ final class SendForReviewAction
             return;
         }
 
-        $isNew = DB::transaction(fn (): bool => $this->store($record, $sender), attempts: 3);
+        $isNew = DB::transaction(function () use ($record, $sender): bool {
+            $isNew = $this->store($record, $sender);
+
+            if ($isNew) {
+                ApprovalHistory::sent($record, $sender);
+            }
+
+            return $isNew;
+        }, attempts: 3);
         $told = $isNew ? $this->tellPublishers($record, $sender) : 0;
+        $hasPublisher = ! $isNew || $told > 0 || FindPagePublishersAction::run($record)->isNotEmpty();
 
         Notification::make('sent-for-review')
             ->success()
             ->title(__('capell-publishing-studio::approvals.' . ($isNew ? 'sent' : 'sent_already')))
-            ->body($isNew ? trans_choice('capell-publishing-studio::approvals.told', $told, ['count' => $told]) : null)
+            ->body(match (true) {
+                ! $isNew => null,
+                ! $hasPublisher => (string) __('capell-publishing-studio::approvals.nobody_may_publish'),
+                default => trans_choice('capell-publishing-studio::approvals.told', $told, ['count' => $told]),
+            })
             ->send();
     }
 
@@ -115,10 +129,11 @@ final class SendForReviewAction
                     return 0;
                 }
 
+                // A notice is drawn as HTML, so typed words are escaped to look as they were typed.
                 Notification::make()
                     ->icon('heroicon-o-clipboard-document-check')
-                    ->title(__('capell-publishing-studio::approvals.waiting_title', ['page' => $record->name]))
-                    ->body(__('capell-publishing-studio::approvals.waiting_body', ['name' => PersonName::of($sender), 'site' => $record->site->name]))
+                    ->title(__('capell-publishing-studio::approvals.waiting_title', ['page' => e($record->name)]))
+                    ->body(__('capell-publishing-studio::approvals.waiting_body', ['name' => e(PersonName::of($sender)), 'site' => e($record->site->name)]))
                     ->actions([Action::make('open')->label(__('capell-publishing-studio::approvals.open'))->url(GetEditPageResourceUrlAction::run($record))->markAsRead()])
                     ->sendToDatabase($people);
 

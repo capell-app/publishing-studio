@@ -13,6 +13,7 @@ use Capell\Core\Support\Activity\LogOptions;
 use Capell\Core\Support\Activity\LogsActivity;
 use Capell\PublishingStudio\Actions\CopyContentToDraftsAction;
 use Capell\PublishingStudio\Actions\DiscardDraftContentAction;
+use Capell\PublishingStudio\Actions\ReclaimWorkspaceShadowsAction;
 use Capell\PublishingStudio\Actions\ReleaseWorkspaceShadowsAction;
 use Capell\PublishingStudio\Data\WorkspaceSettingsData;
 use Capell\PublishingStudio\Database\Factories\WorkspaceFactory;
@@ -86,6 +87,9 @@ class Workspace extends Model implements Userstampable
     use HasUuids;
     use LogsActivity;
     use SoftDeletes;
+
+    /** How long somebody who may delete a workspace can bring it back. */
+    public const int DAYS_TO_RESTORE = 30;
 
     /** The scheduler runs every minute and hands its work to a queue, so a publish may start a little late. */
     private const int PUBLISH_GRACE_MINUTES = 5;
@@ -199,6 +203,11 @@ class Workspace extends Model implements Userstampable
     }
 
     /** A published or discarded workspace has nothing left to preview. */
+    public function canStillBeRestored(): bool
+    {
+        return $this->deleted_at?->greaterThan(CarbonImmutable::now()->subDays(self::DAYS_TO_RESTORE)) === true;
+    }
+
     public function isPreviewable(): bool
     {
         return ! $this->trashed() && ! $this->status->isTerminal();
@@ -448,6 +457,7 @@ class Workspace extends Model implements Userstampable
 
         // Its drafts were left without the content they had copied, so they start again with what is live now.
         static::restored(static function (Workspace $workspace): void {
+            ReclaimWorkspaceShadowsAction::run($workspace);
             CopyContentToDraftsAction::run($workspace);
         });
     }

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\InstallWorkspaceRolesAction;
 use Capell\PublishingStudio\Enums\WorkspaceApprovalActionEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\Route;
 use function Pest\Livewire\livewire;
 
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class)
     ->group('publishing-studio');
@@ -91,10 +94,12 @@ it('notifies editors (not the reviewer) when changes are requested', function ()
     $reviewer = User::factory()->create();
     $reviewer->assignRole(InstallWorkspaceRolesAction::ROLE_REVIEWER);
 
+    $page = Page::factory()->createOne();
     $editor = User::factory()->create();
-    $editor->assignRole(InstallWorkspaceRolesAction::ROLE_EDITOR);
+    resolve(UserAccess::class)->assignOnSite($editor, $page->site, Role::findByName(InstallWorkspaceRolesAction::ROLE_EDITOR));
 
     $workspace = Workspace::factory()->inReview()->create();
+    $page->forceFill(['workspace_id' => $workspace->getKey()])->saveQuietly();
 
     test()->actingAs($reviewer);
     $workspace->requestChanges($reviewer, 1, 'Fix the broken image');

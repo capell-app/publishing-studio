@@ -35,7 +35,7 @@ final class RefuseSecondLiveCopy
         if ($isLiveElsewhere && Filament::getCurrentPanel() !== null) {
             Notification::make('replaced-copy-stays-in-bin')
                 ->warning()
-                ->title(__('capell-publishing-studio::workspace.replaced_copy.title', ['page' => is_string($name) ? $name : '']))
+                ->title(__('capell-publishing-studio::workspace.replaced_copy.title', ['page' => is_string($name) ? e($name) : '']))
                 ->body(__('capell-publishing-studio::workspace.replaced_copy.body'))
                 ->persistent()
                 ->send();

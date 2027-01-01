@@ -12,6 +12,7 @@ use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Events\VersionRolledBack;
+use Capell\PublishingStudio\Exceptions\RollbackRefusedException;
 use Capell\PublishingStudio\Exceptions\StaleWorkspaceException;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
@@ -28,14 +29,15 @@ use Capell\PublishingStudio\Support\RecordTree;
 use Capell\PublishingStudio\Support\RecordUuidResolver;
 use Capell\PublishingStudio\Support\TableColumnCache;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
+use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use LogicException;
 
 /**
  * Perform-builder an emergency rollback: promotes a previously-published
@@ -68,6 +70,9 @@ use LogicException;
  */
 final readonly class Rollback
 {
+    /** Words and addresses go by the name of the record these lead to. */
+    private const array NAMED_BY = ['translatable', 'pageable'];
+
     public function __construct(private WorkspaceRegistry $registry = new WorkspaceRegistry) {}
 
     public function rollbackTo(
@@ -77,19 +82,19 @@ final readonly class Rollback
         ?int $liveWhenAsked = null,
     ): Version {
         if ($target->published_at === null) {
-            throw new LogicException(sprintf(
+            throw new RollbackRefusedException(sprintf(
                 'Version #%d cannot be used as a rollback target: it was never published.',
                 $target->id,
-            ));
+            ), (string) __('capell-publishing-studio::workspace.revisions.rollback_release_unavailable'));
         }
 
         $target->refresh();
 
         if ($target->is_live) {
-            throw new LogicException(sprintf(
+            throw new RollbackRefusedException(sprintf(
                 'Version #%d is already live — rollback is a no-op.',
                 $target->id,
-            ));
+            ), (string) __('capell-publishing-studio::workspace.revisions.rollback_release_already_live'));
         }
 
         $this->assertManifestIsSafeToRollback($target);
@@ -342,6 +347,66 @@ final readonly class Rollback
     }
 
     /**
+     * The names of what somebody saved on the live site after the last release that wrote it, and that rolling back to
+     * this release takes off the site or writes over, to tell a person before they decide.
+     *
+     * @return list<string>
+     */
+    public function savedOnLiveSince(Version $target): array
+    {
+        $names = [];
+
+        foreach (WorkspaceRegistry::modelClasses() as $modelClass) {
+            $model = new $modelClass;
+            $targetIds = $target->manifestIdsFor($modelClass);
+            $ids = $this->stillLive($modelClass, [
+                ...$this->idsPublishedAfter($target, $modelClass, $targetIds),
+                ...$this->idsRemovedBy($target, $modelClass, $targetIds),
+                ...(UpdateLiveRow::handles($modelClass) ? new UpdateLiveRow()->idsToRestore($target, $modelClass, $targetIds) : []),
+            ]);
+
+            if ($ids === [] || ! $model->usesTimestamps()) {
+                continue;
+            }
+
+            $releasedAt = PublishingRevision::query()
+                ->where('revisionable_type', $modelClass)
+                ->whereIn('revisionable_id', $ids)
+                ->groupBy('revisionable_id')
+                ->selectRaw('revisionable_id, max(created_at) as released_at')
+                ->toBase()
+                ->pluck('released_at', 'revisionable_id');
+
+            $owners = array_filter(self::NAMED_BY, $model->isRelation(...));
+
+            foreach ($modelClass::query()->withoutGlobalScopes()->with($owners)->whereKey($ids)->get() as $live) {
+                $released = $releasedAt->get(RecordKeys::of($live));
+                $saved = $live->getAttribute((string) $live->getUpdatedAtColumn());
+
+                if (is_string($released) && $saved instanceof DateTimeInterface && $saved > Date::parse($released)) {
+                    $names[] = $this->nameOf($live);
+                }
+            }
+        }
+
+        return array_values(array_unique(array_filter($names)));
+    }
+
+    /** What a person calls this record. Words and addresses go by the page they belong to. */
+    private function nameOf(Model $record): string
+    {
+        foreach (self::NAMED_BY as $owner) {
+            if ($record->isRelation($owner) && $record->getAttribute($owner) instanceof Model) {
+                return $this->nameOf($record->getAttribute($owner));
+            }
+        }
+
+        $name = $record->getAttributes()['name'] ?? $record->getAttributes()['title'] ?? null;
+
+        return is_string($name) ? $name : '';
+    }
+
+    /**
      * Ids of rows a publish after the target put live, excluding the
      * target's own rows. Read from the publish revisions each release
      * records, so rows that never went through a release are never chosen.
@@ -455,21 +520,21 @@ final readonly class Rollback
         $manifest = $target->manifest;
 
         if ($manifest === []) {
-            throw new LogicException(sprintf(
+            throw new RollbackRefusedException(sprintf(
                 'Version #%d cannot be used as a rollback target: it has an empty manifest.',
                 $target->id,
-            ));
+            ), (string) __('capell-publishing-studio::workspace.revisions.rollback_release_unavailable'));
         }
 
         $registeredModelClasses = array_keys($this->registry::all());
         $missingModelClasses = array_values(array_diff($registeredModelClasses, array_keys($manifest)));
 
         if ($missingModelClasses !== []) {
-            throw new LogicException(sprintf(
+            throw new RollbackRefusedException(sprintf(
                 'Version #%d cannot be used as a rollback target: it is missing manifest entries for %s.',
                 $target->id,
                 implode(', ', $missingModelClasses),
-            ));
+            ), (string) __('capell-publishing-studio::workspace.revisions.rollback_release_unavailable'));
         }
     }
 

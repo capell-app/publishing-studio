@@ -17,6 +17,8 @@ it('keeps the exit redirect on the current site for backslash and control-charac
     'tab after slash' => ["/\t/evil.example"],
     'protocol relative' => ['//evil.example'],
     'other host' => ['https://evil.example/x'],
+    'same host, then another host as the path' => ['https://site.test//evil.example/x'],
+    'same host, then three slashes' => ['https://site.test///evil.example'],
 ]);
 
 it('still honours a same-site path', function (): void {
@@ -32,4 +34,18 @@ it('reduces an accepted same-host URL to its path so it cannot switch port or sc
 })->with([
     'other port' => ['https://site.test:8081/about?x=1'],
     'scheme downgrade' => ['http://site.test/about?x=1'],
+]);
+
+it('leads only to addresses of the site itself', function (string $redirect): void {
+    $request = Request::create('https://site.test/capell/preview/exit', parameters: ['redirect' => $redirect]);
+
+    $target = (new ExitWorkspacePreviewController)($request)->getTargetUrl();
+
+    expect(parse_url($target, PHP_URL_HOST))->toBe(parse_url(url('/'), PHP_URL_HOST));
+})->with([
+    ['https://site.test//other.test/x'],
+    ['https://site.test///other.test/x'],
+    ['https://site.test/\\other.test/x'],
+    ['https://site.test/\\/other.test/x'],
+    ['https://site.test'],
 ]);

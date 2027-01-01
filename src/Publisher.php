@@ -11,6 +11,8 @@ use Capell\PublishingStudio\Actions\InvalidatePublishedWorkspaceFrontendCacheAct
 use Capell\PublishingStudio\Actions\RecordPublishedPageVersionsAction;
 use Capell\PublishingStudio\Actions\RecordPublishingRevisionAction;
 use Capell\PublishingStudio\Checks\PublishCheckPipeline;
+use Capell\PublishingStudio\Checks\PublishCheckResult;
+use Capell\PublishingStudio\Checks\PublishCheckSeverity;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Enums\WorkspaceTransitionEnum;
@@ -43,6 +45,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use LogicException;
 use PDOException;
@@ -109,6 +112,10 @@ class Publisher
 
         if ($workspace->embargo_until !== null && $workspace->embargo_until->isFuture()) {
             throw new EmbargoActiveException($workspace, $workspace->embargo_until);
+        }
+
+        if ($publishedBy instanceof Authenticatable) {
+            $this->askAboutTheRecords($workspace, $publishedBy);
         }
 
         if (! $bypassChecks) {
@@ -452,9 +459,12 @@ class Publisher
      * collision is any (site_id, language_id, url) tuple that exists in both
      * live (excluding the rows we're about to delete) AND the workspace.
      *
+     * A release asks with a lock. Inside a transaction MySQL otherwise answers from the moment the transaction first
+     * read anything, and misses an address another page took since. Whoever wants the address next waits for the release.
+     *
      * @return array<int, array{site_id: int, language_id: int, url: string}>
      */
-    public function detectUrlCollisions(Workspace $workspace): array
+    public function detectUrlCollisions(Workspace $workspace, bool $lock = false): array
     {
         if (! $this->tableHasColumn(TableName::resolve('page_urls'), 'workspace_id')) {
             return [];
@@ -492,13 +502,16 @@ class Publisher
                 ->where('copies.workspace_id', $workspace->id)
                 ->whereColumn('live_pages.id', 'live_urls.pageable_id')
                 ->where('live_pages.workspace_id', 0))
-            ->distinct()
+            ->when($lock, static fn (Builder $query): Builder => $query->lockForUpdate())
             ->get(['workspace_urls.site_id', 'workspace_urls.language_id', 'workspace_urls.url'])
             ->map(static fn (object $collision): array => [
                 'site_id' => (int) $collision->site_id,
                 'language_id' => (int) $collision->language_id,
                 'url' => (string) $collision->url,
             ])
+            // Not DISTINCT in the query: PostgreSQL cannot lock what it has made distinct.
+            ->unique()
+            ->values()
             ->all();
     }
 
@@ -525,6 +538,36 @@ class Publisher
         $highest = Version::query()->orderByDesc('number')->lockForUpdate()->toBase()->value('number');
 
         return ((int) $highest) + 1;
+    }
+
+    /**
+     * A record can ask more than the right to publish this workspace, as one that other sites show does. Its policy says so
+     * in `publishDrafts`, which gets all its drafts at once and names those that hold the workspace up.
+     *
+     * @throws PublishBlockedByChecksException
+     */
+    private function askAboutTheRecords(Workspace $workspace, Authenticatable $publishedBy): void
+    {
+        $refused = [];
+
+        foreach ($this->registry::modelClasses() as $modelClass) {
+            $policy = Gate::getPolicyFor($modelClass);
+
+            if (! is_object($policy) || ! method_exists($policy, 'publishDrafts') || ! $this->tableExists(new $modelClass()->getTable())) {
+                continue;
+            }
+
+            $drafts = $modelClass::query()->withoutGlobalScopes()->where('workspace_id', $workspace->id)->get();
+            $answer = $drafts->isEmpty() ? null : Gate::forUser($publishedBy)->inspect('publishDrafts', [$modelClass, $drafts]);
+
+            if ($answer?->denied() === true) {
+                $refused[] = $answer->message() ?? (string) __('capell-publishing-studio::scheduler.blockers.not_published');
+            }
+        }
+
+        throw_if($refused !== [], PublishBlockedByChecksException::class, [
+            new PublishCheckResult('rights-to-records', (string) __('capell-publishing-studio::scheduler.blockers.not_published'), PublishCheckSeverity::Error, $refused),
+        ]);
     }
 
     /**
@@ -599,7 +642,7 @@ class Publisher
 
     private function assertNoUrlCollisions(Workspace $workspace): void
     {
-        $collisions = $this->detectUrlCollisions($workspace);
+        $collisions = $this->detectUrlCollisions($workspace, lock: true);
 
         throw_if($collisions !== [], UrlCollisionException::class, $workspace, $collisions);
     }

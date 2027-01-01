@@ -462,7 +462,7 @@ it('goes live on Try again once a passed end date is put off', function (): void
         ->and($workspace->refresh()->status)->toBe(WorkspaceStatusEnum::Published);
 });
 
-it('tells whoever made the workspace when the right to publish was taken from the person who scheduled it', function (): void {
+it('tells whoever made the workspace, and the person who scheduled it, when the right to publish was taken from them', function (): void {
     ['workspace' => $workspace, 'scheduler' => $scheduler] = workspaceScheduledInAnHour();
     $maker = User::factory()->createOne();
     DB::table($workspace->getTable())->where('id', $workspace->id)->update(['created_by' => $maker->id]);
@@ -475,7 +475,7 @@ it('tells whoever made the workspace when the right to publish was taken from th
 
     expect(schedulerEventOf($workspace)->skipped_reason)->toBe('actor_publish_permission_revoked');
     Notification::assertSentToTimes($maker, ScheduledEventFailedNotification::class, 1);
-    Notification::assertNotSentTo($scheduler, ScheduledEventFailedNotification::class);
+    Notification::assertSentToTimes($scheduler, ScheduledEventFailedNotification::class, 1);
 });
 
 it('counts a publish as done when only a later step fails', function (): void {

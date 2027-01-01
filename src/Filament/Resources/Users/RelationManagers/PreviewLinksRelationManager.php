@@ -28,10 +28,10 @@ class PreviewLinksRelationManager extends RelationManager
     {
         $morphKey = static::userMorphKey($user);
 
-        return PreviewLink::query()
+        return static::ofVisibleDrafts(PreviewLink::query()
             ->withoutGlobalScopes()
             ->where('issued_by_type', $morphKey['type'])
-            ->where('issued_by_id', $morphKey['id']);
+            ->where('issued_by_id', $morphKey['id']));
     }
 
     #[Override]

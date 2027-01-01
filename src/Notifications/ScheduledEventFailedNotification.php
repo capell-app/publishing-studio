@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\PublishingStudio\Notifications;
 
 use Capell\PublishingStudio\Data\ScheduledEventFailureData;
+use Capell\PublishingStudio\Support\EmailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -34,11 +35,11 @@ final class ScheduledEventFailedNotification extends Notification implements Sho
         $message = (new MailMessage)
             ->level('error')
             ->subject($this->failure->title)
-            ->line($this->failure->summary)
-            ->line($this->failure->reason);
+            ->line(EmailText::literal($this->failure->summary))
+            ->line(EmailText::literal($this->failure->reason));
 
         if ($this->failure->nextStep !== null) {
-            $message->line($this->failure->nextStep);
+            $message->line(EmailText::literal($this->failure->nextStep));
         }
 
         return $message->action($this->failure->linkLabel, $this->failure->url ?? config()->string('app.url', '/'));

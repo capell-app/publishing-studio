@@ -27,7 +27,6 @@
             "capell-app/blog",
             "capell-app/campaign-studio",
             "capell-app/events",
-            "capell-app/frontend-authoring",
             "capell-app/newsletter"
         ],
         "conflicts": []
@@ -40,6 +39,7 @@
             "Capell\\PublishingStudio\\Providers\\ConsoleServiceProvider"
         ],
         "runtime": [
+            "Capell\\PublishingStudio\\Providers\\ConsoleServiceProvider",
             "Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider"
         ],
         "admin": ["Capell\\PublishingStudio\\Providers\\AdminServiceProvider"],
@@ -222,7 +222,8 @@
                 "2026_12_03_120000_drop_stale_preview_link_token_unique_index",
                 "2026_12_06_000001_shorten_prefixed_publishing_studio_index_names",
                 "2026_12_12_000001_convert_publishing_studio_timestamp_columns_to_datetime",
-                "2026_12_26_120000_create_publishing_approval_requests_table"
+                "2026_12_26_120000_create_publishing_approval_requests_table",
+                "2026_12_30_000010_index_the_columns_publishing_studio_looks_up"
             ]
         },
         {
@@ -428,6 +429,11 @@
             }
         ],
         "screenshots": [
+            {
+                "path": "docs/screenshots/publishing-studio-close-up.webp",
+                "alt": "Publish checks for accessibility, internal links and alt text, each marked Passed.",
+                "caption": "Checks run before a page goes live and say what still needs work."
+            },
             {
                 "path": "docs/assets/marketplace/extension-card.jpg",
                 "alt": "Marketplace card titled Publishing Studio with a Workspaces list and a workflow page beside Draft, Review and Release.",

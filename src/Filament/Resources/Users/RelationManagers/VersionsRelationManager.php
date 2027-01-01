@@ -28,10 +28,10 @@ class VersionsRelationManager extends RelationManager
     {
         $morphKey = static::userMorphKey($user);
 
-        return Version::query()
+        return static::ofVisibleDrafts(Version::query()
             ->withoutGlobalScopes()
             ->where('published_by_type', $morphKey['type'])
-            ->where('published_by_id', $morphKey['id']);
+            ->where('published_by_id', $morphKey['id']), 'source_workspace_id');
     }
 
     #[Override]

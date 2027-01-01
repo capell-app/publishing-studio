@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Filament\Resources\Users\RelationManagers;
 
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\Concerns\ScopesPublishingStudioRecordsToUser;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\WorkspaceAccess;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -25,13 +26,13 @@ class WorkspacesRelationManager extends RelationManager
      */
     public static function scopedQueryForUser(Model $user): Builder
     {
-        return Workspace::query()
+        return WorkspaceAccess::scopeOpenOrPublishedVisibleTo(Workspace::query()
             ->withoutGlobalScopes()
             ->where(function (Builder $query) use ($user): void {
                 $query
                     ->where('created_by', $user->getKey())
                     ->orWhere('updated_by', $user->getKey());
-            });
+            }), auth()->user());
     }
 
     #[Override]

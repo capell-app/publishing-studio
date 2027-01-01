@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Filament\Resources\PublishingStudio\Actions;
 
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
@@ -69,6 +70,7 @@ class RollbackAction extends Action
                 if (! $target instanceof Version) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.rollback_failed'))
+                        ->body(__('capell-publishing-studio::workspace.revisions.rollback_release_unavailable'))
                         ->danger()
                         ->send();
 
@@ -80,7 +82,7 @@ class RollbackAction extends Action
                 } catch (Throwable $throwable) {
                     Notification::make()
                         ->title(__('capell-admin::workspace.notifications.rollback_failed'))
-                        ->body($throwable->getMessage())
+                        ->body(FailureReason::of($throwable)->toHtml())
                         ->danger()
                         ->send();
 
@@ -127,8 +129,9 @@ class RollbackAction extends Action
     {
         $target = $this->rollbackTarget($workspace);
         $sites = $target instanceof Version ? RollbackPublishingReleaseAction::siteNotice($this->sitesChangedBy($target)) : null;
+        $savedSince = $target instanceof Version ? RollbackPublishingReleaseAction::savedSinceNotice($target) : null;
 
-        return trim(__('capell-admin::workspace.rollback.modal_description') . ' ' . $sites);
+        return trim(__('capell-admin::workspace.rollback.modal_description') . ' ' . implode(' ', array_filter([$savedSince, $sites])));
     }
 
     private function sitesChangedBy(Version $target): RecordSites

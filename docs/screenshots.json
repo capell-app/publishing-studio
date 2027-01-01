@@ -267,6 +267,50 @@
             "url": "/admin/publishing-studio/workspaces",
             "scenario": "admin-index",
             "waitFor": ".fi-ta tbody tr"
+        },
+        {
+            "id": "publishing-studio-close-up",
+            "title": "Close-up of the publish checks.",
+            "package": "publishing-studio",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "/screenshot-fixtures/publishing-studio/compare",
+            "url": "/screenshot-fixtures/publishing-studio/compare",
+            "required": true,
+            "fixtureKind": "installed-app-disposable-seed",
+            "scenario": "admin-index",
+            "waitFor": "h3:has-text(\"Publish checks\")",
+            "requiredViewport": {
+                "width": 600,
+                "height": 1000
+            },
+            "colorSchemes": ["light"],
+            "closeUp": {
+                "selector": "h3:has-text(\"Publish checks\")",
+                "width": 600,
+                "height": 296,
+                "offsetY": 106,
+                "frame": {
+                    "ground": "sage",
+                    "part": {
+                        "x": 8,
+                        "y": 20,
+                        "width": 584,
+                        "height": 256
+                    },
+                    "focus": {
+                        "x": 12,
+                        "y": 65,
+                        "width": 576,
+                        "height": 64
+                    },
+                    "fade": ["bottom"],
+                    "zoom": 1.06
+                }
+            },
+            "useCase": "Someone choosing an extension sees the publish checks, large enough to read on a phone.",
+            "notes": "Leads the Marketplace gallery. The frame's part and focus are CSS pixels of the capture: look at the picture after a change to the screen.",
+            "screenshotPath": "packages/publishing-studio/docs/screenshots/publishing-studio-close-up.webp"
         }
     ],
     "fixtureCommands": [

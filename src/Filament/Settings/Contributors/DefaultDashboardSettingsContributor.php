@@ -25,8 +25,10 @@ final class DefaultDashboardSettingsContributor implements DashboardSettingsCont
             ['key' => 'site_traffic', 'label' => 'Site traffic', 'group' => 'Admin', 'section' => DashboardWidgetSectionEnum::Marketing],
             ['key' => 'top_pages', 'label' => 'Top pages', 'group' => 'Admin', 'section' => DashboardWidgetSectionEnum::Marketing],
             ['key' => 'cache_health', 'label' => 'Cache health', 'group' => 'Admin', 'section' => DashboardWidgetSectionEnum::Health],
-            ['key' => 'content_scheduler', 'label' => 'Content scheduler', 'group' => 'Editor'],
-            ...$workspaces ? [['key' => 'workspace_activity', 'label' => 'Workspace activity', 'group' => 'Admin']] : [],
+            ...$workspaces ? [
+                ['key' => 'content_scheduler', 'label' => 'Content scheduler', 'group' => 'Editor'],
+                ['key' => 'workspace_activity', 'label' => 'Workspace activity', 'group' => 'Admin'],
+            ] : [],
         ];
     }
 }

@@ -76,39 +76,41 @@ test('workspace preview pill is not rendered without workspace cookie', function
 
 // ─── Post-publish: live page accessible ──────────────────────────────────────
 
-test('live page is accessible after workspace containing its draft is published', function (): void {
+test('live page shows the new text once the workspace with its draft is published', function (): void {
     $siteDomain = SiteDomain::factory()->default()->create();
-    $page = Page::factory()->site($siteDomain->site)->withTranslations()->create();
+    $page = Page::factory()->site($siteDomain->site)->withTranslations(data: ['content' => '<p>Open from nine until noon.</p>'])->create();
     $url = $page->pageUrl->full_url;
 
     // Create a workspace draft of this page
     $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Approved]);
     (new CopyOnWriteAction)->cloneForEdit(
-        $page->fresh()->fill(['name' => 'Updated Name']),
+        $page->translation()->firstOrFail()->fill(['content' => '<p>Open from ten until dusk.</p>']),
         $workspace,
     );
 
     // Publish the workspace — publisher replaces live with the draft
     resolve(Publisher::class)->publish($workspace);
 
-    // The URL should still resolve and return 200
-    get($url)->assertOk();
+    get($url)
+        ->assertOk()
+        ->assertSee('Open from ten until dusk.')
+        ->assertDontSee('Open from nine until noon.');
 });
 
-test('workspace draft row is not rendered via its live url without workspace context', function (): void {
+test('a visitor keeps the live text while a draft of the page waits', function (): void {
     $siteDomain = SiteDomain::factory()->default()->create();
-    $page = Page::factory()->site($siteDomain->site)->withTranslations()->create();
+    $page = Page::factory()->site($siteDomain->site)->withTranslations(data: ['content' => '<p>Open from nine until noon.</p>'])->create();
 
     $workspace = Workspace::factory()->create(['status' => WorkspaceStatusEnum::Open]);
     (new CopyOnWriteAction)->cloneForEdit(
-        $page->fresh()->fill(['name' => 'Draft Name']),
+        $page->translation()->firstOrFail()->fill(['content' => '<p>Open from ten until dusk.</p>']),
         $workspace,
     );
 
-    // Without workspace context, the live URL still serves the live page
-    // (the live row is still accessible even when shadowed — only in workspace
-    // context does the shadow hide it). The key is no 404.
-    get($page->pageUrl->full_url)->assertOk();
+    get($page->pageUrl->full_url)
+        ->assertOk()
+        ->assertSee('Open from nine until noon.')
+        ->assertDontSee('Open from ten until dusk.');
 });
 
 test('anonymous live page does not expose workspace markers or embargoed draft content', function (): void {

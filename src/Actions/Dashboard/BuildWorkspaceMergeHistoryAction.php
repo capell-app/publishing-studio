@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Actions\Dashboard;
 
-use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Data\Dashboard\MergeHistoryEntryData;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceMergeHistoryData;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\Dashboard\LivePages;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -56,6 +56,7 @@ final class BuildWorkspaceMergeHistoryAction
             }
         }
 
+        $pageCounts = LivePages::countByWorkspace(array_values($publishingStudio->map(static fn (Workspace $workspace): int => $workspace->id)->all()));
         $entries = [];
 
         foreach ($publishingStudio as $workspace) {
@@ -72,16 +73,11 @@ final class BuildWorkspaceMergeHistoryAction
                 $actorName = $creators[$workspace->created_by];
             }
 
-            $pageCount = Page::query()
-                ->withoutWorkspaceScope()
-                ->where('workspace_id', $workspace->id)
-                ->count();
-
             $entries[] = new MergeHistoryEntryData(
                 workspaceId: $workspace->id,
                 name: $workspace->name,
                 actorName: $actorName,
-                pageCount: $pageCount,
+                pageCount: $pageCounts[$workspace->id] ?? 0,
                 durationOpenHours: $durationOpenHours,
                 publishedAt: $publishedAt !== null ? $publishedAt->toIso8601String() : '',
             );

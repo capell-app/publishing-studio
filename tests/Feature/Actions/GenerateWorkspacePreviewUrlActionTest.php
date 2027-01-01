@@ -306,9 +306,8 @@ it('stops a renewed anonymous preview at its displayed expiry', function (): voi
     $url = BuildPreviewLinkUrlAction::run($renewed);
     $this->travelTo($renewed->expires_at);
     auth()->logout();
-    (new ResolveWorkspaceContext)->handle(Request::create($url), function (): Response {
-        expect(WorkspaceContext::currentId())->toBeNull();
+    $response = (new ResolveWorkspaceContext)->handle(Request::create($url), static fn (): Response => throw new RuntimeException('An expired preview link showed the page.'));
 
-        return new Response('ok');
-    });
+    expect($response->getStatusCode())->toBe(Response::HTTP_GONE)
+        ->and(WorkspaceContext::currentId())->toBeNull();
 });

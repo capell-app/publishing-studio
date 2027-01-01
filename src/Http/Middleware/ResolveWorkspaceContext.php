@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -50,14 +51,20 @@ final class ResolveWorkspaceContext
 
     private const string REQUEST_ENDED_PREVIEW_ATTRIBUTE = 'publishing_studio.ended_preview';
 
+    private const string REQUEST_LAPSED_LINK_ATTRIBUTE = 'publishing_studio.lapsed_preview_link';
+
     /** A preview is never worth indexing: it shows work that has not been released. */
     private const string ROBOTS_TAG = 'noindex, nofollow, noarchive';
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Read before the page is drawn: a page that may be stored is drawn as for a guest, and the cookie would then not
+        // belong to the person who opened the preview. Only a preview link sets the cookie, so no other visit asks who it is.
+        $cookieHolder = $request->query(self::QUERY_PARAM) !== null ? $this->cookieSignatureContext($request) : null;
         $workspace = $this->resolve($request);
 
-        if (! $workspace instanceof Workspace && $request->attributes->get(self::REQUEST_ENDED_PREVIEW_ATTRIBUTE) === true) {
+        if (! $workspace instanceof Workspace
+            && ($request->attributes->get(self::REQUEST_ENDED_PREVIEW_ATTRIBUTE) === true || $request->attributes->get(self::REQUEST_LAPSED_LINK_ATTRIBUTE) === true)) {
             return $this->previewEnded($request);
         }
 
@@ -88,7 +95,7 @@ final class ResolveWorkspaceContext
         if ($workspace instanceof Workspace
             && $request->hasValidSignature()
             && $request->query(self::QUERY_PARAM) !== null) {
-            $cookieValue = $this->signedCookieValue($request, $workspace);
+            $cookieValue = $this->signedCookieValue($request, $workspace, $cookieHolder);
 
             if ($cookieValue !== null) {
                 $link = $request->attributes->get(self::REQUEST_PREVIEW_LINK_ATTRIBUTE);
@@ -130,13 +137,33 @@ final class ResolveWorkspaceContext
         return $response;
     }
 
-    /** A shared link to a workspace that was published or discarded says so instead of rendering stale draft context. */
+    /**
+     * The workspace this person has open in preview, on a request that does not run in it, such as one from the admin.
+     * The cookie is checked as on the site.
+     */
+    public function openIn(Request $request): ?Workspace
+    {
+        return $this->workspaceFromVerifiedCookie($request);
+    }
+
+    /**
+     * A shared link to a workspace that was published or discarded says so instead of rendering stale draft context. One
+     * that ran out or was revoked says that, because the live page in its place looks like a draft without the changes.
+     */
     private function previewEnded(Request $request): Response
     {
+        $hasLapsed = $request->attributes->get(self::REQUEST_LAPSED_LINK_ATTRIBUTE) === true;
+        $title = $hasLapsed
+            ? __('capell-publishing-studio::workspace.preview_link_lapsed.title')
+            : __('capell-publishing-studio::workspace.preview_ended.title');
+        $description = $hasLapsed
+            ? __('capell-publishing-studio::workspace.preview_link_lapsed.description')
+            : __('capell-publishing-studio::workspace.preview_ended.description');
+
         $response = response(
             '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>'
-            . e((string) __('capell-publishing-studio::workspace.preview_ended.title')) . '</title><p>'
-            . e((string) __('capell-publishing-studio::workspace.preview_ended.description')) . '</p>',
+            . e((string) $title) . '</title><p>'
+            . e((string) $description) . '</p>',
             Response::HTTP_GONE,
             [
                 'Content-Type' => 'text/html; charset=UTF-8',
@@ -181,6 +208,8 @@ final class ResolveWorkspaceContext
                 if (is_string($token) && $token !== '' && $previewLinksAvailable) {
                     $link = PreviewLink::query()->where('token_hash', hash('sha256', $token))->first();
                     if (! $link instanceof PreviewLink || ! $link->isUsable()) {
+                        $request->attributes->set(self::REQUEST_LAPSED_LINK_ATTRIBUTE, true);
+
                         return null;
                     }
 
@@ -222,7 +251,24 @@ final class ResolveWorkspaceContext
             }
         }
 
-        return $this->workspaceFromVerifiedCookie($request);
+        $workspace = $this->workspaceFromVerifiedCookie($request);
+
+        if ($this->isPreviewUrlPastItsTime($request) && $workspace?->uuid !== $request->query(self::QUERY_PARAM)) {
+            $request->attributes->set(self::REQUEST_LAPSED_LINK_ATTRIBUTE, true);
+
+            return null;
+        }
+
+        return $workspace;
+    }
+
+    /** An address this site signed for a preview, whose time is over. A changed one is an ordinary visit. */
+    private function isPreviewUrlPastItsTime(Request $request): bool
+    {
+        return is_string($request->query(self::QUERY_PARAM))
+            && is_string($request->query(self::TOKEN_PARAM))
+            && ! $request->hasValidSignature()
+            && URL::hasCorrectSignature($request);
     }
 
     /**
@@ -247,10 +293,8 @@ final class ResolveWorkspaceContext
         }
     }
 
-    private function signedCookieValue(Request $request, Workspace $workspace): ?string
+    private function signedCookieValue(Request $request, Workspace $workspace, ?string $context): ?string
     {
-        $context = $this->cookieSignatureContext($request);
-
         if ($context === null) {
             return null;
         }

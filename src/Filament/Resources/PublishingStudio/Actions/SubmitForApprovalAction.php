@@ -46,7 +46,7 @@ class SubmitForApprovalAction extends Action
 
                 Notification::make()
                     ->title(__('capell-admin::workspace.notifications.submitted'))
-                    ->body(DescribeWorkspaceSignOffsAction::run($record, $user))
+                    ->body(e(DescribeWorkspaceSignOffsAction::run($record, $user)))
                     ->success()
                     ->send();
             });

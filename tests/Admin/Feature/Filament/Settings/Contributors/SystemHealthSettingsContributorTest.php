@@ -9,7 +9,8 @@ it('declares all system health settings keys', function (): void {
     $entries = (new SystemHealthSettingsContributor)->settingsKeys();
     $keys = collect($entries)->pluck('key')->all();
 
-    expect($keys)->toContain('registry_health', 'migrations_health', 'packages_installed', 'tailwind_build_status', 'workspace_merge_history');
+    expect($keys)->toContain('registry_health', 'migrations_health', 'packages_installed', 'workspace_merge_history')
+        ->not->toContain('tailwind_build_status');
 });
 
 it('groups all entries under System health', function (): void {

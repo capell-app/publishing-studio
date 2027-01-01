@@ -79,7 +79,7 @@ it('sends people from the address that was live until then to the address of the
     $this->travel(1)->minutes();
     moveLivePageTo($page, 'tide-tables');
 
-    expect(liveAddressesOf($page))->toBe(['/tide-tables' => null, '/tide-times' => '/tide-tables', '/tides' => '/tide-times']);
+    expect(liveAddressesOf($page))->toBe(['/tide-tables' => null, '/tide-times' => '/tide-tables', '/tides' => '/tide-tables']);
 
     // Whoever publishes can have another workspace open.
     WorkspaceContext::runWith(Workspace::factory()->create(), static fn (): Version => publishOverLive($workspace));

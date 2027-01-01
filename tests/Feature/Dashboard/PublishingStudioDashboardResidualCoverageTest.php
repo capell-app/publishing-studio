@@ -14,13 +14,11 @@ use Capell\PublishingStudio\Actions\Dashboard\BuildContentHealthAction;
 use Capell\PublishingStudio\Actions\Dashboard\BuildMyWorkQueueAction;
 use Capell\PublishingStudio\Actions\Dashboard\BuildRecentlyPublishedAction;
 use Capell\PublishingStudio\Actions\Dashboard\BuildSiteStatsAction;
-use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceContentHealthDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceMyWorkQueueDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceRecentlyPublishedDataProvider;
 use Capell\PublishingStudio\Support\Dashboard\WorkspaceSiteStatsDataProvider;
-use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 it('covers publishing dashboard data providers and their action branches', function (): void {
@@ -29,13 +27,12 @@ it('covers publishing dashboard data providers and their action branches', funct
     $reviewer = $this->createUserWithRole('super_admin');
     $site = Site::factory()->withTranslations()->create(['name' => 'Main Site']);
 
-    $publishedWorkspace = Workspace::factory()->published()->create(['published_at' => now()->subDay()]);
     $draftWorkspace = Workspace::factory()->open()->create(['created_by' => $owner->id]);
     $reviewWorkspace = Workspace::factory()->inReview()->create(['created_by' => $owner->id]);
     $scheduledWorkspace = Workspace::factory()->scheduled(now()->addDays(2))->create(['created_by' => $owner->id]);
 
     $publishedPage = Page::factory()->site($site)->create([
-        'workspace_id' => $publishedWorkspace->id,
+        'visible_from' => now()->subDay(),
         'updated_at' => now()->subDays(120),
     ]);
     $draftPage = Page::factory()->create(['workspace_id' => $draftWorkspace->id]);
@@ -50,17 +47,7 @@ it('covers publishing dashboard data providers and their action branches', funct
             'meta' => ['description' => ''],
         ]);
 
-    Version::query()->create([
-        'uuid' => (string) Str::uuid(),
-        'number' => 99,
-        'name' => 'Dashboard publish',
-        'manifest' => [Page::class => [$publishedPage->id]],
-        'source_workspace_id' => $publishedWorkspace->id,
-        'published_at' => now()->subDay(),
-        'published_by_type' => $owner->getMorphClass(),
-        'published_by_id' => $owner->id,
-    ]);
-
+    $this->actingAs($reviewer);
     $contentHealth = BuildContentHealthAction::run(site: $site, staleDays: 90);
     $workQueue = BuildMyWorkQueueAction::run($owner, limit: 10, scheduledDays: 7);
     $reviewQueue = BuildMyWorkQueueAction::run($reviewer, limit: 10, scheduledDays: 7);
@@ -92,6 +79,6 @@ it('returns empty dashboard datasets when no publishing records match', function
 
     expect(BuildMyWorkQueueAction::run($user)->items->count())->toBe(0)
         ->and(BuildRecentlyPublishedAction::run()->items->count())->toBe(0)
-        ->and(BuildContentHealthAction::run()->issues->toCollection()->pluck('count')->all())->toBe([0, 0, 0, 0])
+        ->and(BuildContentHealthAction::run()->issues->toCollection()->sum('count'))->toBe(0)
         ->and(BuildSiteStatsAction::run('today')->workQueueCount)->toBe(0);
 });

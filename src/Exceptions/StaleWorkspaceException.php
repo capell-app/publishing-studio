@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Exceptions;
 
+use Capell\Core\Contracts\TellsPeopleWhy;
 use Capell\PublishingStudio\Models\Workspace;
 use RuntimeException;
 
@@ -12,7 +13,7 @@ use RuntimeException;
  * starting. Nothing was changed, and trying again starts from the new live
  * version.
  */
-class StaleWorkspaceException extends RuntimeException
+class StaleWorkspaceException extends RuntimeException implements TellsPeopleWhy
 {
     public function __construct(
         public readonly ?Workspace $workspace,
@@ -27,5 +28,12 @@ class StaleWorkspaceException extends RuntimeException
             : (string) __('capell-publishing-studio::workspace.revisions.rollback_release_newer');
 
         parent::__construct($message);
+    }
+
+    public function whyForPeople(): string
+    {
+        return $this->workspace instanceof Workspace
+            ? (string) __('capell-publishing-studio::workspace.publish_refused.newer', ['name' => $this->workspace->name])
+            : $this->getMessage();
     }
 }

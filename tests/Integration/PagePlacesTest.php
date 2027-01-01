@@ -123,3 +123,17 @@ it('never files a draft inside a page of another site', function (): void {
 
     expect(DB::table('pages')->where('id', $elsewhere->id)->value('_rgt'))->toBe($before);
 });
+
+it('keeps the main page that an editor chose for a page when a draft of it goes live', function (): void {
+    $main = Page::factory()->createOne();
+    $chosen = ['canonical_page_id' => $main->id, 'canonical_pageable_type' => $main->getMorphClass(), 'canonical_pageable_id' => $main->id];
+    $copy = Page::factory()->createOne(['site_id' => $main->site_id, 'meta' => $chosen]);
+
+    (new Publisher)->publish(draftOfPage($main), bypassWindow: true, bypassChecks: true);
+
+    $live = Page::query()->where('uuid', $main->uuid)->sole()->getKey();
+
+    expect($live)->not->toBe($main->id)
+        ->and($copy->refresh()->meta['canonical_page_id'])->toBe($live)
+        ->and($copy->meta['canonical_pageable_id'])->toBe($live);
+});

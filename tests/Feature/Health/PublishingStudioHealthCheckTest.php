@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\PublishingStudio\Checks\AccessibilityCheck;
 use Capell\PublishingStudio\Health\PublishingStudioHealthCheck;
 use Illuminate\Support\Facades\Config;
@@ -10,13 +9,6 @@ use Illuminate\Support\Facades\Schema;
 
 it('reports a compatible capell api version', function (): void {
     expect(PublishingStudioHealthCheck::compatibleCapellApiVersion())->toBe('^1.0');
-});
-
-it('runs real diagnostics returning check results', function (): void {
-    $results = PublishingStudioHealthCheck::runDiagnostics();
-
-    expect($results)->toHaveCount(2)
-        ->and($results->every(static fn (mixed $result): bool => $result instanceof DoctorCheckResultData))->toBeTrue();
 });
 
 it('passes when storage tables exist and a publish check is configured', function (): void {

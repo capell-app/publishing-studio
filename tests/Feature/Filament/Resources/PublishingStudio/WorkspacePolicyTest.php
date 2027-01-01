@@ -128,13 +128,35 @@ it('denies unscoped bulk and unsupported workspace operations even with CRUD per
         ->and($recordAbility ? $policy->{$ability}($user, $workspace) : $policy->{$ability}($user))->toBeFalse();
 })->with([
     'bulk delete' => ['deleteAny', false],
-    'restore' => ['restore', true],
     'bulk restore' => ['restoreAny', false],
     'force delete' => ['forceDelete', true],
     'bulk force delete' => ['forceDeleteAny', false],
     'replicate' => ['replicate', true],
     'reorder' => ['reorder', false],
 ]);
+
+it('lets whoever may delete a workspace restore it for 30 days', function (int $daysAgo, bool $mayRestore): void {
+    [$deleter, $reader, $elsewhere] = User::factory()->count(3)->create();
+    [$site, $otherSite] = Site::factory()->count(2)->create();
+    $deleter->givePermissionTo(workspacePermission('delete'));
+    $elsewhere->givePermissionTo(workspacePermission('delete'));
+    $reader->givePermissionTo(workspacePermission('view'));
+    assignWorkspaceSiteRole($elsewhere, $otherSite);
+    assignWorkspaceSiteRole($reader, $site);
+    assignWorkspaceSiteRole($deleter, $site);
+    $workspace = Workspace::factory()->create();
+    Page::factory()->site($site)->createOne(['workspace_id' => $workspace->getKey()]);
+    $policy = new WorkspacePolicy;
+
+    expect($policy->restore($deleter, $workspace))->toBeFalse();
+
+    $workspace->delete();
+    $this->travel($daysAgo)->days();
+
+    expect($policy->restore($deleter, $workspace))->toBe($mayRestore)
+        ->and($policy->restore($reader, $workspace))->toBeFalse()
+        ->and($policy->restore($elsewhere, $workspace))->toBeFalse();
+})->with(['the same day' => [0, true], 'on the last day' => [29, true], 'after it' => [31, false]]);
 
 it('user with create permission can create a workspace', function (): void {
     $user = User::factory()->create();

@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Pages\PublishPageDraftAction;
+use Capell\Admin\Contracts\Dashboard\DraftsSentForReview;
+use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Core\Contracts\Publishing\PageApprovals;
+use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
@@ -20,6 +25,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Livewire;
 use Sinnbeck\DomAssertions\Support\DomParser;
@@ -111,17 +117,143 @@ it('asks everybody who may publish on that site, but not whoever sends it, once'
         ->and($page->refresh()->name)->toBe('Opening hours');
 });
 
-it('takes nothing for review where the switch is off, or from somebody who may not edit the page', function (string $case): void {
+it('takes nothing for review where the switch is off for whoever may publish, or from somebody who may not edit the page', function (string $case): void {
     $site = sendForReviewSite();
     $this->setApprovals($site, $case !== 'switched off');
     $this->setApprovals(sendForReviewSite(), true);
     $page = sendForReviewPage($site);
     $author = sendForReviewPerson($case === 'another site' ? sendForReviewSite() : $site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
+    if ($case === 'switched off') {
+        $author = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_REVIEWER);
+    }
+
     sendForReviewActAs($author, $site);
 
     expect(fn () => resolve(PageApprovals::class)->sendForReview($page, $author))->toThrow(AuthorizationException::class)
         ->and(ApprovalRequest::query()->count())->toBe(0);
 })->with(['switched off', 'another site']);
+
+it('lets whoever may write but not publish send for review while approvals are off', function (int $daysAgo): void {
+    $site = sendForReviewSite();
+    $this->setApprovals($site, false);
+    $page = sendForReviewPage($site, ['visible_from' => $daysAgo > 0 ? now()->subDays($daysAgo) : now()->addYears(100)]);
+    $author = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
+    $publisher = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_REVIEWER);
+
+    sendForReviewActAs($publisher, $site);
+    expect(resolve(PageApprovals::class)->areOnFor($page))->toBeFalse();
+
+    sendForReviewActAs($author, $site);
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertActionVisible('sendForReview')->callAction('sendForReview');
+
+    expect(ApprovalRequest::query()->count())->toBe(1)
+        ->and($publisher->notifications()->count())->toBe(1)
+        ->and(ListRecordsSentForReviewAction::run($publisher, $site->id))->toHaveCount(1)
+        ->and(ListRecordsSentForReviewAction::run($author, $site->id))->toBe([]);
+})->with(['never published' => 0, 'live' => 1]);
+
+it('says plainly that nobody on the site may publish', function (): void {
+    $site = sendForReviewSite();
+    $page = sendForReviewPage($site, ['visible_from' => now()->addYears(100)]);
+    sendForReviewPerson(sendForReviewSite(), InstallPageReviewRolesAction::ROLE_REVIEWER);
+    $author = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
+    sendForReviewActAs($author, $site);
+
+    resolve(PageApprovals::class)->sendForReview($page, $author);
+
+    Notification::assertNotified(Notification::make('sent-for-review')->success()
+        ->title(__('capell-publishing-studio::approvals.sent'))
+        ->body(__('capell-publishing-studio::approvals.nobody_may_publish')));
+});
+
+it('tells only whoever sent it that their work was published', function (string $how): void {
+    $site = sendForReviewSite();
+    $this->setApprovals($site, true);
+    $author = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
+    $publisher = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_REVIEWER);
+    $isDraft = str_starts_with($how, 'draft');
+    $page = sendForReviewPage($site, $isDraft ? [] : ['visible_from' => now()->addYears(100)]);
+    $sender = $how === 'own work' ? $publisher : $author;
+    sendForReviewActAs($sender, $site);
+    if ($isDraft) {
+        Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Winter hours')->callAction('sendForReview');
+    } else {
+        resolve(PageApprovals::class)->sendForReview($page, $sender);
+    }
+
+    $draft = $isDraft ? PageDraft::query()->sole() : null;
+    $before = $author->notifications()->count() + $publisher->notifications()->count();
+
+    ContentLock::query()->delete();
+    sendForReviewActAs($publisher, $site);
+
+    if ($how === 'draft planned') {
+        $draft?->update(['goes_live_at' => now()->addHour()]);
+        expect($author->notifications()->count())->toBe(0);
+    }
+
+    $draft instanceof PageDraft ? PublishPageDraftAction::run($page, $publisher, $draft->refresh()->revision) : $page->update(['visible_from' => now()->subMinute()]);
+    $page->update(['visible_from' => now()->subMinutes(2)]);
+
+    expect($author->notifications()->count() + $publisher->notifications()->count() - $before)->toBe($how === 'own work' ? 0 : 1);
+
+    if ($how !== 'own work') {
+        expect($author->notifications()->sole()->data['title'])->toBe(__('capell-publishing-studio::approvals.published_title', ['page' => $isDraft ? 'Winter hours' : 'Opening hours']));
+    }
+})->with(['page', 'draft', 'draft planned', 'own work']);
+
+it('tells the sender in their own language, also of a date to come, and not once they left the site', function (int $minutes, bool $hasLeft, ?string $start): void {
+    $german = Language::factory()->create(['code' => 'de', 'locale' => 'de_DE']);
+    $site = sendForReviewSite();
+    $author = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
+    $author->forceFill(['preferred_admin_language_id' => $german->id])->save();
+    $publisher = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_REVIEWER);
+    $page = sendForReviewPage($site, ['visible_from' => now()->addYears(100)]);
+    sendForReviewActAs($author, $site);
+    resolve(PageApprovals::class)->sendForReview($page, $author);
+
+    if ($hasLeft) {
+        $author->removeRoleForSite($site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
+    }
+
+    sendForReviewActAs($publisher, $site);
+    $page->update(['visible_from' => now()->addMinutes($minutes)]);
+
+    $titles = $author->notifications()->get()->map(static fn (object $notice): string => $notice->data['title'])->all();
+    expect($titles)->toHaveCount($start === null ? 0 : 1);
+
+    if ($start !== null && $start !== '') {
+        expect($titles[0])->toStartWith($start);
+    }
+})->with([
+    'published' => [-1, false, '„Opening hours“ wurde veröffentlicht'],
+    'planned' => [1440, false, '„Opening hours“ geht online: '],
+    'left the site' => [-1, true, null],
+]);
+
+it('says that a page waits for review in the lists until it is decided', function (): void {
+    $site = sendForReviewSite();
+    $author = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
+    $publisher = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_REVIEWER);
+    $page = sendForReviewPage($site, ['visible_from' => now()->addYears(100)]);
+    $status = static function () use ($page): string {
+        app()->forgetScopedInstances();
+
+        return resolve(PageTableStatusResolver::class)->resolve($page->refresh())->shortLabel;
+    };
+    sendForReviewActAs($author, $site);
+    expect($status())->toBe('Draft');
+
+    resolve(PageApprovals::class)->sendForReview($page, $author);
+    expect($status())->toBe('Waiting for review')
+        ->and(resolve(DraftsSentForReview::class)->waitingAmong([$page]))->toBe([$page->id]);
+    Livewire::test(ListPages::class)->assertSee('Waiting for review');
+
+    sendForReviewActAs($publisher, $site);
+    SendBackAction::run($page, $publisher, 'Say which days.');
+    expect($status())->toBe('Draft')
+        ->and(resolve(DraftsSentForReview::class)->waitingAmong([$page]))->toBe([]);
+});
 
 it('sends a page back with a note the author sees, and takes it again after that', function (): void {
     $site = sendForReviewSite();
@@ -155,6 +287,28 @@ it('sends a page back with a note the author sees, and takes it again after that
         ->and($publisher->notifications()->count())->toBe(2);
 });
 
+it('shows a page name, a person and a note in a notice as they were typed', function (): void {
+    $site = sendForReviewSite();
+    $this->setApprovals($site, true);
+    $page = sendForReviewPage($site, ['name' => 'Prices <b>2027</b>']);
+    $author = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_CONTRIBUTOR);
+    $author->forceFill(['name' => 'Ada <b>Byron</b>'])->save();
+    $publisher = sendForReviewPerson($site, InstallPageReviewRolesAction::ROLE_REVIEWER);
+    sendForReviewActAs($author, $site);
+    sendForReviewDraft($page, $author);
+    resolve(PageApprovals::class)->sendForReview($page, $author);
+
+    sendForReviewActAs($publisher, $site);
+    SendBackAction::run($page, $publisher, 'Add the <b>dates</b>');
+
+    $waiting = $publisher->notifications()->sole()->data;
+    $back = $author->notifications()->sole()->data;
+
+    expect($waiting['title'] . $waiting['body'] . $back['title'] . $back['body'])
+        ->not->toContain('<b>')
+        ->toContain(e('Prices <b>2027</b>'), e('Ada <b>Byron</b>'), e('Add the <b>dates</b>'));
+});
+
 it('lets nobody decide who may not publish it, or who sent it', function (string $who): void {
     $site = sendForReviewSite();
     $this->setApprovals($site, true);
@@ -185,13 +339,13 @@ it('waits no more once the draft is published or discarded, or the page is live'
     resolve(PageApprovals::class)->sendForReview($page, $author);
 
     sendForReviewActAs($publisher, $site);
-    expect(ListRecordsSentForReviewAction::run($publisher, $site->id, null))->toHaveCount(1)
+    expect(ListRecordsSentForReviewAction::run($publisher, $site->id))->toHaveCount(1)
         ->and(ApprovalNotice::showsForRecord($page))->toBeTrue();
 
     $draft instanceof PageDraft ? $draft->delete() : $page->update(['visible_from' => now()->subMinute()]);
 
     expect(ApprovalNotice::showsForRecord($page->refresh()))->toBeFalse()
-        ->and(ListRecordsSentForReviewAction::run($publisher, $site->id, null))->toBe([])
+        ->and(ListRecordsSentForReviewAction::run($publisher, $site->id))->toBe([])
         ->and(SendBackAction::run($page, $publisher, 'Too late'))->toBeFalse();
 })->with(['draft gone', 'page live']);
 
@@ -209,7 +363,7 @@ it('ends a request once the page is published or gets a date, so it does not com
     $page->update(['visible_from' => now()->addYears(100)]);
 
     expect(ApprovalNotice::showsForRecord($page->refresh()))->toBeFalse()
-        ->and(ListRecordsSentForReviewAction::run($publisher, $site->id, null))->toBe([]);
+        ->and(ListRecordsSentForReviewAction::run($publisher, $site->id))->toBe([]);
 
     sendForReviewActAs($author, $site);
     resolve(PageApprovals::class)->sendForReview($page, $author);
@@ -271,6 +425,25 @@ it('names nothing but the title when only that was changed in the page form', fu
     expect(array_column(DescribeWaitingChangesAction::run($page->refresh(), PageDraft::query()->sole()), 'name'))->toBe(['Title']);
 });
 
+it('names the big heading when a draft changes only its formatting', function (?string $live, ?string $typed, bool $isNamed): void {
+    $page = sendForReviewPage(sendForReviewSite());
+    $words = $page->translations()->sole();
+    $words->update(['title' => 'Opening hours', 'meta' => array_filter([...(array) $words->meta, 'title_html' => $live])]);
+
+    $draft = sendForReviewDraft($page, User::factory()->createOne(), [
+        'name' => 'Winter hours',
+        'translations' => ['record-' . $words->id => ['id' => $words->id, 'title' => 'Opening hours', 'meta' => ['title_html' => $typed]]],
+    ]);
+
+    expect(in_array('Formatted heading', array_column(DescribeWaitingChangesAction::run($page->refresh(), $draft), 'name'), true))->toBe($isNamed);
+})->with([
+    'given' => [null, 'Opening <em>hours</em>', true],
+    'changed' => ['Opening <em>hours</em>', '<strong>Opening</strong> hours', true],
+    'removed' => ['Opening <em>hours</em>', null, true],
+    'the same' => ['Opening <em>hours</em>', 'Opening <em>hours</em>', false],
+    'never there' => [null, null, false],
+]);
+
 it('keeps a request that waits in view after the switch is turned off', function (): void {
     $site = sendForReviewSite();
     $this->setApprovals($site, true);
@@ -291,6 +464,7 @@ it('marks what a draft changes in each language, without markup, and leaves out 
     $page = sendForReviewPage($site);
     $words = $page->translations()->sole();
     $words->update(['title' => 'Hours', 'content' => '<p>Open on Monday</p>']);
+
     $draft = sendForReviewDraft($page, User::factory()->createOne(), [
         'name' => 'Opening hours',
         'translations' => ['record-' . $words->id => ['id' => $words->id, 'title' => 'Hours', 'content' => '<p>Open on <strong>Tuesday</strong></p><script>x</script>']],
@@ -350,7 +524,7 @@ function sendForReviewForms(Page $page, Site $site, User $author, User $publishe
 /** @return list<string> what the buttons do that name this action, each once: a test draws the box above the form twice */
 function sendForReviewButtons(string $html, string $action): array
 {
-    $found = (new DOMXPath(DomParser::new($html)->getDocument()))->query('//button[contains(@*[name()="wire:click"], "' . $action . '")]');
+    $found = new DOMXPath(DomParser::new($html)->getDocument())->query('//button[contains(@*[name()="wire:click"], "' . $action . '")]');
     assert($found instanceof DOMNodeList);
 
     return array_values(array_unique(array_map(static fn (DOMNameSpaceNode|DOMNode $button): string => $button instanceof DOMElement ? $button->getAttribute('wire:click') : '', iterator_to_array($found, false))));
@@ -395,7 +569,7 @@ it('shows the author that it was sent, on the main button, until it comes back',
     $button = static function () use ($page, $author, $site): ?DOMElement {
         sendForReviewActAs($author, $site);
         $html = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertActionVisible('sendForReview')->html();
-        $found = (new DOMXPath(DomParser::new($html)->getDocument()))->query('//button[contains(@*[name()="wire:click"], "sendForReview")]');
+        $found = new DOMXPath(DomParser::new($html)->getDocument())->query('//button[contains(@*[name()="wire:click"], "sendForReview")]');
         assert($found instanceof DOMNodeList && $found->length === 1);
         $element = $found->item(0);
 

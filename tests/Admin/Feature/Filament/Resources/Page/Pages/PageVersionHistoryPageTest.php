@@ -351,6 +351,7 @@ test('restore action enforces the publishing rollback permission at its domain b
     expect($user->can(PublishingStudioPermission::RollbackWorkspace->value))->toBeFalse();
 });
 
+// Outcome: before a rollback the person reads which pages go and which stay
 test('page history discloses and performs a rollback of the entire release including unrelated content', function (): void {
     $registeredDraftables = WorkspaceRegistry::all();
     WorkspaceRegistry::reset();
@@ -407,7 +408,7 @@ test('page history discloses and performs a rollback of the entire release inclu
                     ->and($action->getModalDescription())
                     ->toContain('This affects all published content in the release, including other pages.')
                     ->toContain('Content that later releases published is removed from the live site')
-                    ->toContain('Content saved directly on the live site is kept.')
+                    ->toContain('never released, is kept')
                     ->not->toContain('Nothing is deleted.')
                     ->and($action->getModalSubmitActionLabel())->toBe('Roll back entire release');
 

@@ -8,6 +8,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\HtmlCache\Enums\HtmlCachePermission;
 use Capell\HtmlCache\Jobs\ClearAuthorisedPageCacheJob;
+use Capell\HtmlCache\Models\CachedModelUrl;
 use Capell\PublishingStudio\Filament\Widgets\PageAlertsFilamentWidget;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -133,3 +134,20 @@ it('refuses a browser-side change of the page the alerts widget acts on', functi
         ->set('recordKey', (int) $other->getKey()))
         ->toThrow(CannotUpdateLockedPropertyException::class);
 });
+
+it('speaks of the stored copy only when visitors see something older than what is live', function (int $minutes, bool $mayClear, bool $isSaid): void {
+    $site = Site::factory()->withTranslations()->create();
+    $page = pageAlertsAuthorizationPage($site, '/stored-page');
+    $this->actingAs(pageAlertsAuthorizationSiteUser($site, [($mayClear ? HtmlCachePermission::ClearCachedModelUrls : HtmlCachePermission::ViewCachedModelUrls)->value]));
+    CachedModelUrl::query()->create([
+        'url' => 'https://example.test/stored-page', 'url_hash' => CachedModelUrl::hashUrl('https://example.test/stored-page'), 'path' => '/stored-page',
+        'site_id' => $site->id, 'language_id' => $site->language_id, 'cacheable_type' => $page->getMorphClass(), 'cacheable_id' => $page->getKey(),
+        'cached_at' => now()->addMinutes($minutes),
+    ]);
+
+    expect(pageAlertsAuthorizationWidget($page)->alerts()->has('cached'))->toBe($isSaid);
+})->with([
+    'stored after the last change' => [1, true, false],
+    'older than the last change' => [-60, true, true],
+    'older, but nothing they can do' => [-60, false, false],
+]);

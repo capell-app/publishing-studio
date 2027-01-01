@@ -12,11 +12,7 @@ use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\VersionsRe
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceApprovalsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspaceFieldCommentsRelationManager;
 use Capell\PublishingStudio\Filament\Resources\Users\RelationManagers\WorkspacesRelationManager;
-use Capell\PublishingStudio\Models\PreviewLink;
-use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
-use Capell\PublishingStudio\Models\WorkspaceApproval;
-use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Filament\Schemas\Components\Component;
@@ -24,8 +20,8 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Number;
 use Override;
 
@@ -43,7 +39,7 @@ class PublishingStudioUserSchemaExtender extends AbstractUserResourceBridge
     #[Override]
     public function extendSidebarComponents(Schema $schema, UserSchemaContextData $context): array
     {
-        if (! $context->record instanceof Model) {
+        if (! $context->record instanceof Model || Gate::denies('viewAny', Workspace::class)) {
             return [];
         }
 
@@ -54,11 +50,11 @@ class PublishingStudioUserSchemaExtender extends AbstractUserResourceBridge
                 ->schema([
                     Grid::make(2)
                         ->schema([
-                            $this->summaryText('workspaces', fn (): int => $this->workspaceCount($context->record)),
-                            $this->summaryText('approvals', fn (): int => $this->morphCount(WorkspaceApproval::query(), $context->record, 'actionable')),
-                            $this->summaryText('field_comments', fn (): int => $this->morphCount(WorkspaceFieldComment::query(), $context->record, 'author')),
-                            $this->summaryText('preview_links', fn (): int => $this->morphCount(PreviewLink::query(), $context->record, 'issued_by')),
-                            $this->summaryText('versions', fn (): int => $this->morphCount(Version::query(), $context->record, 'published_by')),
+                            $this->summaryText('workspaces', fn (): int => WorkspacesRelationManager::scopedQueryForUser($context->record)->count()),
+                            $this->summaryText('approvals', fn (): int => WorkspaceApprovalsRelationManager::scopedQueryForUser($context->record)->count()),
+                            $this->summaryText('field_comments', fn (): int => WorkspaceFieldCommentsRelationManager::scopedQueryForUser($context->record)->count()),
+                            $this->summaryText('preview_links', fn (): int => PreviewLinksRelationManager::scopedQueryForUser($context->record)->count()),
+                            $this->summaryText('versions', fn (): int => VersionsRelationManager::scopedQueryForUser($context->record)->count()),
                         ]),
                 ]),
         ];
@@ -94,31 +90,5 @@ class PublishingStudioUserSchemaExtender extends AbstractUserResourceBridge
             __('capell-publishing-studio::workspace.user_bridge.' . $translationKey),
             Number::format($count()),
         ));
-    }
-
-    private function workspaceCount(Model $user): int
-    {
-        return Workspace::query()
-            ->withoutGlobalScopes()
-            ->where(function (Builder $query) use ($user): void {
-                $query
-                    ->where('created_by', $user->getKey())
-                    ->orWhere('updated_by', $user->getKey());
-            })
-            ->count();
-    }
-
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     */
-    private function morphCount(Builder $query, Model $user, string $morphName): int
-    {
-        return $query
-            ->withoutGlobalScopes()
-            ->where($morphName . '_type', $user->getMorphClass())
-            ->where($morphName . '_id', $user->getKey())
-            ->count();
     }
 }

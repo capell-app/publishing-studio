@@ -34,3 +34,11 @@ it('is discovered via the DashboardSettingsContributor tag', function (): void {
     $keys = collect(DashboardSettingsSchema::allContributedKeys())->pluck('key')->all();
     expect($keys)->toContain('setup_health', 'site_traffic');
 });
+
+it('offers no switch for a workspace panel while workspaces are off', function (): void {
+    $this->setWorkspacesEnabled(false);
+    $keys = array_column((new DefaultDashboardSettingsContributor)->settingsKeys(), 'key');
+
+    expect(array_intersect(['content_scheduler', 'workspace_activity', 'my_work_queue'], $keys))->toBe([])
+        ->and($keys)->toContain('recently_published', 'content_health');
+});

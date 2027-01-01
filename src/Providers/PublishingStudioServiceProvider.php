@@ -41,7 +41,6 @@ use Capell\MigrationAssistant\Contracts\PageImportTargetResolver;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\EnsurePublishingStudioPermissionsAction;
 use Capell\PublishingStudio\BelongsToWorkspace;
-use Capell\PublishingStudio\Bridges\PublishingStudioFrontendAuthoringBridge;
 use Capell\PublishingStudio\Contributors\DraftableReleaseWorkspaceItemContributor;
 use Capell\PublishingStudio\Events\WorkspaceEventDispatcher;
 use Capell\PublishingStudio\Events\WorkspaceStateChanged;
@@ -69,6 +68,7 @@ use Capell\PublishingStudio\PublishScheduledPublishingStudioJob;
 use Capell\PublishingStudio\References\RecordReference;
 use Capell\PublishingStudio\References\RecordRule;
 use Capell\PublishingStudio\ReleaseWorkspaceItemRegistry;
+use Capell\PublishingStudio\Support\ApprovalHistory;
 use Capell\PublishingStudio\Support\DraftContent;
 use Capell\PublishingStudio\Support\FirstInstall;
 use Capell\PublishingStudio\Support\PageFormWhileWaiting;
@@ -84,6 +84,7 @@ use Capell\PublishingStudio\Support\RecordIdentity;
 use Capell\PublishingStudio\Support\RefuseSecondLiveCopy;
 use Capell\PublishingStudio\Support\RenderHooks\WorkspacePreviewPillHook;
 use Capell\PublishingStudio\Support\SiteApprovals;
+use Capell\PublishingStudio\Support\Upgrade\JoinPageVisitsUpgradeStep;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceContextScope;
 use Capell\PublishingStudio\WorkspaceRegistry;
@@ -130,7 +131,6 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
         $this->app->register(AdminServiceProvider::class);
         $this->app->singleton(ReleaseWorkspaceItemRegistry::class);
-        PublishingStudioFrontendAuthoringBridge::register($this->app);
 
         Event::listen(WorkspaceStateChanged::class, AnnounceWorkspaceTransitionToCore::class);
 
@@ -277,6 +277,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
 
     private function registerExtenders(): self
     {
+        $this->app->tag([JoinPageVisitsUpgradeStep::class], JoinPageVisitsUpgradeStep::TAG);
         $this->app->tag([PublishingStudioPageTableExtender::class], PageTableExtender::TAG);
         $this->app->tag([PagesInWorkspacesWidgetExtender::class], PageResourceWidgetExtender::TAG);
         $this->app->tag([PublishingStudioPageEditExtender::class], PageEditExtender::TAG);
@@ -284,6 +285,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
         $this->app->tag([PublishingStudioPageExportExtender::class], PageExportExtender::TAG);
         $this->app->tag([PublishingStudioPageResourcePageExtender::class], PageResourcePageExtender::TAG);
         PageFormWhileWaiting::register();
+        ApprovalHistory::register();
 
         return $this;
     }
@@ -374,7 +376,7 @@ final class PublishingStudioServiceProvider extends ServiceProvider
                 RecordReference::columnStays('capell_ai_creator_draft_operations', 'page_id', 'history'),
                 RecordReference::columnStays('capell_public_render_contract_events', 'page_id', 'history'),
             ],
-            jsonKeys: ['page_id', 'page_ids'],
+            jsonKeys: ['page_id', 'page_ids', 'canonical_page_id'],
         ));
 
         // Words belong to a page, article or event, so Publisher settles that record first:

@@ -7,6 +7,7 @@ return [
     'discuss_field' => 'Dieses Feld besprechen',
     'fields' => [
         'title' => 'Titel',
+        'title_html' => 'Formatierte Überschrift',
         'name' => 'Name',
         'slug' => 'URL-Slug',
         'content' => 'Inhalt',

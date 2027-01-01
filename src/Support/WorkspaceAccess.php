@@ -9,7 +9,10 @@ use Capell\Admin\Support\SiteScope;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Workspace;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -84,6 +87,62 @@ final class WorkspaceAccess
                             });
                     });
             });
+    }
+
+    /**
+     * The same for workspaces that are published. Their pages have left them, so the record of the publish says which
+     * pages those were. One that published no page belongs to the person who made it.
+     *
+     * @param  Builder<Workspace>  $query
+     * @return Builder<Workspace>
+     */
+    public static function scopePublishedVisibleTo(Builder $query, ?Authenticatable $actor): Builder
+    {
+        if (! $actor instanceof Authenticatable) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if (SiteScope::isGlobalActor($actor)) {
+            return $query;
+        }
+
+        $siteIds = self::assignedSiteIds($actor)->all();
+        $page = new Page;
+        $workspaceKey = $query->getModel()->getQualifiedKeyName();
+        $publishedPages = static fn (): Builder => PublishingRevision::query()
+            ->select('id')
+            ->whereColumn('workspace_id', $workspaceKey)
+            ->where('event_type', PublishingRevisionEventEnum::Published->value)
+            ->whereIn('revisionable_type', array_unique([Page::class, $page->getMorphClass()]));
+        // Pages in the bin count as well. A page that is gone for good no longer says where it was, so it counts as elsewhere.
+        $pagesOnTheirSites = Page::query()->withoutGlobalScopes()->select('id')->whereIn('site_id', $siteIds);
+
+        return $query->where(static fn (Builder $visible): Builder => $visible
+            ->where(static fn (Builder $theirs): Builder => $theirs
+                ->whereExists($publishedPages())
+                ->whereNotExists($publishedPages()->whereNotIn('revisionable_id', $pagesOnTheirSites)))
+            ->orWhere(static fn (Builder $withoutPages): Builder => $withoutPages
+                ->whereNotExists($publishedPages())
+                ->where($query->getModel()->qualifyColumn('created_by'), $actor->getAuthIdentifier())));
+    }
+
+    /**
+     * Open and published workspaces together, each by where its pages are or were.
+     *
+     * @param  Builder<Workspace>  $query
+     * @return Builder<Workspace>
+     */
+    public static function scopeOpenOrPublishedVisibleTo(Builder $query, ?Authenticatable $actor): Builder
+    {
+        if ($actor instanceof Authenticatable && SiteScope::isGlobalActor($actor)) {
+            return $query;
+        }
+
+        $status = $query->getModel()->qualifyColumn('status');
+
+        return $query->where(static fn (Builder $visible): Builder => $visible
+            ->where(static fn (Builder $open): Builder => self::scopeVisibleTo($open->where($status, '!=', WorkspaceStatusEnum::Published->value), $actor))
+            ->orWhere(static fn (Builder $published): Builder => self::scopePublishedVisibleTo($published->where($status, WorkspaceStatusEnum::Published->value), $actor)));
     }
 
     public static function actorCanUseWorkspace(Authenticatable $actor, Workspace $workspace): bool

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceActivityAction;
 use Capell\PublishingStudio\Data\Dashboard\WorkspaceActivityData;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Filament\Widgets\WorkspaceActivityFilamentWidget;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Publisher;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -43,17 +45,19 @@ it('scopes every activity aggregate and projection to visible workspaces', funct
         foreach ([WorkspaceStatusEnum::InReview, WorkspaceStatusEnum::Published] as $status) {
             $workspace = Workspace::factory()->create([
                 'name' => $name,
-                'status' => $status,
+                'status' => $status === WorkspaceStatusEnum::Published ? WorkspaceStatusEnum::Approved : $status,
                 'created_by' => $creatorId,
                 'created_at' => now()->subDays(10),
-                'published_at' => $status === WorkspaceStatusEnum::Published ? now()->subHour() : null,
             ]);
 
             foreach ($siteIds as $siteId) {
-                Page::withoutEvents(fn (): Page => Page::factory()->create([
-                    'site_id' => $siteId,
-                    'workspace_id' => $workspace->id,
-                ]));
+                $page = Page::factory()->create(['site_id' => $siteId]);
+                (new CopyOnWriteAction)->cloneForEdit($page->fill(['name' => $name . ' page']), $workspace);
+            }
+
+            // A publish takes the pages out of the workspace, so who may see it can only be asked after a real one.
+            if ($status === WorkspaceStatusEnum::Published) {
+                (new Publisher)->publish($workspace, bypassWindow: true, bypassChecks: true);
             }
         }
     }

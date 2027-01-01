@@ -7,6 +7,7 @@ return [
     'discuss_field' => 'Discuss this field',
     'fields' => [
         'title' => 'Title',
+        'title_html' => 'Formatted heading',
         'name' => 'Name',
         'slug' => 'URL slug',
         'content' => 'Content',

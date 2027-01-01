@@ -73,8 +73,12 @@ class ApprovalNotice extends Widget implements HasActions, HasSchemas
         $line = $request instanceof ApprovalRequest && $record instanceof Publishable ? ResolvePageSavingAction::run($record, $viewer)->line : null;
         $person = $request?->wasSentBack() === true ? $request->sentBackBy : $request?->requestedBy;
 
+        $changedBy = $record instanceof Model && $request?->wasSentBack() === false ? $request->changedSinceBy($record, $viewer) : null;
+
         return view($this->view, [
             'request' => $request,
+            // They sent something else than what is here now, so whoever decides hears who changed it.
+            'changedBy' => $changedBy instanceof Authenticatable ? PersonName::of($changedBy) : null,
             'isOwn' => $request?->isFrom(Auth::user()) === true,
             'mayDecide' => SendBackPageAction::isFor($record),
             'liveUrl' => $line?->liveUrl,

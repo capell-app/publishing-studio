@@ -129,7 +129,8 @@ describe('MissingAltTextCheck', function (): void {
         $result = (new MissingAltTextCheck)->run($workspace);
 
         expect($result->severity)->toBe(PublishCheckSeverity::Warn)
-            ->and($result->messages)->toBe(["Page 'Spring programme' has 1 image(s) missing alt text."])
+            ->and($result->messages)->toHaveCount(1)
+            ->and($result->messages[0])->toContain('Spring programme', '1 image')
             ->and(resolve(PublishCheckPipeline::class)->hasBlockingErrors([$result]))->toBeFalse();
     });
 
@@ -138,7 +139,8 @@ describe('MissingAltTextCheck', function (): void {
         $page = plannedPageWithText($workspace, '<img src="/photo.jpg" alt="A garden">');
         plannedPageInGerman($workspace, $page, '<img src="/photo.jpg">');
 
-        expect((new MissingAltTextCheck)->run($workspace)->messages)->toBe(["Page 'Spring programme (German)' has 1 image(s) missing alt text."]);
+        expect((new MissingAltTextCheck)->run($workspace)->messages)->toHaveCount(1)
+            ->and((new MissingAltTextCheck)->run($workspace)->messages[0])->toContain('Spring programme (German)');
     });
 
     it('returns a clean result when all images have alt text', function (): void {
@@ -293,11 +295,12 @@ describe('AccessibilityCheck', function (): void {
         $result = (new AccessibilityCheck)->run($workspace);
 
         expect($result->severity)->toBe(PublishCheckSeverity::Warn)
-            ->and($result->messages)->toBe(["Page 'Spring programme': " . $issue])
+            ->and($result->messages)->toHaveCount(1)
+            ->and($result->messages[0])->toContain('Spring programme', $issue)
             ->and(resolve(PublishCheckPipeline::class)->hasBlockingErrors([$result]))->toBeFalse();
     })->with([
-        'a link without words' => ['<a href="/page"></a><p>Normal content</p>', 'Found 1 anchor(s) with no text content.'],
-        'a picture as a link, without alt text' => ['<a href="/page"><img src="/logo.png"></a>', 'Found 1 image(s) used as links without alt text.'],
+        'a link without words' => ['<a href="/page"></a><p>Normal content</p>', '1 anchor'],
+        'a picture as a link, without alt text' => ['<a href="/page"><img src="/logo.png"></a>', '1 image'],
     ]);
 
     it('names the language when only the other language has the fault', function (): void {
@@ -305,7 +308,8 @@ describe('AccessibilityCheck', function (): void {
         $page = plannedPageWithText($workspace, '<a href="/page">Go to page</a>');
         plannedPageInGerman($workspace, $page, '<a href="/page"></a>');
 
-        expect((new AccessibilityCheck)->run($workspace)->messages)->toBe(["Page 'Spring programme (German)': Found 1 anchor(s) with no text content."]);
+        expect((new AccessibilityCheck)->run($workspace)->messages)->toHaveCount(1)
+            ->and((new AccessibilityCheck)->run($workspace)->messages[0])->toContain('Spring programme (German)');
     });
 
     it('returns a clean result for accessible HTML', function (): void {

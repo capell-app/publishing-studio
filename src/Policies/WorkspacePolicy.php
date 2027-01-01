@@ -84,9 +84,10 @@ class WorkspacePolicy
         return false;
     }
 
+    /** Whoever may delete a workspace may bring it back, for as long as the delete window says. */
     public function restore(Authenticatable $user, Workspace $workspace): bool
     {
-        return false;
+        return $workspace->canStillBeRestored() && $this->delete($user, $workspace);
     }
 
     public function restoreAny(Authenticatable $user): bool

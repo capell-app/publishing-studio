@@ -27,10 +27,10 @@ class WorkspaceFieldCommentsRelationManager extends RelationManager
     {
         $morphKey = static::userMorphKey($user);
 
-        return WorkspaceFieldComment::query()
+        return static::ofVisibleDrafts(WorkspaceFieldComment::query()
             ->withoutGlobalScopes()
             ->where('author_type', $morphKey['type'])
-            ->where('author_id', $morphKey['id']);
+            ->where('author_id', $morphKey['id']));
     }
 
     #[Override]

@@ -13,9 +13,9 @@ return [
     'blockers' => [
         'address_taken' => 'Die Adresse :url wird bereits von einer Seite der Live-Website verwendet.',
         'not_published' => 'Nicht veröffentlicht',
-        'not_published_body' => 'Dies würde verhindern, dass es live geht. Ein genehmigter Arbeitsbereich lässt sich nicht mehr ändern. Korrigieren Sie es daher, wo möglich, auf der Live-Website oder beginnen Sie einen neuen Arbeitsbereich:',
+        'not_published_body' => 'Dies würde verhindern, dass es live geht. Ein freigegebener Arbeitsbereich lässt sich nicht mehr ändern. Korrigieren Sie es daher, wo möglich, auf der Live-Website oder beginnen Sie einen neuen Arbeitsbereich:',
         'not_scheduled' => 'Nicht geplant',
-        'not_scheduled_body' => 'Dies würde verhindern, dass es live geht. Ein genehmigter Arbeitsbereich lässt sich nicht mehr ändern. Korrigieren Sie es daher, wo möglich, auf der Live-Website oder beginnen Sie einen neuen Arbeitsbereich:',
+        'not_scheduled_body' => 'Dies würde verhindern, dass es live geht. Ein freigegebener Arbeitsbereich lässt sich nicht mehr ändern. Korrigieren Sie es daher, wo möglich, auf der Live-Website oder beginnen Sie einen neuen Arbeitsbereich:',
         'open_page' => '„:page“ öffnen',
     ],
     'calendar' => [
@@ -31,13 +31,13 @@ return [
         'workspace_unpublish' => 'Die öffentliche Sichtbarkeit des Arbeitsbereichs läuft automatisch ab.',
     ],
     'did_not_run' => [
-        'label' => 'Nicht live gegangen',
+        'label' => 'Nicht online gegangen',
         'nothing_to_retry' => 'Es gibt nichts erneut zu versuchen. Möglicherweise ist es inzwischen live gegangen.',
         'publish_link' => 'Arbeitsbereich öffnen',
         'publish_next' => 'Öffnen Sie den Arbeitsbereich, sobald dies behoben ist, und wählen Sie „:action“.',
         'publish_retries' => 'Capell versucht es in den nächsten ein bis zwei Stunden von selbst erneut. Sie können es auch im Arbeitsbereich erneut versuchen.',
         'publish_summary' => '„:workspace“ sollte am :time live gehen. Das ist nicht geschehen und es wurde nichts veröffentlicht.',
-        'publish_title' => 'Nicht live gegangen: :workspace',
+        'publish_title' => 'Nicht online gegangen: :workspace',
         'reasons' => [
             'actor_inactive' => 'Das Konto der Person, die dies geplant hat, wurde deaktiviert.',
             'actor_missing' => 'Das Konto der Person, die dies geplant hat, gibt es nicht mehr.',
@@ -83,7 +83,7 @@ return [
         'review_reminder_at' => 'Prüferinnerung am',
         'takedown_reminder_at' => 'Erinnerung an die Depublizierung am',
         'unpublish_at' => 'Veröffentlichung aufheben am',
-        'unpublish_at_help' => 'Beendet die öffentliche Sichtbarkeit zu diesem Zeitpunkt. Inhalte und Revisionen bleiben im Admin-Bereich verfügbar.',
+        'unpublish_at_help' => 'Beendet die öffentliche Sichtbarkeit zu diesem Zeitpunkt. Inhalte und Fassungen bleiben in der Verwaltung verfügbar.',
     ],
     'filters' => [
         'event_type' => 'Ereignis',
@@ -110,8 +110,8 @@ return [
     'notifications' => [
         'cancelled' => 'Zeitplaner-Ereignis abgebrochen',
         'publish_conflict_body' => 'Die geplante Veröffentlichung von „:workspace“ wurde angehalten und es wurde nichts veröffentlicht. Dies wurde auf der Live-Website geändert, nachdem der Entwurf begonnen wurde: :names.',
-        'publish_conflict_cta' => '„Workspaces“ öffnen',
-        'publish_conflict_next' => 'Öffnen Sie „Workspaces“, wählen Sie „:cancel“ und dann „:publish“. Dort können Sie die Live-Änderungen ersetzen oder abbrechen und sie zuerst in den Entwurf übernehmen.',
+        'publish_conflict_cta' => '„Arbeitsbereiche“ öffnen',
+        'publish_conflict_next' => 'Öffnen Sie „Arbeitsbereiche“, wählen Sie „:cancel“ und dann „:publish“. Dort können Sie die Live-Änderungen ersetzen oder abbrechen und sie zuerst in den Entwurf übernehmen.',
         'publish_conflict_subject' => 'Nicht veröffentlicht: :workspace',
         'retry_failed' => 'Wiederholung des Zeitplaner-Ereignisses fehlgeschlagen',
         'retry_succeeded' => 'Wiederholung des Zeitplaner-Ereignisses abgeschlossen',
@@ -153,7 +153,7 @@ return [
         'unpublish_pages_unknown' => 'Capell weiß nicht, welche Seiten dieser Arbeitsbereich veröffentlicht hat, und hat daher keine von der Website genommen. Legen Sie das Enddatum an den Seiten selbst fest.',
         'invalid_date' => 'Das Datum für :field ist ungültig.',
         'publish_future' => 'Das Veröffentlichungsdatum muss in der Zukunft liegen.',
-        'publish_status' => 'Der Arbeitsbereich muss genehmigt sein, bevor er zur Veröffentlichung geplant werden kann.',
+        'publish_status' => 'Der Arbeitsbereich muss freigegeben sein, bevor er zur Veröffentlichung geplant werden kann.',
         'review_before_publish' => 'Die Prüferinnerung muss vor dem Veröffentlichungsdatum liegen.',
         'review_status' => 'Prüferinnerungen können nur für prüfbare Arbeitsbereiche festgelegt werden.',
         'unpublish_after_publish' => 'Das Datum zur Aufhebung der Veröffentlichung muss nach dem Veröffentlichungsdatum liegen.',

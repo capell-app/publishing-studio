@@ -9,6 +9,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\TableName;
 use Capell\PublishingStudio\Models\ApprovalRequest;
 use Capell\PublishingStudio\Models\Version;
+use Capell\PublishingStudio\Support\PageVisits;
 use Capell\PublishingStudio\Support\PageWords;
 use Capell\PublishingStudio\Support\RecordIdentity;
 use Capell\PublishingStudio\Support\RecordKeys;
@@ -52,6 +53,9 @@ final class SwitchLiveCopy
 
     /** @var array<class-string<Model>, true> trees with a row that changed places */
     private array $trees = [];
+
+    /** @var list<array{Model, list<int>}> pages that changed places, with their other copies */
+    private array $pages = [];
 
     /** @var list<array{Model, Version, list<int>}> pages a rollback restored, with their other copies */
     private array $restoredPages = [];
@@ -133,8 +137,8 @@ final class SwitchLiveCopy
     }
 
     /**
-     * Rewrites the ids kept inside JSON for every record switched, numbers the trees again and settles the addresses of
-     * the pages restored and published.
+     * Rewrites the ids kept inside JSON for every record switched, numbers the trees again, settles the addresses of
+     * the pages restored and published, and keeps their visits with them.
      *
      * @return array<string, array<int|string, mixed>> what the release's manifest has to remember about content
      */
@@ -149,6 +153,10 @@ final class SwitchLiveCopy
 
         foreach ($this->leftAddresses as [$page, $left]) {
             new PageWords()->forward($page, $left);
+        }
+
+        foreach ($this->pages as [$page, $otherIds]) {
+            new PageVisits($this->schema)->follow($page, $otherIds);
         }
 
         return array_filter([Version::BROUGHT_WITH_DRAFT => $this->brought, Version::CONTENT_LEFT => $this->left]);
@@ -170,6 +178,10 @@ final class SwitchLiveCopy
     {
         foreach ($replacedIds as $replacedId) {
             $this->replaced[$live::class][$replacedId] = RecordKeys::of($live);
+        }
+
+        if ($live instanceof Pageable) {
+            $this->pages[] = [$live, array_values(array_unique($replacedIds))];
         }
 
         if (RecordTree::isTree($live::class)) {

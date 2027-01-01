@@ -70,6 +70,12 @@ final class RecordSites
         return $this->everySite;
     }
 
+    /** @return list<int> the sites that the records name, without those that only follow from being on every site */
+    public function named(): array
+    {
+        return array_keys($this->siteIds);
+    }
+
     /** @return EloquentCollection<int, Site> */
     public function sites(): EloquentCollection
     {

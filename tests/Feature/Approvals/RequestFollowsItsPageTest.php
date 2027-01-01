@@ -11,7 +11,12 @@ use Capell\PublishingStudio\Models\ApprovalRequest;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Publisher;
 use Capell\PublishingStudio\Rollback;
+use Capell\PublishingStudio\Settings\PublishingStudioSettings;
+use Capell\PublishingStudio\Support\ApprovalHistory;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+
+uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
     config()->set('capell.publishing-studio.release_windows.enabled', false);
@@ -56,6 +61,17 @@ it('goes with the page, and its draft, to the copy that takes its place', functi
         ->and($request->isOpenFor($live))->toBeTrue()
         ->and($draft?->refresh()->record_id)->toBe($isLive ? $live->id : null);
 })->with(['a live page with a draft' => [true], 'a page nobody sees yet' => [false]]);
+
+it('keeps the approvals of a page in the history of the copy that takes its place', function (): void {
+    $page = Page::factory()->withTranslations()->create(['visible_from' => now()->addYears(100), 'visible_until' => null]);
+    PublishingStudioSettings::fake(['workspaces_enabled' => true, 'approvals' => [$page->site_id => true]], false);
+    ApprovalHistory::sent($page, User::factory()->createOne(['name' => 'Ada Author']));
+    $live = publishCopyOf($page);
+    $this->actingAsAdmin();
+
+    expect($live->id)->not->toBe($page->id)
+        ->and(implode(' ', array_column(ApprovalHistory::of($live), 'text')))->toContain('Ada Author');
+});
 
 it('ends when the copy that takes the place is one visitors see', function (int $minutes): void {
     $page = Page::factory()->withTranslations()->create(['visible_from' => now()->addYears(100), 'visible_until' => null]);

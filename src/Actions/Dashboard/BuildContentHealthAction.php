@@ -7,19 +7,20 @@ namespace Capell\PublishingStudio\Actions\Dashboard;
 use Capell\Admin\Data\Dashboard\ContentHealthData;
 use Capell\Admin\Data\Dashboard\ContentHealthIssueData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
-use Capell\Core\Enums\TranslatableType;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
-use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
-use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\Dashboard\LivePages;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\LaravelData\DataCollection;
 
+/** What can be better on the pages that visitors see, on the sites the signed-in person works on. */
 final class BuildContentHealthAction
 {
     use AsFake;
@@ -30,13 +31,16 @@ final class BuildContentHealthAction
         ?Language $language = null,
         int $staleDays = 90,
     ): ContentHealthData {
-        $publishedWorkspaceIds = $this->resolvePublishedWorkspaceIds();
-
         $issues = [
-            $this->buildMissingMetaIssue($publishedWorkspaceIds, $site),
-            $this->buildDuplicateTitlesIssue($publishedWorkspaceIds, $site),
-            $this->buildEmptyContentIssue($publishedWorkspaceIds, $site, $language),
-            $this->buildStaleIssue($publishedWorkspaceIds, $site, $staleDays),
+            $this->makeIssue('missing_meta', 'Missing meta description', $this->countWithoutDescription($site)),
+            $this->makeIssue('duplicate_titles', 'Duplicate page titles', $this->countWithSharedTitle($site)),
+            // Content is looked at in one language. Without one nothing was looked at, and a 0 would say that all is well.
+            ...$language instanceof Language
+                ? [$this->makeIssue('empty_content', 'Empty content', $this->countWithoutContent($site, $language))]
+                : [],
+            $this->makeIssue('stale', 'Stale pages (not updated in ' . $staleDays . ' days)', LivePages::visible($site)
+                ->where((new Page)->qualifyColumn('updated_at'), '<', now()->subDays($staleDays))
+                ->count()),
         ];
 
         return new ContentHealthData(
@@ -44,167 +48,74 @@ final class BuildContentHealthAction
         );
     }
 
-    /**
-     * @return Collection<int, int>
-     */
-    private function resolvePublishedWorkspaceIds(): Collection
+    /** Pages with words in at least one language, and a description in none. */
+    private function countWithoutDescription(?Site $site): int
     {
-        return Workspace::query()
-            ->where('status', WorkspaceStatusEnum::Published->value)
-            ->whereNotNull('published_at')
-            ->where('published_at', '<=', now())
-            ->pluck('id');
+        return LivePages::visible($site)
+            ->whereExists($this->wordsOfThePage())
+            ->whereNotExists($this->wordsOfThePage()
+                ->whereNotNull('meta->description')
+                ->where('meta->description', '!=', ''))
+            ->count();
     }
 
-    /**
-     * Build the base published-pages query, optionally scoped to a site.
-     *
-     * @param  Collection<int, int>  $publishedWorkspaceIds
-     * @return Builder<Page>
-     */
-    private function publishedPageQuery(Collection $publishedWorkspaceIds, ?Site $site): Builder
+    /** Pages that share a title with another page of the same site in the same language. */
+    private function countWithSharedTitle(?Site $site): int
     {
-        $query = Page::query()
+        $page = new Page;
+        $words = new Translation;
+        $titled = static fn (): QueryBuilder => DB::query()->fromSub(
+            LivePages::visible($site)
+                ->join($words->getTable(), static fn (JoinClause $join): JoinClause => $join
+                    ->on($words->qualifyColumn('translatable_id'), '=', $page->qualifyColumn('id'))
+                    ->whereIn($words->qualifyColumn('translatable_type'), LivePages::pageTypes())
+                    ->where($words->qualifyColumn('workspace_id'), 0)
+                    ->whereNull($words->qualifyColumn('deleted_at')))
+                ->whereNotNull($words->qualifyColumn('title'))
+                ->where($words->qualifyColumn('title'), '!=', '')
+                ->select([
+                    $page->qualifyColumn('id') . ' as page_id',
+                    $page->qualifyColumn('site_id'),
+                    $words->qualifyColumn('language_id'),
+                    $words->qualifyColumn('title'),
+                ]),
+            'titled',
+        );
+
+        $shared = $titled()
+            ->select(['site_id', 'language_id', 'title'])
+            ->groupBy(['site_id', 'language_id', 'title'])
+            ->havingRaw('count(distinct page_id) > 1');
+
+        return $titled()
+            ->joinSub($shared, 'shared', static fn (JoinClause $join): JoinClause => $join
+                ->on('shared.site_id', '=', 'titled.site_id')
+                ->on('shared.language_id', '=', 'titled.language_id')
+                ->on('shared.title', '=', 'titled.title'))
+            ->distinct()
+            ->count('titled.page_id');
+    }
+
+    private function countWithoutContent(?Site $site, Language $language): int
+    {
+        return LivePages::visible($site)
+            ->whereExists($this->wordsOfThePage()
+                ->where('language_id', $language->id)
+                ->where(static fn (Builder $empty): Builder => $empty->whereNull('content')->orWhere('content', '')))
+            ->count();
+    }
+
+    /** @return Builder<Translation> the live words of the page that the query around it looks at */
+    private function wordsOfThePage(): Builder
+    {
+        $words = new Translation;
+
+        return Translation::query()
             ->withoutGlobalScopes()
-            ->whereIn('workspace_id', $publishedWorkspaceIds);
-
-        if ($site instanceof Site) {
-            $query->where('site_id', $site->id);
-        }
-
-        return $query;
-    }
-
-    /**
-     * @param  Collection<int, int>  $publishedWorkspaceIds
-     */
-    private function buildMissingMetaIssue(Collection $publishedWorkspaceIds, ?Site $site): ContentHealthIssueData
-    {
-        if ($publishedWorkspaceIds->isEmpty()) {
-            return $this->makeIssue('missing_meta', 'Missing meta description', 0);
-        }
-
-        $pageIds = $this->publishedPageQuery($publishedWorkspaceIds, $site)->pluck('id');
-
-        if ($pageIds->isEmpty()) {
-            return $this->makeIssue('missing_meta', 'Missing meta description', 0);
-        }
-
-        // Load translations for published pages and check meta['description'] in PHP —
-        // this avoids JSON_EXTRACT which is MySQL-only and fails in SQLite test environments.
-        $missingCount = Translation::query()
-            ->where('translatable_type', TranslatableType::Page->value)
-            ->whereIn('translatable_id', $pageIds)
-            ->get()
-            ->groupBy('translatable_id')
-            ->filter(fn (Collection $translations): bool => $translations->every(function (Translation $translation): bool {
-                $meta = (array) $translation->meta;
-                $description = $meta['description'] ?? null;
-
-                return $description === null || $description === '';
-            }))
-            ->count();
-
-        return $this->makeIssue('missing_meta', 'Missing meta description', $missingCount);
-    }
-
-    /**
-     * @param  Collection<int, int>  $publishedWorkspaceIds
-     */
-    private function buildDuplicateTitlesIssue(Collection $publishedWorkspaceIds, ?Site $site): ContentHealthIssueData
-    {
-        if ($publishedWorkspaceIds->isEmpty()) {
-            return $this->makeIssue('duplicate_titles', 'Duplicate page titles', 0);
-        }
-
-        $pages = $this->publishedPageQuery($publishedWorkspaceIds, $site)
-            ->select(['id', 'site_id'])
-            ->get();
-
-        if ($pages->isEmpty()) {
-            return $this->makeIssue('duplicate_titles', 'Duplicate page titles', 0);
-        }
-
-        $pageIds = $pages->pluck('id');
-
-        // Load all translations for published pages to find duplicates per site.
-        $translations = Translation::query()
-            ->where('translatable_type', TranslatableType::Page->value)
-            ->whereIn('translatable_id', $pageIds)
-            ->whereNotNull('title')
-            ->where('title', '!=', '')
-            ->get(['translatable_id', 'title']);
-
-        // Build a map of page_id => site_id for quick lookup.
-        $siteIdByPageId = $pages->pluck('site_id', 'id');
-
-        // Group by site_id + title; any group with >1 page has duplicates.
-        $grouped = $translations->groupBy(function (Translation $translation) use ($siteIdByPageId): string {
-            $siteId = $siteIdByPageId->get($translation->translatable_id, 0);
-
-            return $siteId . '::' . $translation->title;
-        });
-
-        $duplicatePageIds = $grouped
-            ->filter(fn (Collection $group): bool => $group->count() > 1)
-            ->flatMap(fn (Collection $group): Collection => $group->pluck('translatable_id'))
-            ->unique()
-            ->count();
-
-        return $this->makeIssue('duplicate_titles', 'Duplicate page titles', $duplicatePageIds);
-    }
-
-    /**
-     * @param  Collection<int, int>  $publishedWorkspaceIds
-     */
-    private function buildEmptyContentIssue(
-        Collection $publishedWorkspaceIds,
-        ?Site $site,
-        ?Language $language,
-    ): ContentHealthIssueData {
-        if (! $language instanceof Language || $publishedWorkspaceIds->isEmpty()) {
-            return $this->makeIssue('empty_content', 'Empty content', 0);
-        }
-
-        $pageIds = $this->publishedPageQuery($publishedWorkspaceIds, $site)->pluck('id');
-
-        if ($pageIds->isEmpty()) {
-            return $this->makeIssue('empty_content', 'Empty content', 0);
-        }
-
-        // Find pages that have a translation for this language but the content is empty.
-        $emptyCount = Translation::query()
-            ->where('translatable_type', TranslatableType::Page->value)
-            ->whereIn('translatable_id', $pageIds)
-            ->where('language_id', $language->id)
-            ->where(function (Builder $query): void {
-                $query->whereNull('content')
-                    ->orWhere('content', '');
-            })
-            ->count();
-
-        return $this->makeIssue('empty_content', 'Empty content', $emptyCount);
-    }
-
-    /**
-     * @param  Collection<int, int>  $publishedWorkspaceIds
-     */
-    private function buildStaleIssue(
-        Collection $publishedWorkspaceIds,
-        ?Site $site,
-        int $staleDays,
-    ): ContentHealthIssueData {
-        if ($publishedWorkspaceIds->isEmpty()) {
-            return $this->makeIssue('stale', 'Stale pages (not updated in ' . $staleDays . ' days)', 0);
-        }
-
-        $threshold = now()->subDays($staleDays);
-
-        $count = $this->publishedPageQuery($publishedWorkspaceIds, $site)
-            ->where('updated_at', '<', $threshold)
-            ->count();
-
-        return $this->makeIssue('stale', 'Stale pages (not updated in ' . $staleDays . ' days)', $count);
+            ->whereColumn($words->qualifyColumn('translatable_id'), (new Page)->qualifyColumn('id'))
+            ->whereIn($words->qualifyColumn('translatable_type'), LivePages::pageTypes())
+            ->where($words->qualifyColumn('workspace_id'), 0)
+            ->whereNull($words->qualifyColumn('deleted_at'));
     }
 
     private function makeIssue(string $id, string $label, int $count): ContentHealthIssueData

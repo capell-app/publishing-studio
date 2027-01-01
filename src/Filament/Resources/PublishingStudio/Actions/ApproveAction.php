@@ -67,7 +67,7 @@ class ApproveAction extends Action
                         'needed' => $record->requiredApprovalLevels(),
                     ]))
                     ->body(match (true) {
-                        ! $approved => DescribeWorkspaceSignOffsAction::run($record, $user),
+                        ! $approved => e(DescribeWorkspaceSignOffsAction::run($record, $user)),
                         Gate::allows('publish', $record) => (string) __('capell-publishing-studio::workspace.approval.publish_next'),
                         default => (string) __('capell-publishing-studio::workspace.approval.publish_by_others'),
                     })

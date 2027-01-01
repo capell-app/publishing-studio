@@ -9,6 +9,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\Activity\ActivityChangeDetailsPresenter;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Models\Page;
 use Capell\PublishingStudio\Actions\BuildPublishingRevisionChangeSetAction;
@@ -235,8 +236,9 @@ class PageVersionHistoryPage extends FilamentPage
     {
         $target = $this->releaseBehind($undo);
         $sites = $target instanceof Version ? RollbackPublishingReleaseAction::siteNotice($this->sitesChangedBy($target), RecordKeys::int($this->record->site_id)) : null;
+        $savedSince = $target instanceof Version ? RollbackPublishingReleaseAction::savedSinceNotice($target) : null;
 
-        return trim(__('capell-publishing-studio::workspace.revisions.rollback_release_description') . ' ' . $sites);
+        return trim(__('capell-publishing-studio::workspace.revisions.rollback_release_description') . ' ' . implode(' ', array_filter([$savedSince, $sites])));
     }
 
     private function goBackAction(string $name, bool $undo): Action
@@ -260,7 +262,7 @@ class PageVersionHistoryPage extends FilamentPage
                 } catch (Throwable $throwable) {
                     Notification::make()
                         ->title(__('capell-publishing-studio::workspace.revisions.rollback_release_failed'))
-                        ->body($throwable->getMessage())
+                        ->body(FailureReason::of($throwable)->toHtml())
                         ->danger()
                         ->send();
 

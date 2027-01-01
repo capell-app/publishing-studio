@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -146,6 +147,47 @@ it('rejects a preview token whose workspace uuid does not match the signed URL',
     expect(WorkspaceContext::current())->toBeNull();
 });
 
+it('keeps the preview open for the person who opened it, also where the page itself is drawn as for a guest', function (): void {
+    // Bug caught: the cookie belonged to nobody the next request knew, so the preview ended and the admin saw no workspace open.
+    $workspace = Workspace::factory()->create();
+    $link = PreviewLink::query()->create([
+        'workspace_id' => $workspace->id,
+        'token' => PreviewLink::generateToken(),
+        'issued_at' => CarbonImmutable::now(),
+        'expires_at' => CarbonImmutable::now()->addHour(),
+    ]);
+    $asPerson = static function (Request $request, User $person): Request {
+        $request->setLaravelSession(new Store('preview', new ArraySessionHandler(60)));
+        $request->setUserResolver(static fn (): User => $person);
+
+        return $request;
+    };
+    // Both may look at workspaces, so only whose cookie it is tells them apart.
+    Gate::before(static fn (): true => true);
+    $opener = User::factory()->create();
+    $middleware = resolve(ResolveWorkspaceContext::class);
+
+    $response = $middleware->handle($asPerson(Request::create(URL::temporarySignedRoute('workspace-preview-test', now()->addHour(), [
+        ResolveWorkspaceContext::QUERY_PARAM => $workspace->uuid,
+        ResolveWorkspaceContext::TOKEN_PARAM => $link->token,
+    ])), $opener), static function (Request $request): Response {
+        $request->setUserResolver(static fn (): null => null);
+
+        return new Response('ok');
+    });
+    $cookie = collect($response->headers->getCookies())->first(static fn (Cookie $cookie): bool => $cookie->getName() === ResolveWorkspaceContext::COOKIE_NAME);
+    throw_unless($cookie instanceof Cookie, RuntimeException::class, 'Expected a preview cookie.');
+
+    $next = $asPerson(Request::create('/_workspace-preview-test'), $opener);
+    $next->cookies->set(ResolveWorkspaceContext::COOKIE_NAME, $cookie->getValue());
+
+    $somebodyElse = $asPerson(Request::create('/_workspace-preview-test'), User::factory()->create());
+    $somebodyElse->cookies->set(ResolveWorkspaceContext::COOKIE_NAME, $cookie->getValue());
+
+    expect($middleware->openIn($next)?->is($workspace))->toBeTrue()
+        ->and($middleware->openIn($somebodyElse))->toBeNull();
+});
+
 it('ignores a raw workspace cookie when no signed URL is present', function (): void {
     $workspace = Workspace::factory()->create();
 
@@ -181,11 +223,27 @@ it('shows visitors the live site whatever workspace a session names', function (
     $session = new Store('test', new ArraySessionHandler(30));
     // What the workspace switcher stored in sessions that are still open after an update.
     $session->put('cms_workspace_id', $workspace->id);
+
     $request = Request::create('/_workspace-preview-test');
     $request->setLaravelSession($session);
 
     expect(invokeWorkspaceMiddleware($request)->headers->get('X-Workspace-Context-Id'))->toBe('')
         ->and(WorkspaceContext::current())->toBeNull();
+});
+
+it('does not ask who the visitor is on an ordinary visit', function (): void {
+    // Bug caught: every visit of a signed-in person read the user from the database, for a cookie that only a preview link sets.
+    $asked = 0;
+    $request = Request::create('/');
+    $request->setUserResolver(function () use (&$asked): null {
+        $asked++;
+
+        return null;
+    });
+
+    invokeWorkspaceMiddleware($request);
+
+    expect($asked)->toBe(0);
 });
 
 it('falls back to null context when no hint is supplied', function (): void {
@@ -355,6 +413,44 @@ it('rejects an expired preview link token even if the URL signature is still val
     invokeWorkspaceMiddleware(Request::create($signedUrl));
 
     expect(WorkspaceContext::current())->toBeNull();
+});
+
+it('tells a client that a preview link ran out or was withdrawn instead of showing the live page', function (int $urlMinutes, int $linkMinutes, bool $isRevoked): void {
+    // Catches: a client who opens the link the next morning sees the live page, and reports that nothing was changed.
+    $link = PreviewLink::query()->create([
+        'workspace_id' => Workspace::factory()->create()->id,
+        'token' => PreviewLink::generateToken(),
+        'issued_at' => CarbonImmutable::now()->subDay(),
+        'expires_at' => CarbonImmutable::now()->addMinutes($linkMinutes),
+        'revoked_at' => $isRevoked ? CarbonImmutable::now()->subMinute() : null,
+    ]);
+
+    $response = invokeWorkspaceMiddleware(Request::create(URL::temporarySignedRoute('workspace-preview-test', now()->addMinutes($urlMinutes), [
+        ResolveWorkspaceContext::QUERY_PARAM => $link->workspace->uuid,
+        ResolveWorkspaceContext::TOKEN_PARAM => $link->token,
+    ])));
+
+    expect($response->getStatusCode())->toBe(Response::HTTP_GONE)
+        ->and($response->getContent())->toContain(e((string) __('capell-publishing-studio::workspace.preview_link_lapsed.description')))
+        ->and($response->headers->get('Cache-Control'))->toContain('no-store');
+})->with([
+    'ran out' => [-5, -5, false],
+    'withdrawn' => [60, 60, true],
+    'an old address of a link that was extended' => [-5, 60, false],
+]);
+
+it('treats a changed preview address as an ordinary visit', function (): void {
+    $workspace = Workspace::factory()->create();
+
+    $response = invokeWorkspaceMiddleware(Request::create('/_workspace-preview-test?' . http_build_query([
+        ResolveWorkspaceContext::QUERY_PARAM => $workspace->uuid,
+        ResolveWorkspaceContext::TOKEN_PARAM => PreviewLink::generateToken(),
+        'expires' => now()->subMinute()->getTimestamp(),
+        'signature' => str_repeat('a', 64),
+    ])));
+
+    expect($response->getStatusCode())->toBe(Response::HTTP_OK)
+        ->and($response->headers->get('X-Workspace-Context-Id'))->toBe('');
 });
 
 it('invalidates a signed preview cookie when its preview link is revoked', function (): void {

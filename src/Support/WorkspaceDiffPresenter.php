@@ -72,6 +72,7 @@ final class WorkspaceDiffPresenter
                     $presentedDiff[$key] = $value;
                 }
             }
+
             $presentedDiff['label'] = $this->recordLabel($diff, $attributes);
             $presentedDiff['attributes'] = $attributes;
             $presented[] = $presentedDiff;
@@ -88,6 +89,10 @@ final class WorkspaceDiffPresenter
 
     public function fieldLabel(string $field): string
     {
+        if ($field === 'title_html') {
+            return (string) __('capell-publishing-studio::compare.fields.title_html');
+        }
+
         $key = 'capell-publishing-studio::compare.fields.' . $field;
         $translated = __($key);
 

@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
+use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Settings\PublishingStudioSettings;
 use Capell\PublishingStudio\WorkspaceContext;
@@ -14,7 +18,9 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -268,3 +274,140 @@ it('saves an unpublished page in place from Save draft, without a dialog or a wo
         ->and(Workspace::query()->count())->toBe($workspaces)
         ->and(Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->count())->toBe(1);
 });
+
+it('offers a page that waits in a workspace that one alone, and nothing while it cannot be saved there', function (): void {
+    // Bug caught: a new workspace was offered, and refused at the last step.
+    $page = Page::factory()->withTranslations()->create();
+    $holder = Workspace::factory()->create(['name' => 'Spring menu']);
+    Workspace::factory()->create(['name' => 'Summer menu']);
+    (new CopyOnWriteAction)->cloneForEdit($page, $holder);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->mountAction('saveAsDraft')
+        ->assertMountedActionModalSee('Spring menu')
+        ->assertMountedActionModalDontSee('Summer menu')
+        ->assertMountedActionModalDontSee(__('capell-admin::message.save_as_draft_option_new'));
+
+    $holder->update(['status' => WorkspaceStatusEnum::InReview]);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertActionHidden('saveAsDraft');
+});
+
+it('saves to the same workspace again from the same form', function (): void {
+    // Bug caught: the copy there counted as another page with this address, so only the first save went through.
+    $page = Page::factory()->withTranslations()->create(['name' => 'Opening hours', 'visible_from' => now()->subDay(), 'visible_until' => null]);
+    $spring = Workspace::factory()->create();
+    $words = Translation::query()->withoutGlobalScopes()->where('translatable_type', $page->getMorphClass())->sole();
+    $toSpring = ['location' => 'other', 'workspace_id' => $spring->id];
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Spring hours')
+        ->callAction('saveAsDraft', data: $toSpring)
+        ->set('data.translations.record-' . $words->id . '.title', 'Open until eight')
+        ->callAction('saveAsDraft', data: $toSpring)
+        ->assertHasNoErrors();
+
+    expect(Page::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->sole()->name)->toBe('Spring hours')
+        ->and(Translation::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->sole()->title)->toBe('Open until eight')
+        ->and($page->refresh()->name)->toBe('Opening hours');
+});
+
+it('never puts the live words over what the workspace already says about the page', function (): void {
+    // Bug caught: the form of the live page was saved whole over the copy, and the change made there before was gone.
+    $page = Page::factory()->withTranslations()->create(['name' => 'Opening hours', 'visible_from' => now()->subDay(), 'visible_until' => null]);
+    $spring = Workspace::factory()->create();
+    $words = Translation::query()->withoutGlobalScopes()->where('translatable_type', $page->getMorphClass())->sole();
+    $field = 'data.translations.record-' . $words->id;
+    $toSpring = ['location' => 'other', 'workspace_id' => $spring->id];
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Spring hours')->callAction('saveAsDraft', data: $toSpring);
+
+    // Opened again, the form shows the live words.
+    $form = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Opening hours')
+        ->set($field . '.title', 'Open until nine')
+        ->set($field . '.meta.slug', 'open-until-nine')
+        ->callAction('saveAsDraft', data: $toSpring);
+
+    expect(Page::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->sole()->name)->toBe('Spring hours')
+        ->and($page->refresh()->name)->toBe('Opening hours');
+
+    // What was typed is still in the form.
+    $form->assertSet($field . '.title', 'Open until nine');
+});
+
+it('does not put the words of an older tab over what somebody changed in the workspace since', function (): void {
+    $page = Page::factory()->withTranslations()->create(['name' => 'Opening hours', 'visible_from' => now()->subDay(), 'visible_until' => null]);
+    $spring = Workspace::factory()->create();
+    $toSpring = ['location' => 'other', 'workspace_id' => $spring->id];
+    $tab = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Spring hours')->callAction('saveAsDraft', data: $toSpring);
+    $copy = Page::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->sole();
+
+    Translation::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->sole()->forceFill(['title' => 'Written by a colleague'])->saveQuietly();
+    $tab->set('data.name', 'Summer hours')->callAction('saveAsDraft', data: $toSpring);
+
+    expect(Translation::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->sole()->title)->toBe('Written by a colleague')
+        ->and($copy->refresh()->name)->toBe('Spring hours');
+
+    $tab->assertSet('data.name', 'Summer hours');
+});
+
+it('keeps a place in the page tree, or a language taken out, that only the workspace has', function (string $change): void {
+    $page = Page::factory()->withTranslations()->create(['name' => 'Opening hours', 'visible_from' => now()->subDay(), 'visible_until' => null]);
+    $parent = Page::factory()->site($page->site)->withTranslations()->create(['name' => 'About us']);
+    $spring = Workspace::factory()->create();
+    $toSpring = ['location' => 'other', 'workspace_id' => $spring->id];
+    $copy = new CopyOnWriteAction()->cloneForEdit($page, $spring);
+    $words = new CopyOnWriteAction()->cloneForEdit(Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $page)->sole(), $spring);
+
+    $change === 'moved'
+        ? $copy->forceFill(['parent_id' => $parent->id])->saveQuietly()
+        : Translation::query()->withoutGlobalScopes()->whereKey($words->id)->toBase()->update(['deleted_at' => now()]);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Summer hours')->callAction('saveAsDraft', data: $toSpring);
+
+    $stored = Page::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->sole();
+    expect($stored->name)->toBe('Opening hours')
+        ->and($stored->parent_id)->toBe($change === 'moved' ? $parent->id : null)
+        ->and(Translation::query()->withoutGlobalScopes()->whereKey($words->id)->value('deleted_at') !== null)->toBe($change === 'language taken out');
+})->with(['moved', 'language taken out']);
+
+it('saves from a form opened again where the workspace says the same as the live page', function (): void {
+    $page = Page::factory()->withTranslations()->create(['name' => 'Opening hours', 'visible_from' => now()->subDay(), 'visible_until' => null]);
+    $spring = Workspace::factory()->create();
+    $toSpring = ['location' => 'other', 'workspace_id' => $spring->id];
+
+    new CopyOnWriteAction()->cloneForEdit($page, $spring);
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Spring hours')->callAction('saveAsDraft', data: $toSpring);
+
+    expect(Page::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->sole()->name)->toBe('Spring hours');
+});
+
+it('never takes a picture out of the workspace that was added there', function (bool $hasLivePicture, bool $sameTab): void {
+    // Bug caught: only words were compared, and after a save the form shows the live picture again. The next save then removed the new one.
+    Storage::fake('public');
+    $blueprint = Blueprint::factory()->page()->admin('configurator', LandingPageConfigurator::getKey())->create();
+    $page = Page::factory()->withTranslations()->create(['name' => 'Opening hours', 'blueprint_id' => $blueprint->id, 'visible_from' => now()->subDay(), 'visible_until' => null]);
+
+    if ($hasLivePicture) {
+        $page->addMediaFromString(UploadedFile::fake()->image('front.jpg')->getContent())->usingName('front')->usingFileName('front.jpg')->toMediaCollection('image', 'public');
+    }
+
+    // Saved by the form before, as pages are, so the copy differs in its picture alone.
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->call('save')->assertHasNoErrors();
+
+    $spring = Workspace::factory()->create();
+    $toSpring = ['location' => 'other', 'workspace_id' => $spring->id];
+    $form = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.image', [])
+        ->set('data.image.' . str()->uuid(), UploadedFile::fake()->image('spring.jpg'))
+        ->callAction('saveAsDraft', data: $toSpring);
+
+    if (! $sameTab) {
+        $form = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    }
+
+    $form->set('data.name', 'Summer hours')->callAction('saveAsDraft', data: $toSpring)->assertSet('data.name', 'Summer hours');
+
+    expect(Media::query()->withoutGlobalScopes()->where('workspace_id', $spring->id)->whereNull('deleted_at')->pluck('name')->all())->toBe(['spring']);
+})->with(['in place of a live one' => [true], 'the first one' => [false]])->with(['the same tab' => [true], 'the page opened again' => [false]]);

@@ -7,6 +7,7 @@ use Capell\Admin\Data\Bridges\AdminBridgeContextData;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Widgets\Dashboard\MyWorkQueueFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedFilamentWidget;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
@@ -45,6 +46,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Livewire\Livewire;
 use Spatie\LaravelSettings\Factories\SettingsRepositoryFactory;
 use Spatie\LaravelSettings\Migrations\SettingsMigrator;
 
@@ -180,7 +182,7 @@ it('deletes the stored publishing studio user bridge setting', function (): void
 });
 
 it('adds content workflow sidebar summaries and relation managers for the edited user', function (): void {
-
+    test()->actingAsAdmin();
     $user = User::factory()->create();
     $workspace = createPublishingStudioBridgeWorkspaceFor($user, 'bridge-workspace');
 
@@ -268,7 +270,7 @@ it('does not support the bridge when publishing studio is registered but not ins
 });
 
 it('relation managers only include records connected to the edited user', function (): void {
-
+    test()->actingAsAdmin();
     $editedUser = User::factory()->create();
     $otherUser = User::factory()->create();
     $ownedWorkspace = createPublishingStudioBridgeWorkspaceFor($editedUser, 'owned-workspace');
@@ -345,3 +347,22 @@ it('relation managers only include records connected to the edited user', functi
         ->and(PreviewLinksRelationManager::scopedQueryForUser($editedUser)->pluck('issued_by_id')->all())->toBe([$editedUser->getKey()])
         ->and(VersionsRelationManager::scopedQueryForUser($editedUser)->pluck('published_by_id')->all())->toBe([$editedUser->getKey()]);
 });
+
+it('opens the lists on the page of a user, with what that user did', function (string $manager): void {
+    test()->actingAsAdmin();
+    $user = User::factory()->createOne();
+    $mine = createPublishingStudioBridgeWorkspaceFor($user, 'mine');
+    $other = createPublishingStudioBridgeWorkspaceFor(User::factory()->createOne(), 'other');
+
+    $list = Livewire::test($manager, ['ownerRecord' => $user, 'pageClass' => EditUser::class])->loadTable()->assertOk();
+
+    if ($manager === WorkspacesRelationManager::class) {
+        $list->assertCanSeeTableRecords([$mine])->assertCanNotSeeTableRecords([$other]);
+    }
+})->with([
+    PreviewLinksRelationManager::class,
+    VersionsRelationManager::class,
+    WorkspaceApprovalsRelationManager::class,
+    WorkspaceFieldCommentsRelationManager::class,
+    WorkspacesRelationManager::class,
+]);

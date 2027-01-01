@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Notifications;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\EmailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -49,17 +50,17 @@ class WorkspaceStateNotification extends Notification implements ShouldQueue
             ->subject($this->translateMailLine($this->transition . '_subject', [
                 'workspace' => $workspaceName,
             ]))
-            ->line($this->translateMailLine($this->transition . '_intro', [
+            ->line(EmailText::literal($this->translateMailLine($this->transition . '_intro', [
                 'workspace' => $workspaceName,
                 'actor' => $actorName,
-            ]));
+            ])));
 
         if ($this->transition === 'submitted') {
             $message->level('warning');
         }
 
         if ($this->notes !== null && $this->notes !== '') {
-            $message->line($this->translateMailLine('notes_prefix') . ' ' . $this->notes);
+            $message->line(EmailText::literal($this->translateMailLine('notes_prefix') . ' ' . $this->notes));
         }
 
         return $message->action($this->resolveCtaLabel(), $editUrl);

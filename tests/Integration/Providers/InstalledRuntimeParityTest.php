@@ -5,8 +5,11 @@ declare(strict_types=1);
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Actions\RuntimeRefresh\RefreshInstalledPackageRuntimeAction;
+use Capell\Core\Data\Manifest\ExtensionProviderData;
+use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Core\Testing\Contracts\InstalledRuntimeContract;
 use Capell\PublishingStudio\Filament\Pages\PublishingWorkflowPage;
@@ -21,6 +24,7 @@ use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Models\WorkspaceApproval;
 use Capell\PublishingStudio\Models\WorkspaceFieldComment;
 use Capell\PublishingStudio\Providers\AdminServiceProvider;
+use Capell\PublishingStudio\Providers\ConsoleServiceProvider;
 use Capell\PublishingStudio\Providers\PublishingStudioServiceProvider;
 use Capell\PublishingStudio\WorkspaceRegistry;
 use Capell\Tests\Support\InstalledRuntimeParity;
@@ -37,6 +41,14 @@ use Illuminate\Routing\Router;
 it('matches fresh installed boot after in-process installation and repeated refresh', function (): void {
     InstalledRuntimeParity::assertPackage('publishing-studio');
 });
+
+it('offers every runtime role the provider of the prune command', function (RuntimeRole $role): void {
+    // The runtime provider schedules pruning in the public role, but only the console provider registers the command.
+    $manifest = InstalledRuntimeParity::manifest('publishing-studio');
+
+    expect(new RuntimeRoleProviderPolicy()->extensionProviders(ExtensionProviderData::fromArray($manifest['providers']), $role))
+        ->toContain(PublishingStudioServiceProvider::class, ConsoleServiceProvider::class);
+})->with(RuntimeRole::deploymentRoles());
 
 it('activates preloaded publishing surfaces and canonical routes once after installation', function (bool $scheduledPublishing, bool $pruning, int $expectedScheduleCount): void {
     InstalledRuntimeState::run(static function () use ($scheduledPublishing, $pruning, $expectedScheduleCount): void {

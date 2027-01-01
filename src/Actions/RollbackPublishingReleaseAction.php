@@ -8,6 +8,7 @@ use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Models\Site;
 use Capell\PublishingStudio\Enums\PublishingRevisionEventEnum;
 use Capell\PublishingStudio\Enums\PublishingStudioPermission;
+use Capell\PublishingStudio\Exceptions\RollbackRefusedException;
 use Capell\PublishingStudio\Models\PublishingRevision;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Rollback;
@@ -19,7 +20,6 @@ use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use LogicException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use stdClass;
@@ -28,6 +28,8 @@ final class RollbackPublishingReleaseAction
 {
     use AsFake;
     use AsObject;
+
+    private const int NAMES_SHOWN = 10;
 
     /** The release to go back to: the revision's own, unless it is live already. */
     public static function targetFor(PublishingRevision $revision): ?Version
@@ -81,6 +83,16 @@ final class RollbackPublishingReleaseAction
         };
     }
 
+    /** Names what was saved on the live site since its release and goes with this roll back, for whoever is about to confirm. */
+    public static function savedSinceNotice(Version $target): ?string
+    {
+        $names = collect((new Rollback)->savedOnLiveSince($target));
+
+        return $names->isEmpty() ? null : (string) __('capell-publishing-studio::workspace.revisions.rollback_release_saved_since', [
+            'names' => $names->take(self::NAMES_SHOWN)->implode(', ') . ($names->count() > self::NAMES_SHOWN ? ' (+' . ($names->count() - self::NAMES_SHOWN) . ')' : ''),
+        ]);
+    }
+
     /**
      * @param  bool  $undo  asked for outright, so that rolling back twice never goes a release too far
      * @param  int|null  $liveWhenAsked  the release that was live when the person was told what changes
@@ -105,7 +117,7 @@ final class RollbackPublishingReleaseAction
         if (! $target instanceof Version) {
             $refusal = $undo && $revision->publishedVersion?->is_live === true && self::isFirstRelease($revision) ? self::undoRefusal($revision) : null;
 
-            throw new LogicException($refusal ?? __('capell-publishing-studio::workspace.revisions.rollback_release_unavailable'));
+            throw new RollbackRefusedException($refusal ?? (string) __('capell-publishing-studio::workspace.revisions.rollback_release_unavailable'));
         }
 
         return (new Rollback)->rollbackTo($target, $actor, $reason, $liveWhenAsked);

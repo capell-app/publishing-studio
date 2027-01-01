@@ -57,9 +57,9 @@ final class TellAboutFailedSchedulerEventAction
         try {
             // Read again: a publish that failed half-way leaves its own unsaved changes on the workspace it was given.
             $workspace = $event->workspace()->first();
-            $recipient = $this->recipient($event);
+            $recipients = $this->recipients($event);
 
-            if (! $workspace instanceof Workspace || ! $recipient instanceof Model
+            if (! $workspace instanceof Workspace || $recipients === []
                 || config('capell.publishing-studio.notifications.enabled', true) !== true
                 || ! $this->isMissed($event, $workspace)) {
                 return false;
@@ -68,7 +68,7 @@ final class TellAboutFailedSchedulerEventAction
             // Written before the claim: a message that cannot be written must not use up the one time somebody is told.
             $failure = $this->describe($event, $workspace);
 
-            if (! $this->claim($event, $recipient)) {
+            if (! $this->claim($event, $recipients[0])) {
                 return false;
             }
         } catch (Throwable $throwable) {
@@ -77,13 +77,15 @@ final class TellAboutFailedSchedulerEventAction
             return false;
         }
 
-        try {
-            Notification::send($recipient, $mail ?? new ScheduledEventFailedNotification($failure));
-        } catch (Throwable $throwable) {
-            report($throwable);
-        }
+        foreach ($recipients as $recipient) {
+            try {
+                Notification::send($recipient, $mail ?? new ScheduledEventFailedNotification($failure));
+            } catch (Throwable $throwable) {
+                report($throwable);
+            }
 
-        $this->ring($recipient, $failure);
+            $this->ring($recipient, $failure);
+        }
 
         return true;
     }
@@ -106,24 +108,28 @@ final class TellAboutFailedSchedulerEventAction
         };
     }
 
-    /** The person who scheduled it. When they can no longer act on it, the owner or whoever made the workspace. */
-    private function recipient(SchedulerEvent $event): ?Model
+    /**
+     * The person who scheduled it. When they can no longer act on it, the owner or whoever made the workspace, who can.
+     * Somebody who only lost the right still has an account and waits for what they planned, so they are told as well.
+     *
+     * @return list<Model>
+     */
+    private function recipients(SchedulerEvent $event): array
     {
-        $people = [$event->actor, $event->owner, $event->workspace?->creator];
+        $people = array_values(array_filter(
+            [$event->actor, $event->owner, $event->workspace?->creator],
+            static fn (mixed $person): bool => $person instanceof Model && $person instanceof Authenticatable,
+        ));
+        $reason = $event->state === SchedulerEventStateEnum::SkippedStale ? $event->skipped_reason : null;
 
-        if ($event->state === SchedulerEventStateEnum::SkippedStale && in_array($event->skipped_reason, ['actor_inactive', 'actor_publish_permission_revoked'], true)) {
-            $others = array_filter($people, static fn (mixed $person): bool => $person instanceof Model && ! $person->is($event->actor));
-            // Somebody who only lost the right still has an account, and is better told than nobody.
-            $people = $event->skipped_reason === 'actor_inactive' ? $others : [...$others, $event->actor];
+        if (! in_array($reason, ['actor_inactive', 'actor_publish_permission_revoked'], true)) {
+            return array_slice($people, 0, 1);
         }
 
-        foreach ($people as $person) {
-            if ($person instanceof Model && $person instanceof Authenticatable) {
-                return $person;
-            }
-        }
+        $planner = $event->actor;
+        $other = array_find($people, static fn (Model $person): bool => ! $person->is($planner));
 
-        return null;
+        return array_values(array_filter([$other, $reason === 'actor_inactive' ? null : $planner]));
     }
 
     /** The unique key of the delivery lets only one run tell somebody, also when two overlap. */

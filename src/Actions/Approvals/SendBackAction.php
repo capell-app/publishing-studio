@@ -9,6 +9,7 @@ use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\PublishingStudio\Models\ApprovalRequest;
+use Capell\PublishingStudio\Support\ApprovalHistory;
 use Capell\PublishingStudio\Support\PersonName;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -54,6 +55,7 @@ final class SendBackAction
             throw_if($request->isFrom($actor), AuthorizationException::class);
 
             $request->fill(['sent_back_by' => $actor->getAuthIdentifier(), 'sent_back_at' => now(), 'note' => $note])->save();
+            ApprovalHistory::sentBack($record, $actor, $note);
 
             return $request;
         });
@@ -76,11 +78,12 @@ final class SendBackAction
         }
 
         // The note is on the page already, so failing to tell them changes nothing.
+        // A notice is drawn as HTML, so typed words are escaped to look as they were typed.
         try {
-            DB::transaction(static fn () => Notification::make()
+            DB::transaction(static fn (): Notification => Notification::make()
                 ->icon('heroicon-o-arrow-uturn-left')
-                ->title(__('capell-publishing-studio::approvals.back_title', ['page' => $record->name]))
-                ->body(__('capell-publishing-studio::approvals.back_body', ['name' => PersonName::of($actor), 'note' => $request->note]))
+                ->title(__('capell-publishing-studio::approvals.back_title', ['page' => e($record->name)]))
+                ->body(__('capell-publishing-studio::approvals.back_body', ['name' => e(PersonName::of($actor)), 'note' => e($request->note)]))
                 ->actions([Action::make('open')->label(__('capell-publishing-studio::approvals.open'))->url(GetEditPageResourceUrlAction::run($record))->markAsRead()])
                 ->sendToDatabase($sender));
         } catch (Throwable $throwable) {

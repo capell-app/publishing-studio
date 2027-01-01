@@ -4,11 +4,58 @@ All notable changes to `capell-app/publishing-studio` will be documented in this
 
 ## Unreleased
 
+- On the page of a person in Users, the lists and counts of drafts, approvals, comments, preview links and versions show what belongs to the sites you look after, open and published. They are there only for people who may see drafts.
+- A workspace with a saved section that other sites show goes live only when the person who publishes it may publish on those sites too. Otherwise nothing of it goes live, and the message names the section. A scheduled workspace is asked about in the same way. For extensions: a policy with `publishDrafts` is asked about all drafts of its records before they go live.
+- Whoever may write a page or article but not publish it can always choose **Send for review**, also while **Changes need approval** is off. The setting still decides for people who may publish. If nobody on the site may publish, the message says so.
+- While **Changes need approval** is off, **History** lists no approvals for anybody. Whoever may write but not publish still saw them.
+- Whoever sent a page or article for review gets a notice in their own language when it is published, or when a new page gets the date it goes live.
+- A page or article that was sent and that visitors have not seen says **Waiting for review** (**Zur Prüfung**) in the lists and on the Dashboard, instead of **Draft**.
+- What somebody plans who has a role on one site goes live at its date. Before, the scheduler had no site open, found no right to publish and left it, also where there is only one site. It now asks about that person's rights on the site the pages are on. If the role there was taken away meanwhile, nothing goes live, and the person who planned it is told as well as whoever made the workspace.
+- A planned publish also stops when the right to publish was taken out of the person's role while the queue was running, and when their account was switched off on MySQL or SQLite.
+- The page form speaks of a stored copy only when visitors see something older than what is live and you may refresh it. Saving a draft no longer brings up a message about the cache.
+- A name in a notice is shown as it was typed. A link that somebody put into their own name no longer works there.
+- Comparing two versions of a page needs `jfcherng/php-diff` 7.0.5 or newer, which has security mends.
+- "Recently published" follows the same access check as the page.
+- The description and colour of a workspace, the days in the filter of old drafts and the empty list of workspaces have names in German too.
+- Whoever may delete a workspace can restore it for 30 days, and the delete window says so. The preview of a restored workspace shows each page once.
+- Whoever opens a preview link that ran out or was withdrawn reads that it no longer works, and whom to ask for a new one.
+- Mails about a review go to the people who hold the role on the site of the workspace, or on every site, and may open it.
+- The lists of a person's workspaces, versions, approvals, comments and preview links open on the page of a user.
+- The main page that an editor chose for a page stays chosen when a draft goes live or a release is rolled back.
+- Before a release is rolled back, the question names what was saved on the live site since it was released and goes with it.
+- A page or workspace that cannot go live, and a release that cannot be rolled back, say why in plain words: the addresses in the way, the closed release window, or what a check found. Record numbers no longer show.
+- The migrations that read or give role permissions no longer stop on a server that runs only the public role. Needs the Core release that builds permission names without Filament Shield.
+- The box above a page or article that waits for review says who else changed it after it was sent.
+- A command and a public page need less memory: the admin's buttons are loaded only when somebody opens the admin.
+- A page keeps its visits, clicks and followed redirects when a staged copy goes live, by hand or by a schedule, when a release is rolled back, and when the copy has another address. Before, the count started again at zero, so the dashboard called the page trending and its earlier visits left **Top pages**. Visits that earlier versions split are joined by `capell:upgrade`, or when the page is next published, wherever the stored releases prove that the copies are one page.
+- Leaving a preview leads only to addresses of the site itself.
+- Lists, clean-ups and links between tables find their rows through an index. Run the new migration.
+- A name or a note is shown in a notice as it was typed.
+- A name or a note is shown in a mail as it was typed, with its line breaks.
+- A copy of a page is deleted by somebody who may use its workspace, while that workspace is open.
+- Names are shown exactly as typed in headings, lists and pickers, also when they hold signs such as `<` or `&`.
+- A server that runs only the public role keeps the prune command that its schedule runs.
+- Pages published from a workspace or by a schedule are on the site at the next visit, also where no queue worker runs. It needs an HTML Cache that takes pages away without a worker, too.
+- A draft that goes live, also at a planned time, no longer takes an address that another page got while it was being published on MySQL or MariaDB. The release stops and names the address, as when the page was there already.
+- **Recently published** lists the pages that were published last, from a workspace or in the editor, on the sites you work on. Before, it stayed empty.
+- **Content health** looks at the pages that visitors see. Before, it found nothing to improve, whatever the site looked like. Empty content was never looked at, so it is no longer listed as fine.
+- **Workspace activity** and the list of recent merges say how many pages each workspace published, and a new publish shows at once. Before, each said 0 pages. Somebody who works on some of the sites sees what was published there, also by others.
+- The figures on **Charts and figures** count the pages that wait in workspaces, follow the site you choose, and count only sites you work on. Before, **Work queue** always said 0, and **Published** counted releases of every site.
+- With workspaces off, the dashboard settings no longer offer a switch for the content scheduler.
+- The approval step for the editor on the live page is gone with that editor. Requests it made are ordinary workspaces and stay as they are.
+- Whoever reviews a page is told when the formatting of its big heading changes.
 - A long review note in the table of workspaces wraps, so the columns after it stay on the screen.
 - The calendar in **Content Scheduler** lists its days in order. Before, they stood in no fixed order, and a long calendar could leave out the nearest dates.
+- With a workspace open in preview, the form of a page offers **Save to** that workspace first behind the arrow, and **Save** asks once before visitors see the change. It needs a Capell version that knows this entry; an older one goes on as before. With workspaces switched off nothing of it shows.
+- A page can be saved into the same workspace again and again. The second time it said that another page has this address. Where the workspace already has other words or a new picture for the page, the form of the live page is not saved over them: a message leads to the page in the workspace. The same goes for a form that saved there before, once somebody else has changed the page there. It needs a Capell version that leaves the page's own copy out of the address check.
+- The preview of a workspace stays open for the signed-in person who opened its link. On a site that keeps stored pages it ended at the next page.
+- **Save to a workspace** is no longer offered where it would be refused at the end: on an article or event, and for a page that waits in a workspace which is in review. A page that waits in an open workspace is offered that one alone.
 - A long description in the table of workspaces wraps, so the menu of each row stays on the screen.
 - **Workspaces and approvals** is now two switches: **Changes need approval**, one for each site, and **Workspaces**. Both are off on a new install and stay on where they are used. With both off, nothing of the package shows in the admin except its settings. Needs the Core release with the new Save buttons.
 - Somebody who may not publish sends a page or an article for review. Everybody else who may publish on that site is told, opens it with the changes marked, and publishes it or sends it back with a note. **Send back** is beside the line that says who asked, and first behind the arrow of the Publish button. Requests that wait are taken over.
+- **History** of a page or article lists its approvals above the versions: who sent it for review, who sent it back with which note, and who approved it. Everybody who may change it sees them, while **Changes need approval** is on for the site. Turned off, the list is hidden; turned on again, it is back. Requests decided before this update are not listed.
+- When an author changes what was approved for a date, it can be sent for review again, and the publishers are told.
+- The box that says a page or article waits for review is above the form as soon as it is sent. Before, it came with the next visit.
 - While a page waits for review, or came back, one box above the form says so, with **See the live page** and, for somebody who may not publish, **Discard**. The author's button reads **Sent for review** until something is changed.
 - Until the update has run its migrations, a site works as before: approvals and workspaces stay on where they were on, and pages and lists open. What somebody sends for review then is saved, and Capell asks them to send it again.
 - The workspace switcher and its bar are removed. They said that changes went into the workspace, but a save still went live. A page is put into a workspace with **Save to a workspace**, behind the arrow, and preview links work as before.

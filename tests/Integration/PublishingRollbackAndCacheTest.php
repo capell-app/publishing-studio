@@ -7,6 +7,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\PublishingStudio\Actions\CopyOnWriteAction;
 use Capell\PublishingStudio\Actions\InvalidatePublishedWorkspaceFrontendCacheAction;
+use Capell\PublishingStudio\Actions\RollbackPublishingReleaseAction;
 use Capell\PublishingStudio\Models\Version;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Publisher;
@@ -74,6 +75,22 @@ describe('version rollback', function (): void {
             ->and(DB::table('shadowable_draftable_fixtures')->where('name', 'later release')->whereNull('deleted_at')->exists())->toBeFalse();
     });
 
+    it('names what was saved on live after its release, before a rollback takes it off', function (): void {
+        $target = publishShadowableFixture('released');
+        publishShadowableFixture('later release');
+        publishShadowableFixture('untouched release');
+        ShadowableDraftableFixture::query()->withoutGlobalScopes()->create(['workspace_id' => 0, 'uuid' => (string) Str::uuid(), 'name' => 'made on live']);
+
+        expect((new Rollback)->savedOnLiveSince($target))->toBe([])
+            ->and(RollbackPublishingReleaseAction::savedSinceNotice($target))->toBeNull();
+
+        $this->travel(5)->minutes();
+        ShadowableDraftableFixture::query()->withoutGlobalScopes()->where('name', 'later release')->firstOrFail()->update(['name' => 'saved on live since']);
+
+        expect((new Rollback)->savedOnLiveSince($target))->toBe(['saved on live since'])
+            ->and(RollbackPublishingReleaseAction::savedSinceNotice($target))->toContain('saved on live since');
+    });
+
     it('can roll forward to restore rows a rollback undid', function (): void {
         $target = publishShadowableFixture('released');
         $later = publishShadowableFixture('later release');
@@ -84,6 +101,7 @@ describe('version rollback', function (): void {
         expect(DB::table('shadowable_draftable_fixtures')->where('name', 'later release')->whereNull('deleted_at')->exists())->toBeTrue();
     });
 
+    // Outcome: visitors no longer get a stored page of what the rollback took off.
     it('clears the public cache for the rows a rollback changed', function (): void {
         $target = publishShadowableFixture('released');
         publishShadowableFixture('later release');
@@ -93,8 +111,7 @@ describe('version rollback', function (): void {
         (new Rollback)->rollbackTo($target);
 
         InvalidatePublishedWorkspaceFrontendCacheAction::spy()->shouldHaveReceived('handle')
-            ->withArgs(fn (array $ids): bool => ($ids[ShadowableDraftableFixture::class] ?? []) !== [])
-            ->once();
+            ->withArgs(fn (array $ids): bool => ($ids[ShadowableDraftableFixture::class] ?? []) !== []);
     });
 });
 

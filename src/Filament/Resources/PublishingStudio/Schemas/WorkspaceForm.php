@@ -45,8 +45,10 @@ class WorkspaceForm implements FormConfigurator
                 ->maxLength(255)
                 ->helperText(__('capell-admin::generic.workspace_slug_helper')),
             Textarea::make('description')
+                ->label(__('capell-publishing-studio::workspace.description_label'))
                 ->rows(3),
-            ColorPicker::make('color'),
+            ColorPicker::make('color')
+                ->label(__('capell-publishing-studio::workspace.colour_label')),
             Section::make(__('capell-admin::workspace.workflow.title'))
                 ->icon('heroicon-o-user-group')
                 ->description(__('capell-admin::workspace.workflow.section_description'))

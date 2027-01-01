@@ -56,10 +56,8 @@ it('dashboard-dashboard_reports modified rows with only changed attributes', fun
     throw_unless(is_array($entry));
 
     expect($entry['kind'])->toBe('modified')
-        ->and($entry['changes'])->toHaveKey('name')
-        ->and($entry['changes']['name'])->toMatchArray([
-            'before' => 'live-name',
-            'after' => 'edited-name',
+        ->and($entry['changes'])->toBe([
+            'name' => ['before' => 'live-name', 'after' => 'edited-name'],
         ]);
 });
 

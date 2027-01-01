@@ -43,6 +43,7 @@ If the live fields or words of a record in the workspace were changed after its 
 
 - A publish time must be in the future and the workspace must already be Approved or Scheduled. An unpublish time must be later than the publish or published time; an embargo cannot end after the planned publish; and a review reminder must be before publish while the workspace is In review, Approved, or Scheduled.
 - Scheduling runs the publish checks first. When one of them would stop the publish, the schedule is refused with what is wrong and a link to each page concerned.
+- When the date comes, the person who scheduled it must still hold the right to publish on the site the pages are on, whichever site anybody has open. Without it nothing goes live. They are told, and so is whoever made the workspace. An end date that was set still takes the pages off the site.
 - When a scheduled publish fails all the same, the person who scheduled it is told by mail and in the bell, once for each schedule and not once for each attempt. The Workspaces list then says **Did not go live** with the reason, in place of **Scheduled**. **Try again** there publishes the workspace now, after the same checks. A publish that waits for the release window or an embargo still reads **Scheduled**. One that the scheduler never took up reads **Did not go live** after five minutes.
 - The scheduler processes up to 50 due events per run. With the default configuration, ordinary failures are retried up to five total attempts after delays of 1, 5, 15, and 60 minutes. An event left **Executing** is reclaimable after 60 minutes. Large backlogs therefore drain over multiple one-minute runs.
 - A closed release window moves the event to the next opening. An active embargo leaves it blocked until a later scheduler run can publish it.
@@ -59,7 +60,7 @@ A workspace preview link is a public bearer link: anyone who receives the URL ca
 
 Treat the URL as sensitive and revoke it when review ends. The token is encrypted at rest and looked up by a hash, while the admin record retains the issuer, expiry, revocation state, last-access time, and open count. It does not identify anonymous viewers, and the open count is not a count of unique people.
 
-**Extend 24h** changes the stored link expiry without changing the token, but it does not mint a new signed URL. Once the URL's original signature has expired, issue a fresh preview link instead of relying on Extend to revive it.
+**Extend 24h** gives the stored link 24 more hours and shows a renewed URL in its confirmation: copy that one and share it. The URL you shared before keeps its own end time. Whoever opens a link that ran out or was revoked reads that it no longer works.
 
 ## Roll back and remove old work
 

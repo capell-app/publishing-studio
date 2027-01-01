@@ -5,12 +5,12 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "0d9ac79026881affdc72fc302a36eeede50ade70",
+                "commit": "9dff516a5ea418d567e2028a6abc8e85caee5b38",
                 "providers": {
-                    "Providers/AdminServiceProvider.php": "a2e0796ab135c65d4d963a7d7172e0ff9ab1370f4e87039a542faaf062616880",
+                    "Providers/AdminServiceProvider.php": "b8a4060e92ff76e3e24a396d47cf30420b994de03b200bca87b79b31c3ecff44",
                     "Providers/ConsoleServiceProvider.php": "eb54924ab4cab75695e7b1ecf2ca154650ebcbc5b68b8c82802b8085ccee6fc7",
                     "Providers/MigrationMetadataServiceProvider.php": "d9715075f01b85a5dd14371327838de4db3efe14c9b1b76d58dddc0555e7d2b3",
-                    "Providers/PublishingStudioServiceProvider.php": "066d7bf8b07b9e3935467a9e0df8991a886f1954f9e3cc6ec982ef6bd40c8205"
+                    "Providers/PublishingStudioServiceProvider.php": "c74c53b5a205d4fd3344e712276abe9a07366119a52d7c321683bd3366e60ef3"
                 },
                 "configure": null
             },
@@ -132,6 +132,17 @@
                             []
                         ],
                         "shared": false
+                    },
+                    "Capell\\Admin\\Contracts\\Dashboard\\DraftsSentForReview": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\Admin\\Contracts\\Dashboard\\DraftsSentForReview",
+                                "concrete": "Capell\\PublishingStudio\\Support\\Dashboard\\DraftsWaitingForReview"
+                            }
+                        ],
+                        "shared": true
                     },
                     "Capell\\Admin\\Contracts\\Dashboard\\MyWorkQueueDataProvider": {
                         "concrete": [
@@ -285,6 +296,17 @@
                             []
                         ],
                         "shared": true
+                    },
+                    "Capell\\PublishingStudio\\Support\\WaitingForReview": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\PublishingStudio\\Support\\WaitingForReview",
+                                "concrete": "Capell\\PublishingStudio\\Support\\WaitingForReview"
+                            }
+                        ],
+                        "shared": true
                     }
                 },
                 "commands": {
@@ -356,6 +378,13 @@
                             "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider( $base):Capell\\PublishingStudio\\Support\\Dashboard\\WorkspaceDashboardPageLanguageMatcher source=d09461790aa6079e026c42664d75eb01",
                             []
                         ]
+                    ],
+                    "Capell\\Admin\\Contracts\\Pages\\PageTableStatusResolver": [
+                        [
+                            "<package>/src/Providers/AdminServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider(Capell\\Admin\\Contracts\\Pages\\PageTableStatusResolver $statuses):Capell\\Admin\\Contracts\\Pages\\PageTableStatusResolver source=046c8571086e17f95b668371e580fe0c",
+                            []
+                        ]
                     ]
                 },
                 "frontend-hooks": [
@@ -397,7 +426,12 @@
                     ],
                     "Capell\\PublishingStudio\\Events\\WorkspaceStateChanged": [
                         "Capell\\PublishingStudio\\Listeners\\AnnounceWorkspaceTransitionToCore",
-                        "Capell\\PublishingStudio\\Listeners\\SendWorkspaceStateNotification"
+                        "Capell\\PublishingStudio\\Listeners\\SendWorkspaceStateNotification",
+                        [
+                            "<package>/src/Providers/AdminServiceProvider.php",
+                            "static Capell\\PublishingStudio\\Providers\\AdminServiceProvider():void source=54b22830b715906fc8680869c26515d1",
+                            []
+                        ]
                     ],
                     "Illuminate\\Auth\\Events\\Authenticated": [
                         [
@@ -431,6 +465,13 @@
                         [
                             "<package>/src/Support/PageFormWhileWaiting.php",
                             "static Capell\\PublishingStudio\\Support\\PageFormWhileWaiting::leaveOutWhatTheBoxSays(Illuminate\\View\\View $view):void source=16bec42a0a5dc7372216a060ee388913",
+                            []
+                        ]
+                    ],
+                    "composing: capell-admin::filament.actions.version-history": [
+                        [
+                            "<package>/src/Support/ApprovalHistory.php",
+                            "static Capell\\PublishingStudio\\Support\\ApprovalHistory::addToDrawer(Illuminate\\View\\View $view):void source=c636bb62f8f9fa11a3cb276791c5cc9c",
                             []
                         ]
                     ],
@@ -648,6 +689,13 @@
                             []
                         ]
                     ],
+                    "eloquent.deleting: Capell\\Core\\Models\\PageDraft": [
+                        [
+                            "<package>/src/Support/ApprovalHistory.php",
+                            "static Capell\\PublishingStudio\\Support\\ApprovalHistory(Capell\\Core\\Models\\PageDraft $draft):void source=85bcc06eabc20768b80d45253cfcf92f",
+                            []
+                        ]
+                    ],
                     "eloquent.deleting: Capell\\Core\\Models\\PageUrl": [
                         [
                             "<package>/src/Providers/PublishingStudioServiceProvider.php",
@@ -726,7 +774,7 @@
                         ],
                         [
                             "<package>/src/Models/Workspace.php",
-                            "static Capell\\PublishingStudio\\Models\\Workspace(Capell\\PublishingStudio\\Models\\Workspace $workspace):void source=e6c5f34d4801eaaada7855004e4969b3",
+                            "static Capell\\PublishingStudio\\Models\\Workspace(Capell\\PublishingStudio\\Models\\Workspace $workspace):void source=9e25c09b4c827b0bb4e17a44f8fd2c83",
                             []
                         ]
                     ],
@@ -856,6 +904,13 @@
                             []
                         ]
                     ],
+                    "eloquent.updated: Capell\\Core\\Models\\PageDraft": [
+                        [
+                            "<package>/src/Support/ApprovalHistory.php",
+                            "static Capell\\PublishingStudio\\Support\\ApprovalHistory(Capell\\Core\\Models\\PageDraft $draft):void source=6858960acaf069fc357564994d43f79d",
+                            []
+                        ]
+                    ],
                     "eloquent.updated: Capell\\PublishingStudio\\Models\\Workspace": [
                         [
                             "<vendor>/spatie/laravel-activitylog/src/Traits/LogsActivity.php",
@@ -930,6 +985,17 @@
                                 {
                                     "synced": false
                                 }
+                            ]
+                        }
+                    ],
+                    "Illuminate\\Database\\Events\\MigrationStarted": [
+                        {
+                            "after": "Capell\\Core\\Listeners\\RefuseRoleMigrationsOnPublicServer",
+                            "before": null,
+                            "entry": [
+                                "<package>/src/Support/FirstInstall.php",
+                                "static Capell\\PublishingStudio\\Support\\FirstInstall(Illuminate\\Database\\Events\\MigrationStarted $event):void source=ea8818e7cf3547843afd2268c5747347",
+                                []
                             ]
                         }
                     ],
@@ -1318,6 +1384,21 @@
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
                                 "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider(Illuminate\\Database\\Eloquent\\Model $record):?bool source=1b41afc4122eaccbb9f777875a6bbb8a",
+                                []
+                            ]
+                        }
+                    ],
+                    "eloquent.deleting: Capell\\Core\\Models\\PageDraft": [
+                        {
+                            "after": null,
+                            "before": [
+                                "<vendor>/spatie/laravel-medialibrary/src/InteractsWithMedia.php",
+                                "Capell\\Core\\Models\\PageDraft(Spatie\\MediaLibrary\\HasMedia $model):",
+                                []
+                            ],
+                            "entry": [
+                                "<package>/src/Support/ApprovalHistory.php",
+                                "static Capell\\PublishingStudio\\Support\\ApprovalHistory(Capell\\Core\\Models\\PageDraft $draft):void source=85bcc06eabc20768b80d45253cfcf92f",
                                 []
                             ]
                         }
@@ -2955,6 +3036,9 @@
                     ],
                     "capell.publishing-studio.table_action_contributors": [
                         "Capell\\PublishingStudio\\WorkspacePeekPreviewActionContributor"
+                    ],
+                    "capell.upgrade-steps": [
+                        "Capell\\PublishingStudio\\Support\\Upgrade\\JoinPageVisitsUpgradeStep"
                     ]
                 },
                 "tags": {
@@ -2997,6 +3081,9 @@
                     ],
                     "capell.publishing-studio.table_action_contributors": [
                         "Capell\\PublishingStudio\\WorkspacePeekPreviewActionContributor"
+                    ],
+                    "capell.upgrade-steps": [
+                        "Capell\\PublishingStudio\\Support\\Upgrade\\JoinPageVisitsUpgradeStep"
                     ]
                 },
                 "views": {
@@ -3124,6 +3211,17 @@
                             "entry": [
                                 "<package>/src/Providers/PublishingStudioServiceProvider.php",
                                 "static Capell\\PublishingStudio\\Providers\\PublishingStudioServiceProvider():void source=3c2a9bd8146116d0a5a75796522ba782",
+                                []
+                            ]
+                        }
+                    ],
+                    "Illuminate\\Database\\Events\\MigrationStarted": [
+                        {
+                            "after": "Capell\\Core\\Listeners\\RefuseRoleMigrationsOnPublicServer",
+                            "before": null,
+                            "entry": [
+                                "<package>/src/Support/FirstInstall.php",
+                                "static Capell\\PublishingStudio\\Support\\FirstInstall(Illuminate\\Database\\Events\\MigrationStarted $event):void source=ea8818e7cf3547843afd2268c5747347",
                                 []
                             ]
                         }

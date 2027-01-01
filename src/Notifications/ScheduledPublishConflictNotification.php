@@ -7,6 +7,7 @@ namespace Capell\PublishingStudio\Notifications;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\PublishingStudio\Filament\Resources\PublishingStudio\WorkspaceResource;
 use Capell\PublishingStudio\Models\Workspace;
+use Capell\PublishingStudio\Support\EmailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -45,10 +46,10 @@ final class ScheduledPublishConflictNotification extends Notification implements
             ->subject((string) __('capell-publishing-studio::scheduler.notifications.publish_conflict_subject', [
                 'workspace' => $this->workspace->name,
             ]))
-            ->line((string) __('capell-publishing-studio::scheduler.notifications.publish_conflict_body', [
+            ->line(EmailText::literal((string) __('capell-publishing-studio::scheduler.notifications.publish_conflict_body', [
                 'workspace' => $this->workspace->name,
                 'names' => implode(', ', $this->changedNames),
-            ]))
+            ])))
             // The buttons are named as the screen shows them.
             ->line((string) __('capell-publishing-studio::scheduler.notifications.publish_conflict_next', [
                 'cancel' => __('capell-admin::workspace.actions.unschedule'),

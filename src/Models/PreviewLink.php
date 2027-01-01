@@ -53,6 +53,13 @@ class PreviewLink extends Model
         'access_count',
     ];
 
+    /**
+     * An edit page sends every column that is not named here to the browser.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['token'];
+
     public static function generateToken(): string
     {
         return Str::lower(Str::random(48));

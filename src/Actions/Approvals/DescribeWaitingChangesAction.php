@@ -133,9 +133,10 @@ final class DescribeWaitingChangesAction
             $before = $this->text($live[$path] ?? null);
             $after = $this->text($value);
             $hasOtherWords = $before !== $after;
+            $isReformatted = Str::afterLast((string) $path, '.') === 'title_html' && ($live[$path] ?? '') !== ($value ?? '');
 
-            // A link or a picture can change while the words stay: then the field is named.
-            if ($hasOtherWords || $this->targets($live[$path] ?? null) !== $this->targets($value)) {
+            // A link, a picture or the formatting of the big heading can change while the words stay: then the field is named.
+            if ($hasOtherWords || $isReformatted || $this->targets($live[$path] ?? null) !== $this->targets($value)) {
                 $name = $this->labels->fieldLabel(Str::afterLast((string) $path, '.'));
                 $changes[] = new WaitingChangeData(
                     $language === null ? $name : $name . ' (' . $language . ')',

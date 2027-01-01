@@ -78,9 +78,9 @@ trait AsksBeforeReplacingLiveChanges
     {
         Notification::make()
             ->title(__('capell-admin::workspace.notifications.publish_blocked'))
-            ->body(__('capell-publishing-studio::workspace.live_edit_conflict.changed_again', [
+            ->body(e((string) __('capell-publishing-studio::workspace.live_edit_conflict.changed_again', [
                 'names' => implode(', ', DescribeLiveEditConflictsAction::run($exception->conflicts, $exception->differences)),
-            ]))
+            ])))
             ->danger()
             ->persistent()
             ->send();

@@ -6,7 +6,6 @@ namespace Capell\PublishingStudio\Tests\Admin\Feature\Actions\Dashboard;
 
 use Capell\Admin\Contracts\Dashboard\DashboardPageLanguageMatcher;
 use Capell\Admin\Contracts\Dashboard\DashboardWorkDataProvider;
-use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -269,16 +268,14 @@ it('matches retained live and workspace pages in their own language contexts', f
         ->and($matcher->matches($this->createUser(), $draft, 'fr'))->toBeFalse();
 });
 
-it('registers the dashboard scope only when the dashboard site evaluator is available', function (): void {
+it('lets somebody narrow the releases by dashboard scope, state and reviewer', function (): void {
     $this->actingAsAdmin();
     $table = Livewire::test(ManagePublishingStudio::class);
     $page = $table->instance();
     assert($page instanceof ManagePublishingStudio);
     $filters = $page->getTable()->getFilters();
 
-    expect(array_key_exists('dashboard_scope', $filters))->toBe(class_exists(DashboardSiteEvaluator::class))
-        ->and($filters)->toHaveKey('status')
-        ->and($filters)->toHaveKey('review_assignment');
+    expect($filters)->toHaveKeys(['dashboard_scope', 'status', 'review_assignment']);
 });
 
 it('keeps workspace table records scoped to the actor assigned sites', function (): void {

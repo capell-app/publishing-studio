@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Exceptions;
 
+use Capell\Core\Contracts\TellsPeopleWhy;
 use Closure;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector as DetectorContract;
@@ -15,7 +16,7 @@ use PDOException;
  * Nothing was saved, because somebody else changed the same record first or is changing it right now. The message is for
  * the person who pressed Save, whose words are still on the screen.
  */
-final class RecordInUseException extends LogicException
+final class RecordInUseException extends LogicException implements TellsPeopleWhy
 {
     public static function changedElsewhere(): self
     {
@@ -36,11 +37,16 @@ final class RecordInUseException extends LogicException
     {
         try {
             return $transaction();
-        } catch (PDOException $exception) {
-            throw_unless(self::isAboutLocks($exception), $exception);
+        } catch (PDOException $pdoException) {
+            throw_unless(self::isAboutLocks($pdoException), $pdoException);
 
-            throw new self(__('capell-publishing-studio::workspace.record_in_use.' . $line), previous: $exception);
+            throw new self(__('capell-publishing-studio::workspace.record_in_use.' . $line), previous: $pdoException);
         }
+    }
+
+    public function whyForPeople(): string
+    {
+        return $this->getMessage();
     }
 
     private static function isAboutLocks(PDOException $exception): bool

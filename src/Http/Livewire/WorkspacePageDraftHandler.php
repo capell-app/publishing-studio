@@ -6,6 +6,7 @@ namespace Capell\PublishingStudio\Http\Livewire;
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
@@ -15,14 +16,19 @@ use Capell\PublishingStudio\Actions\DeletePageDraftAction;
 use Capell\PublishingStudio\Actions\Review\AnchorStagedPageContentAction;
 use Capell\PublishingStudio\Enums\WorkspaceKindEnum;
 use Capell\PublishingStudio\Enums\WorkspaceStatusEnum;
+use Capell\PublishingStudio\Http\Middleware\ResolveWorkspaceContext;
 use Capell\PublishingStudio\Models\Workspace;
 use Capell\PublishingStudio\Support\WorkspaceAccess;
+use Capell\PublishingStudio\Support\WorkspaceSchema;
 use Capell\PublishingStudio\WorkspaceContext;
 use Capell\PublishingStudio\WorkspaceRegistry;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthenticatedUser;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -46,6 +52,40 @@ class WorkspacePageDraftHandler
     public function stagesNewRecords(): bool
     {
         return WorkspaceContext::currentId() !== null;
+    }
+
+    /**
+     * The workspace this person has open in preview, when they can save this page into it. Null for anything that would
+     * be refused there: an article, a page another workspace holds, or a workspace that is in review or not theirs.
+     *
+     * @return array{id: int, name: string}|null
+     */
+    public function openWorkspaceFor(Model $record): ?array
+    {
+        if (! $record instanceof Page || $this->workspaceIdOf($record) > 0 || ! WorkspaceSchema::isShown()) {
+            return null;
+        }
+
+        $workspace = resolve(ResolveWorkspaceContext::class)->openIn(request());
+
+        if (! $workspace instanceof Workspace
+            || $workspace->status !== WorkspaceStatusEnum::Open
+            || auth()->user()?->can('update', $workspace) !== true
+            || $this->workspaceHolding($record, $workspace->id) !== null) {
+            return null;
+        }
+
+        return ['id' => $workspace->id, 'name' => (string) $workspace->name];
+    }
+
+    /** The unfinished workspace, other than this one, that already changes the page, its translations or its addresses. */
+    public function workspaceHolding(Page $page, int $exceptId = 0): ?int
+    {
+        $shadowingId = $this->shadowingWorkspaceId($page);
+
+        return in_array($shadowingId, [0, $exceptId], true) || ! $this->unfinishedWorkspaces()->whereKey($shadowingId)->exists()
+            ? $this->rowClaimedByAnotherWorkspace($page, $exceptId)
+            : $shadowingId;
     }
 
     public function saveAsDraft(EditPage $editPage): void
@@ -77,6 +117,7 @@ class WorkspacePageDraftHandler
         throw_unless($target instanceof Workspace, Halt::class);
 
         $this->refuseWhenHeldElsewhere($editPage->record, $target);
+        $this->refuseOverWordsNotShown($editPage, $target);
 
         // One step, so a new workspace goes again when the page cannot be saved into it.
         DB::transaction(function () use ($editPage, $target): void {
@@ -88,8 +129,10 @@ class WorkspacePageDraftHandler
             $this->stageInto($editPage, $target);
         });
 
+        $this->rememberSavedFromTab($editPage, $target);
+
         Notification::make('saved-as-draft')
-            ->title(__('capell-admin::message.saved_as_draft_in', ['workspace' => $target->name]))
+            ->title(__('capell-admin::message.saved_as_draft_in', ['workspace' => e($target->name)]))
             ->success()
             ->send();
 
@@ -100,12 +143,14 @@ class WorkspacePageDraftHandler
     {
         $draft = Page::query()->withoutGlobalScopes()->findOrFail($draftId);
         $editPage->authorize('update', $draft);
+        // The same rule as saving: the workspace is open, and this person may use it.
+        abort_unless($this->canSaveRecord($draft), 403);
         $workspaceName = $draft->workspace->name ?? '—';
 
         DeletePageDraftAction::run($draft);
 
         Notification::make()
-            ->title(__('capell-admin::message.draft_deleted_notification', ['workspace' => $workspaceName]))
+            ->title(__('capell-admin::message.draft_deleted_notification', ['workspace' => e($workspaceName)]))
             ->success()
             ->send();
     }
@@ -244,6 +289,182 @@ class WorkspacePageDraftHandler
     }
 
     /**
+     * A page, its translations and its addresses can be changed in one workspace at a time, so
+     * saving to a second one is refused and the first one is named.
+     *
+     * @throws Halt
+     */
+    public function refuseWhenHeldElsewhere(Page $page, Workspace $target): void
+    {
+        $this->releaseEndedClaims($page);
+
+        $holderId = $this->workspaceHolding($page, $target->exists ? $target->id : 0);
+
+        if ($holderId === null) {
+            return;
+        }
+
+        Notification::make('page-changes-in-another-workspace')
+            ->title(__('capell-publishing-studio::review.notifications.in_another_workspace'))
+            ->body(__('capell-publishing-studio::review.notifications.in_another_workspace_body', [
+                'workspace' => Workspace::query()->find($holderId)->name ?? '',
+            ]))
+            ->warning()
+            ->persistent()
+            ->send();
+
+        throw new Halt;
+    }
+
+    /**
+     * The form shows the live page. Where the workspace already says something else, saving the whole form there would
+     * put the live words back over it. This tab may go on saving over what it saved there itself, as long as nobody
+     * changed it since and the form still shows the pictures it added; anybody else is sent to the page in the workspace.
+     *
+     * @throws Halt
+     */
+    private function refuseOverWordsNotShown(EditPage $editPage, Workspace $target): void
+    {
+        $page = $editPage->record;
+        $copy = $this->copyIn($page, $target);
+
+        // Somebody who may not use the workspace is refused by the save itself, and is not told what is in it.
+        if (! $copy instanceof Page || auth()->user()?->can('update', $target) !== true) {
+            return;
+        }
+
+        $there = $this->wordsOf($copy, $page);
+
+        $isOwnSave = session()->get($this->savedFromTab($editPage, $target)) === $this->fingerprint($there)
+            && $this->showsPictures($editPage, $there['pictures']);
+
+        if ($isOwnSave || ! $this->saysSomethingElse($there, $page)) {
+            return;
+        }
+
+        Notification::make('page-has-words-in-this-workspace')
+            ->title(__('capell-publishing-studio::review.notifications.words_in_this_workspace', ['workspace' => $target->name]))
+            ->body(__('capell-publishing-studio::review.notifications.words_in_this_workspace_body'))
+            ->actions([
+                Action::make('openInWorkspace')
+                    ->label(__('capell-publishing-studio::review.notifications.open_in_workspace'))
+                    ->url($editPage::getResource()::getUrl('edit', ['record' => $copy->getKey()]))
+                    ->openUrlInNewTab(),
+            ])
+            ->warning()
+            ->persistent()
+            ->send();
+
+        throw new Halt;
+    }
+
+    /** Remembers what this tab saved there, so its next save knows its own words from somebody else's. */
+    private function rememberSavedFromTab(EditPage $editPage, Workspace $target): void
+    {
+        $copy = $this->copyIn($editPage->record, $target);
+
+        if ($copy instanceof Page) {
+            session()->put($this->savedFromTab($editPage, $target), $this->fingerprint($this->wordsOf($copy, $editPage->record)));
+        }
+    }
+
+    private function savedFromTab(EditPage $editPage, Workspace $target): string
+    {
+        return 'capell-publishing-studio.saved-from-tab.' . $editPage->getId() . '.' . $target->id;
+    }
+
+    /** @param  array{page: array<string, mixed>, pictures: list<string>, words: array<int, array<string, mixed>>}  $words */
+    private function fingerprint(array $words): string
+    {
+        return hash('sha256', serialize($words));
+    }
+
+    /** @param  array{page: array<string, mixed>, pictures: list<string>, words: array<int, array<string, mixed>>}  $there */
+    private function saysSomethingElse(array $there, Page $page): bool
+    {
+        $live = Page::query()->withoutGlobalScopes()->whereKey($page->getKey())->first();
+
+        if (! $live instanceof Page) {
+            return true;
+        }
+
+        $here = $this->wordsOf($live, $page);
+
+        // A language that has no row of its own in the workspace is the live one there. A picture is only there when somebody
+        // added it there: the live ones are not copied.
+        return $there['page'] !== $here['page']
+            || $there['pictures'] !== []
+            || array_any($there['words'], static fn (array $said, int $languageId): bool => $said !== ($here['words'][$languageId] ?? []));
+    }
+
+    private function copyIn(Page $page, Workspace $workspace): ?Page
+    {
+        return ! $workspace->exists || blank($page->uuid)
+            ? null
+            : Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->where('workspace_id', $workspace->id)->first();
+    }
+
+    /**
+     * What the form of a page saves: its own fields, its pictures and the words of each language, for the live row or its copy.
+     *
+     * @return array{page: array<string, mixed>, pictures: list<string>, words: array<int, array<string, mixed>>}
+     */
+    private function wordsOf(Page $row, Page $live): array
+    {
+        $words = Translation::query()->withoutGlobalScopes()
+            ->where('translatable_type', $live->getMorphClass())
+            ->whereIn('translatable_id', [$row->getKey(), $live->getKey()])
+            ->where('workspace_id', $this->workspaceIdOf($row))
+            ->orderBy('id')
+            ->get()
+            // A language that was taken out counts only where it was not written again.
+            ->sortBy(static fn (Translation $translation): int => $translation->getAttributes()['deleted_at'] === null ? 1 : 0)
+            ->mapWithKeys(static fn (Translation $translation): array => [$translation->language_id => [
+                ...Arr::only($translation->getAttributes(), ['title', 'content', 'meta']),
+                'taken_out' => $translation->getAttributes()['deleted_at'] !== null,
+            ]])
+            ->sortKeys()
+            ->all();
+
+        return [
+            'page' => Arr::only($row->getAttributes(), ['name', 'parent_id', 'layout_id', 'blueprint_id', 'meta', 'admin', 'content_structure_override', 'visible_from', 'visible_until']),
+            'pictures' => $this->picturesOf($row, $live),
+            'words' => $words,
+        ];
+    }
+
+    /**
+     * After a save into the workspace the form can show the live picture again. Its next save would then remove the one
+     * that was added there, also for the person who added it.
+     *
+     * @param  list<string>  $pictures
+     */
+    private function showsPictures(EditPage $editPage, array $pictures): bool
+    {
+        $form = strtolower((string) json_encode($editPage->data, JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+
+        return array_all($pictures, static fn (string $uuid): bool => str_contains($form, strtolower($uuid)));
+    }
+
+    /**
+     * A picture added in the form of the live page hangs off that page, and one added in the copy off the copy.
+     *
+     * @return list<string>
+     */
+    private function picturesOf(Page $row, Page $live): array
+    {
+        return array_values(Media::query()->withoutGlobalScopes()
+            ->where('model_type', $live->getMorphClass())
+            ->whereIn('model_id', [$row->getKey(), $live->getKey()])
+            ->where('workspace_id', $this->workspaceIdOf($row))
+            ->whereNull('deleted_at')
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (Media $picture): string => (string) $picture->uuid)
+            ->all());
+    }
+
+    /**
      * @template TReturn
      *
      * @param  callable(): TReturn  $callback
@@ -280,7 +501,7 @@ class WorkspacePageDraftHandler
         if ($workspace->kind !== WorkspaceKindEnum::SinglePageDraft) {
             Notification::make('page-changes-in-wider-workspace')
                 ->title(__('capell-publishing-studio::review.notifications.wider_workspace'))
-                ->body(__('capell-publishing-studio::review.notifications.wider_workspace_body', ['workspace' => $workspace->name]))
+                ->body(__('capell-publishing-studio::review.notifications.wider_workspace_body', ['workspace' => e($workspace->name)]))
                 ->warning()
                 ->persistent()
                 ->send();
@@ -311,38 +532,6 @@ class WorkspacePageDraftHandler
         });
     }
 
-    /**
-     * A page, its translations and its addresses can be changed in one workspace at a time, so
-     * saving to a second one is refused and the first one is named.
-     *
-     * @throws Halt
-     */
-    private function refuseWhenHeldElsewhere(Page $page, Workspace $target): void
-    {
-        $this->releaseEndedClaims($page);
-
-        $targetId = $target->exists ? $target->id : 0;
-        $shadowingId = $this->shadowingWorkspaceId($page);
-        $holderId = in_array($shadowingId, [0, $targetId], true)
-            ? $this->rowClaimedByAnotherWorkspace($page, $targetId)
-            : $shadowingId;
-
-        if ($holderId === null) {
-            return;
-        }
-
-        Notification::make('page-changes-in-another-workspace')
-            ->title(__('capell-publishing-studio::review.notifications.in_another_workspace'))
-            ->body(__('capell-publishing-studio::review.notifications.in_another_workspace_body', [
-                'workspace' => Workspace::query()->find($holderId)->name ?? '',
-            ]))
-            ->warning()
-            ->persistent()
-            ->send();
-
-        throw new Halt;
-    }
-
     private function shadowingWorkspaceId(Page $page): int
     {
         $shadowingId = Page::query()
@@ -361,10 +550,6 @@ class WorkspacePageDraftHandler
      */
     private function releaseEndedClaims(Page $page): void
     {
-        $activeWorkspaces = Workspace::query()
-            ->select('id')
-            ->whereNotIn('status', [WorkspaceStatusEnum::Published->value, WorkspaceStatusEnum::Abandoned->value]);
-
         $owners = [
             [Page::class, null, 'id'],
             [Translation::class, 'translatable_type', 'translatable_id'],
@@ -377,7 +562,7 @@ class WorkspacePageDraftHandler
                 ->where($idColumn, $page->getKey())
                 ->where('workspace_id', 0)
                 ->where('shadowed_by_workspace_id', '!=', 0)
-                ->whereNotIn('shadowed_by_workspace_id', $activeWorkspaces);
+                ->whereNotIn('shadowed_by_workspace_id', $this->unfinishedWorkspaces());
 
             if ($typeColumn !== null) {
                 $query->where($typeColumn, $page->getMorphClass());
@@ -385,6 +570,14 @@ class WorkspacePageDraftHandler
 
             $query->toBase()->update(['shadowed_by_workspace_id' => 0]);
         }
+    }
+
+    /** @return Builder<Workspace> */
+    private function unfinishedWorkspaces(): Builder
+    {
+        return Workspace::query()
+            ->select('id')
+            ->whereNotIn('status', [WorkspaceStatusEnum::Published->value, WorkspaceStatusEnum::Abandoned->value]);
     }
 
     /**
@@ -401,6 +594,7 @@ class WorkspacePageDraftHandler
                 ->where('workspace_id', 0)
                 ->whereNull('deleted_at')
                 ->whereNotIn('shadowed_by_workspace_id', [0, $workspaceId])
+                ->whereIn('shadowed_by_workspace_id', $this->unfinishedWorkspaces())
                 ->value('shadowed_by_workspace_id');
 
             if (is_numeric($claim)) {

@@ -6,7 +6,6 @@ use Capell\Diagnostics\Actions\Dashboard\BuildConfigDriftAction;
 use Capell\Diagnostics\Actions\Dashboard\BuildMigrationsHealthAction;
 use Capell\Diagnostics\Actions\Dashboard\BuildPackagesInstalledAction;
 use Capell\Diagnostics\Actions\Dashboard\BuildRegistryHealthAction;
-use Capell\Diagnostics\Actions\Dashboard\BuildTailwindBuildStatusAction;
 use Capell\PublishingStudio\Actions\Dashboard\BuildWorkspaceMergeHistoryAction;
 use Illuminate\Support\Facades\DB;
 use Spatie\LaravelData\DataCollection;
@@ -107,27 +106,6 @@ describe('BuildConfigDriftAction', function (): void {
         $data = BuildConfigDriftAction::run();
         expect($data->totalDriftCount)->toBeGreaterThanOrEqual(0);
         expect($data->packagesChecked)->toBeGreaterThanOrEqual(0);
-    });
-});
-
-describe('BuildTailwindBuildStatusAction', function (): void {
-    it('returns tailwind build status with site collection and counts', function (): void {
-        $data = BuildTailwindBuildStatusAction::run();
-
-        expect($data)->toHaveProperty('sites');
-        expect($data)->toHaveProperty('freshCount');
-        expect($data)->toHaveProperty('staleCount');
-        expect($data)->toHaveProperty('neverBuiltCount');
-
-        expect($data->sites)->toBeInstanceOf(DataCollection::class);
-    });
-
-    it('build counts are non-negative integers', function (): void {
-        $data = BuildTailwindBuildStatusAction::run();
-
-        expect($data->freshCount)->toBeInt()->toBeGreaterThanOrEqual(0);
-        expect($data->staleCount)->toBeInt()->toBeGreaterThanOrEqual(0);
-        expect($data->neverBuiltCount)->toBeInt()->toBeGreaterThanOrEqual(0);
     });
 });
 

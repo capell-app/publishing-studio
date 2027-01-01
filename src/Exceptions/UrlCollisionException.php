@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\PublishingStudio\Exceptions;
 
+use Capell\Core\Contracts\TellsPeopleWhy;
 use Capell\PublishingStudio\Models\Workspace;
 use RuntimeException;
 
@@ -15,7 +16,7 @@ use RuntimeException;
  *
  * @property array<int, array{site_id: int, language_id: int, url: string}> $collisions
  */
-class UrlCollisionException extends RuntimeException
+class UrlCollisionException extends RuntimeException implements TellsPeopleWhy
 {
     /** @param  array<int, array{site_id: int, language_id: int, url: string}>  $collisions */
     public function __construct(
@@ -39,5 +40,12 @@ class UrlCollisionException extends RuntimeException
             count($collisions),
             $summary,
         ));
+    }
+
+    public function whyForPeople(): string
+    {
+        return (string) __('capell-publishing-studio::workspace.publish_refused.addresses', [
+            'addresses' => implode(', ', array_slice(array_unique(array_column($this->collisions, 'url')), 0, 5)),
+        ]);
     }
 }
